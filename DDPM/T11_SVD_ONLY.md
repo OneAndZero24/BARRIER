@@ -22,17 +22,6 @@ full method at every lambda:
 | Evaluation | same as the sweep: UA / RA from the ResNet-34 (224) on 500 samples per class, FID on 45k samples (guidance 2.0, forget class excluded) |
 | Grid | lambda in {0.01, 0.1, 1, 10, 30, 50, 100} x seeds {0, 1, 2} = 21 runs |
 
-### Why not the original hyperparameters
-
-The original Table 11 checkpoints are deleted, and the only record of an
-"SVD only" search is the wandb sweep `oneandzero24/intact-ddpm/hm6plmca`
-(`svd-noia-bayes-50`, from `configs/sweep_svd_noia.yaml`). That sweep used the
-older `pipeline.py` with a gradient-ascent objective, tuned lr / n_iters /
-batch size / k / bounds, and a quick evaluation whose FIDs are 44-400. None of its
-31 finished runs matches the table row (UA 99.0, RA 99.4, FID 17.76), and its FID
-scale cannot be compared with the paper's. So the rerun uses the trade-off recipe
-above instead.
-
 ## Running it
 
 All commands are on the HPC (`ssh miksa@gw.gmum`).
