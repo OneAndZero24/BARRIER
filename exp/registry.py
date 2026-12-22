@@ -79,6 +79,7 @@ class JobSpec:
     depends_on: tuple[str, ...]
     table_tags: tuple[str, ...]
     time: dict[str, str]
+    gate: str = ""                 # non-empty => launch skips the job (e.g. awaiting grid selection)
     spiral: tuple = field(default=(), repr=False)
     resolved: dict = field(default_factory=dict, repr=False)
     config_hash: str = ""
@@ -164,7 +165,7 @@ def _variant_overrides(plan: dict, scfg: dict, variant: str | None) -> dict:
 def _make_job(plan: dict, *, job_id: str, setting: str, method: str, variant: str, seed: int,
               kind: str, row: str | None, priority: str, ring: str | None, stages: list[str],
               overrides: dict, cost_override: Any, eval_shards: int | None, depends_on: list[str],
-              table_tags: list[str], entrypoint: dict | None) -> JobSpec:
+              table_tags: list[str], entrypoint: dict | None, gate: str = "") -> JobSpec:
     scfg = plan["settings"][setting]
     if ring in (None, "auto"):
         ring = assign_ring(kind, setting, method, variant, seed, priority, plan.get("r1_methods", []))
@@ -182,14 +183,71 @@ def _make_job(plan: dict, *, job_id: str, setting: str, method: str, variant: st
         base_config=scfg.get("base_config"),
         eval_shards=int(eval_shards if eval_shards is not None else scfg.get("eval_shards", 1)) if "eval" in stages else 0,
         depends_on=tuple(depends_on), table_tags=tuple(dict.fromkeys(table_tags)),
-        time={s: stage_time.get(s, "48:00:00") for s in stages},
+        time={s: stage_time.get(s, "48:00:00") for s in stages}, gate=gate,
         spiral=spiral_key(plan, ring, kind, setting, method, variant, seed, row),
     )
 
 
-def _expand_main(plan: dict) -> list[JobSpec]:
+def set_path(d: dict, dotted: str, value: Any) -> dict:
+    """deep_merge(d, {a: {b: value}}) for dotted='a.b'."""
+    over: dict = {}
+    cur = over
+    keys = dotted.split(".")
+    for k in keys[:-1]:
+        cur = cur.setdefault(k, {})
+    cur[keys[-1]] = value
+    return deep_merge(d, over)
+
+
+def get_path(d: dict, dotted: str, default: Any = None) -> Any:
+    cur: Any = d
+    for k in dotted.split("."):
+        if not isinstance(cur, dict) or k not in cur:
+            return default
+        cur = cur[k]
+    return cur
+
+
+def load_selection(plan: dict, repo_root: Path) -> dict[str, dict]:
+    """{setting: selected_hparams dict} for settings with a `selection:` block (missing file -> {})."""
+    out = {}
+    for setting, scfg in plan["settings"].items():
+        sel = scfg.get("selection")
+        if not sel:
+            continue
+        p = Path(sel["file"])
+        p = p if p.is_absolute() else repo_root / p
+        out[setting] = (yaml.safe_load(p.read_text()) or {}) if p.exists() else {}
+    return out
+
+
+def _apply_selection(scfg: dict, selection: dict, method: str, variant: str, seed: int,
+                     ov: dict) -> tuple[dict, list[str], str]:
+    """Main-row hyper-parameter from the grid selection (DECISIONS D15).
+
+    Returns (overrides, depends_on, gate). Seed 0 reuses the selected grid run's
+    checkpoint (`reuse_ckpt_from` + a dependency, so the grid run's hash enters the config).
+    """
+    sel_cfg = scfg.get("selection")
+    if not sel_cfg or method not in sel_cfg.get("methods", []) or variant not in sel_cfg.get("params", {}):
+        return ov, [], ""
+    param = sel_cfg["params"][variant]
+    entry = ((selection.get("selected") or {}).get(method) or {}).get(variant)
+    if not entry:
+        return ov, [], (f"awaiting grid selection for {method}/{variant} "
+                        f"(run exp/select_grid.py -> {sel_cfg['file']})")
+    ov = set_path(ov, param, entry["value"])
+    deps: list[str] = []
+    if seed == 0 and entry.get("job_id"):
+        ov = deep_merge(ov, {"reuse_ckpt_from": {"job_id": entry["job_id"]}})
+        deps = [entry["job_id"]]
+    return ov, deps, ""
+
+
+def _expand_main(plan: dict, selection: dict | None = None) -> list[JobSpec]:
     jobs = []
     pri = plan.get("priority", {})
+    selection = selection or {}
     for setting, scfg in plan["settings"].items():
         for method, mcfg in scfg.get("methods", {}).items():
             mcfg = mcfg or {}
@@ -197,6 +255,7 @@ def _expand_main(plan: dict) -> list[JobSpec]:
                 for seed in plan["seeds"]:
                     ov = deep_merge(scfg.get("overrides", {}), _variant_overrides(plan, scfg, variant))
                     ov = deep_merge(ov, mcfg.get("overrides", {}))
+                    ov, deps, gate = _apply_selection(scfg, selection.get(setting, {}), method, variant, seed, ov)
                     tags = list(scfg.get("table_tags", [])) + list(mcfg.get("extra_tags", {}).get(variant, []))
                     priority = pri.get("main_P", "P1") if variant == "P" else pri.get("main_RB", "P0")
                     jobs.append(_make_job(
@@ -204,8 +263,8 @@ def _expand_main(plan: dict) -> list[JobSpec]:
                         method=method, variant=variant, seed=seed, kind="main", row=None,
                         priority=mcfg.get("priority", priority), ring=mcfg.get("ring"),
                         stages=list(STAGE_ORDER), overrides=ov, cost_override=None,
-                        eval_shards=None, depends_on=[], table_tags=tags,
-                        entrypoint=mcfg.get("entrypoint")))
+                        eval_shards=None, depends_on=deps, table_tags=tags,
+                        entrypoint=mcfg.get("entrypoint"), gate=gate))
     return jobs
 
 
@@ -219,8 +278,15 @@ def _expand_secondary(plan: dict) -> list[JobSpec]:
             methods = list(scfg.get("methods", {})) if methods == "*" else list(methods)
             for method in methods:
                 mcfg = scfg.get("methods", {}).get(method) or {}
+                rows = list(block.get("rows", [None]))
+                row_ov = dict(block.get("row_overrides") or {})
+                if block.get("grid"):  # {param: dotted.key, values: [...]} -> rows "grid:<leaf>=<v>"
+                    g = block["grid"]
+                    leaf = g["param"].split(".")[-1]
+                    rows = [f"grid:{leaf}={v:g}" for v in g["values"]]
+                    row_ov = {r: set_path({}, g["param"], v) for r, v in zip(rows, g["values"])}
                 for variant in block.get("variants", ["none"]):
-                    for row in block.get("rows", [None]):
+                    for row in rows:
                         for seed in block.get("seeds", [0]):
                             fmt = dict(setting=setting, method=method, variant=variant, seed=seed,
                                        row=row or "", row_slug=row_slug(row))
@@ -229,7 +295,7 @@ def _expand_secondary(plan: dict) -> list[JobSpec]:
                             ov = deep_merge(ov, mcfg.get("overrides", {}))
                             ov = deep_merge(ov, block.get("overrides", {}))
                             if row:
-                                ov = deep_merge(ov, (block.get("row_overrides") or {}).get(row, {}))
+                                ov = deep_merge(ov, row_ov.get(row, {}))
                             tags = block.get("table_tags", [])
                             tags = tags.get(setting, []) if isinstance(tags, dict) else tags
                             cost = block.get("cost_gpu_h")
@@ -242,15 +308,22 @@ def _expand_secondary(plan: dict) -> list[JobSpec]:
                                 stages=list(block.get("stages", STAGE_ORDER)), overrides=ov,
                                 cost_override=cost, eval_shards=block.get("eval_shards"),
                                 depends_on=[d.format(**fmt) for d in block.get("depends_on", [])],
-                                table_tags=list(tags), entrypoint=block.get("entrypoint")))
+                                table_tags=list(tags),
+                                entrypoint=deep_merge(block.get("entrypoint") or {}, mcfg.get("entrypoint") or {})))
     return jobs
 
 
-def expand(plan: dict | None = None, repo_root: Path | str = REPO_ROOT) -> list[JobSpec]:
-    """Expand the plan into JobSpecs (with resolved config + hash), sorted by launch order."""
+def expand(plan: dict | None = None, repo_root: Path | str = REPO_ROOT,
+           selection: dict | None = None) -> list[JobSpec]:
+    """Expand the plan into JobSpecs (with resolved config + hash), sorted by launch order.
+
+    `selection` ({setting: selected_hparams}) replaces the files named by the
+    settings' `selection:` blocks (used by tests)."""
     plan = load_plan() if plan is None else plan
     repo_root = Path(repo_root)
-    jobs = _expand_main(plan) + _expand_secondary(plan)
+    if selection is None:
+        selection = load_selection(plan, repo_root)
+    jobs = _expand_main(plan, selection) + _expand_secondary(plan)
     by_id: dict[str, JobSpec] = {}
     for j in jobs:
         if j.job_id in by_id:
@@ -334,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{'#':>4} {'ring':4} {'pri':3} {'cost':>6} {'cluster':7} {'hash':12}  job_id  [tags]")
     for i, j in enumerate(jobs):
         print(f"{i:4d} {j.ring:4} {j.priority:3} {j.cost_gpu_h:6.1f} {j.cluster:7} {j.config_hash}  "
-              f"{j.job_id}  [{','.join(j.table_tags)}]")
+              f"{j.job_id}  [{','.join(j.table_tags)}]" + (f"  GATED: {j.gate}" if j.gate else ""))
     print(f"{len(jobs)} jobs, {sum(j.cost_gpu_h for j in jobs):.1f} GPU-h planned")
     return 0
 

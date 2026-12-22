@@ -305,7 +305,8 @@ class Launcher:
         by_id = {j.job_id: j for j in all_jobs}
         queued = self.queued_jobs()
         n_queued = len(queued)
-        report: dict[str, list[str]] = {k: [] for k in ("submitted", "done", "queued", "blocked", "waiting", "stub", "full")}
+        report: dict[str, list[str]] = {k: [] for k in ("submitted", "done", "queued", "blocked", "gated", "waiting",
+                                                        "stub", "full")}
         if not self.dry_run and not self.cfg.get("account"):
             raise SystemExit(f"cluster {self.cfg['name']}: `account:` is empty in exp/clusters.yaml")
         for job in jobs:
@@ -319,6 +320,10 @@ class Launcher:
                 continue
             if state == "blocked":
                 report["blocked"].append(job.job_id)
+                continue
+            if job.gate:
+                self.log(f"[launch] skip {job.job_id}: {job.gate}")
+                report["gated"].append(job.job_id)
                 continue
             if n_queued >= self.max_queued:
                 report["full"].append(job.job_id)
@@ -409,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
                  max_queued=a.max_queued, allow_stub=a.allow_stub, queued_names=queued_names)
     rep = L.launch(jobs, all_jobs)
     print("[launch] summary: " + ", ".join(f"{k}={len(v)}" for k, v in rep.items()))
+    if rep["gated"]:
+        print(f"[launch] {len(rep['gated'])} job(s) gated (awaiting DDPM grid selection: python exp/select_grid.py)")
     if rep["stub"]:
         print(f"[launch] {len(rep['stub'])} job(s) skipped: entrypoint still {STUB_MARKER} (wire plan.yaml or --allow-stub)")
     return 0

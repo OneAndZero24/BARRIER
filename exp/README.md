@@ -13,6 +13,7 @@ The pipeline is plan → launch → collect → tables. It's pure Python (pyyaml
 | `results_io.py`, `schema.py`, `SCHEMA.md` | results.json schema v1: atomic write, load, validate |
 | `collect.py` | results roots → `results/all.parquet` |
 | `tables.py`, `tables.yaml` | `paper/tables/*.tex`, `*.provenance.json` and `docs/icml2027/tables.md` |
+| `select_grid.py` | DDPM D15 grid selection: grid results → `exp/selected_hparams.yaml` (un-gates the DDPM main rows) + `paper/figdata/ddpm_grids.csv` |
 | `stub.py` | placeholder entrypoint (exits 3). launch refuses to submit jobs that still point at it |
 
 ## 0. Setup (once per cluster, on the login node)

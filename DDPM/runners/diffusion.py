@@ -762,6 +762,14 @@ class Diffusion(object):
 
         optimizer = get_optimizer(config, trainable_params)
         criteria = torch.nn.MSELoss()
+        # "clean" (default): clear every grad before backward and clip over the
+        # trainable set only. "paper": published behaviour -- optimizer.zero_grad()
+        # clears only the trainable params while clipping covers model.parameters(),
+        # so the frozen params' grads accumulate and inflate the clip norm.
+        grad_mode = getattr(args, "grad_mode", None) or getattr(config.training, "grad_mode", "clean")
+        if grad_mode not in ("clean", "paper"):
+            raise ValueError(f"grad_mode must be 'clean' or 'paper', got {grad_mode!r}")
+        clip_params = None if grad_mode == "paper" else list(trainable_params)
         
         if config.model.ema:
             ema_helper = EMAHelper(mu=config.model.ema_rate)
@@ -881,12 +889,15 @@ class Diffusion(object):
             
             # === BACKPROPAGATION ===
             optimizer.zero_grad()
+            if clip_params is not None:
+                model.zero_grad(set_to_none=True)
             loss.backward()
             
             # Apply gradient clipping
             try:
                 torch.nn.utils.clip_grad_norm_(
-                    model.parameters(), config.optim.grad_clip
+                    model.parameters() if clip_params is None else clip_params,
+                    config.optim.grad_clip
                 )
             except Exception:
                 pass
@@ -898,6 +909,8 @@ class Diffusion(object):
                         param.grad *= mask[name].to(param.grad.device)
             
             optimizer.step()
+            if clip_params is not None:  # clean: no frozen grad survives the step
+                model.zero_grad(set_to_none=True)
             
             # Update EMA
             if self.config.model.ema:

@@ -181,13 +181,14 @@ tables:
             match: {kind: main}
 
   ablation_ddpm:
-    caption: "DDPM component ablation (RL + BARRIER, 45k FID, seeded)."
+    caption: "DDPM component ablation (paper recipe: RL, 3000 steps, alpha 0; 45k FID, seeded)."
     label_columns: [Variant]
     columns: *ddpm_main
     sections:
       - title: null
         rows:
-          - {label: ["Full BARRIER ($\\lambda$=2)"], match: {setting: ddpm, kind: main, method: rl, variant: B}}
+          - {label: ["Full BARRIER ($\\lambda$=2)"], match: {setting: ddpm, kind: ablation, row: "abl:lam2"}}
+          - {label: ["Full BARRIER ($\\lambda$=1)"], match: {setting: ddpm, kind: ablation, row: "abl:lam1"}}
           - {label: ["$\\lambda$=0"], match: {setting: ddpm, kind: ablation, row: "abl:lam0"}}
           - {label: ["Restricted ($\\lambda$=0)"], match: {setting: ddpm, kind: ablation, row: "abl:restricted"}}
           - {label: ["IA only"], match: {setting: ddpm, kind: ablation, row: "abl:ia_only"}}

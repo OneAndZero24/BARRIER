@@ -66,6 +66,11 @@ def parse_args_and_config():
         help="classifier-free guidance conditional strength",
     )
     parser.add_argument("--sequence", action="store_true")
+    parser.add_argument(
+        "--grad_mode", type=str, default="clean", choices=["clean", "paper"],
+        help="intact: clean = clear all grads + clip over trainable params; "
+             "paper = published behaviour (clip over model.parameters(), frozen grads accumulate)",
+    )
 
     parser.add_argument(
         "--alpha", type=float, default=1.0, help="forget loss vs remain loss"
