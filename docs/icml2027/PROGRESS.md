@@ -30,6 +30,7 @@ None from the human. Capacity is the constraint (above).
 ~3 GPU-h used (env smoke tests, assets). Grants: Athena ~19.8k, Helios ~10.2k (group-shared). Planned core: ~1,490 GPU-h (exp/registry.py).
 
 ## Next actions
+- R1 gate checklist: DDPM base FID vs 15.14 (5000/class) and RA 99.7; SD base (CompVis-built, D26) COCO FID vs 14.10, NudeNet 743, CLIP 31.34; Flux base 605 / 21.32 / 30.87; repro rows vs paper (DDPM 93.5/99.0/16.0, SD 17/16.61/30.39 with D23's caveat, Flux 171/31.11/30.84); EraseAnything vs 199 (20% rule).
 1. Once the Athena env lands: base DDPM eval at 5000/class (FID ≈15.14 check + wall-clock), RN34 retrain (224), FID reference via save_base_dataset.py → apply the D9 rule for 500 vs 5000.
 2. Wire exp/ entrypoints to setting adapters (settings/ddpm first: RL R/B via barrier_plugin).
 3. Regenerate the 800+800 nsfw/not-nsfw sets (SD v1.4, fixed seeds).
