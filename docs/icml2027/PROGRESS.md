@@ -18,7 +18,7 @@ _Last update: 2026-12-22 12:30 CET_
 - Helios: login01, $SCRATCH=/net/scratch/hscra/plgrid/plgmiksa, account plgunhype-gpu-gh200; grant 100k h, 89.8k used → **~10.2k GH200-h left** (group-shared).
 
 ## Blockers
-- HF token not yet on the clusters (needed for FLUX.1-dev only).
+None. HF token installed on both clusters 2026-12-22 (token files only, chmod 600; FLUX.1-dev access verified).
 
 ## Running
 - Env build Helios (flux, aarch64): subagent.
