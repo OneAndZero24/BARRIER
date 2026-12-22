@@ -1,0 +1,58 @@
+# Proposed exp/plan.yaml changes for the SD train stage (settings/sd/train.py).
+# NOT applied: the coordinator merges this into exp/plan.yaml. Eval/merge entrypoints belong to
+# settings/sd/eval*.py (other agent) and are left as placeholders here.
+
+settings:
+  sd:
+    cluster: athena
+    base_config: SD/configs/pipeline_nsfw_fulleval.yaml   # inlined; train.py reads only paths + intact.targets from it
+    entrypoint:
+      train: "python -m settings.sd.train --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
+      # eval / merge: settings/sd/eval*.py (other agent)
+    overrides:
+      eval: {coco_n: 30000, i2p_n: 4703, ddim_steps: 100, guidance: 7.5, eval_seed: 42, nudenet_threshold: 0.6}
+      # The base config's paths point to the deleted GMUM tree. Set the regenerated data and the
+      # checkpoint by env (not hashed): BARRIER_SD_CKPT, BARRIER_SD_NSFW_DATA, BARRIER_SD_NOT_NSFW_DATA
+      # (settings/sd/make_nsfw_sets.py output: <out>/nsfw, <out>/not-nsfw).
+    variant_overrides:
+      # D9: lambda 0.5 for every SD B row (replaces the provisional 1.0 of D5)
+      B: {preserver: {lambda: 0.5, k: 64, percentiles: [5, 95], infinity_scale: 20, use_actual_bounds: true}}
+      # R weights are per method (esdu 0.3 = AdvUnlearn retain_loss_w; salun 0.5 = SalUn alpha), set below
+      P: {preserver: {mu: 1.0}}   # D19: P only for sd.esdu; mu calibration is not wired for SD (pass mu explicitly)
+    methods:
+      esdu:
+        overrides:
+          method: {name: esdu, iterations: 1000, start_guidance: 3.0, negative_guidance: 1.0, ddim_steps: 50, retain_batch: 5}
+          preserver: {alpha: 0.3}
+          train: {lr: 1.0e-5, batch_size: 1, data_order: cycle, setup_prompts: matching}
+      salun:
+        overrides:
+          method: {name: salun, mask_ratio: 0.5, mask_c_guidance: 7.5}
+          preserver: {alpha: 0.5}
+          train: {epochs: 5, lr: 1.0e-5, batch_size: 8, data_order: cycle, setup_prompts: matching}
+      strong:
+        overrides: {method: {name: advunlearn}}   # hook only (train.py METHOD_SPECS["advunlearn"]); exits until ported
+
+secondary:
+  # D11: paper-recipe reproduction (R1 gate). recipe paper = lambda 0.5, 3 epochs, lr 5e-6, alpha 0,
+  # paper-code data semantics (first_batch, nude prompt for both B setup sets; README "Paper-code quirks").
+  - name: sd_repro
+    kind: ablation
+    settings: [sd]
+    methods: [repro]
+    variants: [B]
+    base_variant: B
+    rows: ["abl:paper"]
+    seeds: [0]
+    job_id: "{setting}.repro.{variant}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [repro]
+    overrides:
+      method: {name: repro, recipe: paper}
+      preserver: {alpha: 0.0, lambda: 0.5}
+      train: {epochs: 3, lr: 5.0e-6, batch_size: 8, data_order: first_batch, setup_prompts: paper}
+  # D9 fallback, only if sd.repro.B.s0 fails the R1 gate: same job with recipe config.
+  # - {name: sd_repro_config, ... job_id: "{setting}.repro_config.{variant}.s{seed}", ring: R7,
+  #    overrides: {method: {name: repro, recipe: config}, preserver: {alpha: 0.0, lambda: 10.0}, train: {epochs: 5, ...}}}
