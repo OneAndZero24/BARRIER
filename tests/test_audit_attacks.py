@@ -86,15 +86,6 @@ def _target(tmp_path):
     return make_target(tmp_path)
 
 
-def _target_old(tmp_path):
-    t = tmp_path / "train_run"
-    (t / "ckpts").mkdir(parents=True)
-    (t / "ckpts" / "unet_attn2_qkv.pt").write_text("x")
-    (t / "ckpts" / "MANIFEST.json").write_text(json.dumps({"format": "diffusers_unet_partial",
-                                                           "file": "unet_attn2_qkv.pt"}))
-    return t
-
-
 def test_audit_c4_stereo_attacks_query_the_unlearned_model(tmp_path):
     """STEREO: erased / RAB / UD / CCE all attack the UNLEARNED UNet; the base model only produces UD's
     target images and CCE's inversion training images (the STEREO protocol)."""
