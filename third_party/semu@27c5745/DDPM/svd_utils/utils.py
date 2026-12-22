@@ -95,6 +95,7 @@ def replace_layers_with_custom(
     attention_only: bool = False,
     others_only: bool = False,
     changed_layers_class: List[str] = None,
+    changed_layers_name: List[str] = None,
 ) -> nn.Module:
     """
     Replace all nn.Conv2d layers with CustomConv2d and nn.Linear layers with CustomLinear in the given model.
@@ -117,11 +118,13 @@ def replace_layers_with_custom(
 
     attention_property = lambda x: "attn" in x if attention_only else True
     others_property = lambda x: "attn" not in x if others_only else True
+    # BARRIER patch: optional exact-name filter (upstream filters by class / "attn" substring only)
+    name_property = lambda x: changed_layers_name is None or x in changed_layers_name
 
     for name, module in model.named_children():
         full_name = f"{parent_name}.{name}" if parent_name else name
         if type(module) is nn.Conv2d:
-            if "conv2d" in  changed_layers_class and attention_property(full_name) and others_property(full_name):
+            if "conv2d" in  changed_layers_class and attention_property(full_name) and others_property(full_name) and name_property(full_name):
                 # Replace Conv2d with CustomConv2d
                 setattr(
                     model,
@@ -131,7 +134,7 @@ def replace_layers_with_custom(
                     ),
                 )
         elif type(module) is nn.Linear:
-            if "linear" in changed_layers_class and attention_property(full_name) and others_property(full_name):
+            if "linear" in changed_layers_class and attention_property(full_name) and others_property(full_name) and name_property(full_name):
             # Replace Linear with CustomLinear
                 setattr(
                     model,
@@ -142,7 +145,8 @@ def replace_layers_with_custom(
                 )
         else:
             # Recursively replace layers in child modules
-            replace_layers_with_custom(module, u, vh, num_imp_comps, full_name, attention_only, others_only, changed_layers_class)
+            replace_layers_with_custom(module, u, vh, num_imp_comps, full_name, attention_only, others_only, changed_layers_class,
+                                       changed_layers_name)
 
 
 def set_requires_grad(

@@ -24,7 +24,10 @@ def transform_model(
         attention_only: bool = False,
         others_only: bool = False,
         explained_variance_ratio_attention: float = 1.0,
-) -> None:
+        changed_layers_name: List[str] = None,
+        conv1x1_as_linear: bool = False,
+        replace: bool = True,
+):
     """
     Transform the model by replacing the last layer with a new linear layer.
 
@@ -35,9 +38,16 @@ def transform_model(
         changed_layers_class (list[str], optional): List of layer class names for which parameters should remain trainable.
         explained_variance_ratio (float, optional): Explained variance ratio for the new linear layer.
         use_projection_grad: Make projection gradients onto the space perpendicular to the weights
+        changed_layers_name (BARRIER patch): exact module names (as in model.named_modules(), e.g.
+            "module.down.1.attn.0.q") whose gradient is decomposed / whose layer is replaced; None = all.
+            The gradients themselves (and their clipping) are still computed over every
+            ``changed_layers_class`` layer, as upstream.
+        conv1x1_as_linear (BARRIER patch): decompose the gradient of a 1x1 Conv2d as a Linear
+            [C_out, C_in] matrix instead of the per-input-channel [C_out, 1] slices.
+        replace (BARRIER patch): False -> do not swap layers; return {name: (u, vh, num_comp)}.
 
     Returns:
-        nn.Module: The transformed model.
+        None (replace=True, upstream behaviour) or the SVD factors (replace=False).
     """
     device = next(model.parameters()).device
 
@@ -86,6 +96,10 @@ def transform_model(
     vh_matrices = {}
     num_components = {}
     for key, G in sum_gradients.items():
+        if changed_layers_name is not None and key not in changed_layers_name:
+            continue
+        if conv1x1_as_linear and G.dim() == 4 and tuple(G.shape[2:]) == (1, 1):
+            G = G.reshape(G.shape[0], G.shape[1])
         # TODO - check the attention case!
         if G.dim() == 2:
             u, s, vh = torch.linalg.svd(G, full_matrices=False)
@@ -136,8 +150,11 @@ def transform_model(
         vh_matrices[key] = vh
         num_components[key] = num_comp
 
+    if not replace:
+        return {k: (u_matrices[k], vh_matrices[k], num_components[k]) for k in u_matrices}
     replace_layers_with_custom(model, u_matrices, vh_matrices, num_components, attention_only=attention_only,
-                               others_only=others_only, changed_layers_class=changed_layers_class)
+                               others_only=others_only, changed_layers_class=changed_layers_class,
+                               changed_layers_name=changed_layers_name)
 
 
 def clip_grad(model: nn.Module):
