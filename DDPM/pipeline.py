@@ -538,6 +538,13 @@ def main():
     wandb.log(metrics)
     wandb.summary.update(metrics)
 
+    # Local metrics dump (added on ddpm-fid-repro): lets headless sweeps
+    # aggregate UA / TA / FID per run without relying on wandb.
+    metrics_path = os.path.join(unlearn_output, "metrics.json")
+    with open(metrics_path, "w") as f:
+        json.dump(metrics, f, indent=2)
+    log.info(f"Metrics dumped to {metrics_path}")
+
     # Log sample images — one panel per class (including forgotten)
     n_sample_imgs = eval_cfg.get("n_sample_images_per_class", 8)
     cifar10_classes = ["airplane", "automobile", "bird", "cat", "deer",
