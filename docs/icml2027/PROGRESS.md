@@ -13,9 +13,13 @@ _Last update: 2026-12-22 12:30 CET_
 - `PAPER_SETTINGS.md` draft; DECISIONS D1–D8; protocol conflicts resolved except the SD λ.
 
 ## Blockers (waiting on the human)
-1. Athena: `Permission denied (publickey)` for plgmiksa from this Mac.
-2. Helios: host key changed. I'm not accepting it blindly; I need confirmation of the new fingerprint.
-3. GMUM (old results, SD models, nsfw/not-nsfw sets, DDPM ckpt folder, RN34 classifier): needs the VPN.
+1. Athena: still `Permission denied (publickey)` for plgmiksa (key ed25519 SHA256:6hhh+yYO…). Helios works.
+2. HF token not yet on Helios (`~/.cache/huggingface/token` absent).
+
+## Resolved
+- Host keys refreshed for both clusters (user-approved). Helios SSH works (login01, $SCRATCH=/net/scratch/hscra/plgrid/plgmiksa, empty).
+- GMUM is down for good, so every asset gets rebuilt (DDPM.pth from LFS, RN34 retrain, nsfw sets, FID refs) and every ablation row is re-run.
+- Helios grant plgunhype-gpu-gh200: 100k h, 89,842 consumed → ~10.2k GPU-h left (group-shared), ends 2027-02-28. Partition plgrid-gpu-gh200, 48 h max walltime.
 
 ## Running
 Nothing on clusters.
