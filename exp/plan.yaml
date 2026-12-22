@@ -20,7 +20,11 @@ kind_order: [main, ref, attack, neighbour, ablation, analysis]
 r1_methods: [ddpm.rl, sd.esdu, flux.eraseanything]
 priority:
   main_RB: P0
-  main_P: P1
+  main_P: P2          # D19: P is an ablation run only if time allows
+
+# D19 (human, 2026-12-22): main table = R vs B. P (point-wise key loss) only as an ablation on DDPM and SD.
+p_ablation_scope: [ddpm.rl, ddpm.salun, ddpm.semu, sd.esdu]
+p_ablation_tags: [pointwise_ablation]
 
 default_entrypoint:
   train: "python -m exp.stub train --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"

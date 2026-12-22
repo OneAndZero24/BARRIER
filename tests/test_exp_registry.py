@@ -17,8 +17,13 @@ def by_id(jobs):
 
 def test_main_grid_expanded(jobs, by_id):
     plan = load_plan()
-    n_main = sum(len(s["methods"]) for s in plan["settings"].values()) * 3 * 3
-    assert sum(j.kind == "main" for j in jobs) == n_main
+    n_rb = sum(len(s["methods"]) for s in plan["settings"].values()) * 2 * 3
+    n_p = len(plan["p_ablation_scope"]) * 3  # D19: P only as an ablation on DDPM + SD
+    assert sum(j.kind == "main" for j in jobs) == n_rb + n_p
+    assert not any(j.variant == "P" and j.setting == "flux" for j in jobs)
+    for j in jobs:
+        if j.kind == "main" and j.variant == "P":
+            assert (j.priority, j.ring, list(j.table_tags)) == ("P2", "R6", ["pointwise_ablation"])
     j = by_id["ddpm.rl.B.s0"]
     assert (j.setting, j.method, j.variant, j.seed, j.cluster) == ("ddpm", "rl", "B", 0, "athena")
     assert j.stages == ("train", "eval", "merge") and j.eval_shards == 9
@@ -86,8 +91,7 @@ def test_r4_order_main_attack_neighbour_ablation(jobs):
 def test_r6_seed_spiral_then_p2(jobs):
     r6 = [j for j in jobs if j.ring == "R6"]
     p_rows = [j for j in r6 if j.kind == "main" and j.variant == "P"]
-    first_p2 = min(i for i, j in enumerate(r6) if j.priority == "P2")
-    assert all(r6.index(j) < first_p2 for j in p_rows)
+    assert p_rows and all(j.priority == "P2" for j in p_rows)  # D19
     seeds = [j.seed for j in p_rows]
     assert seeds == sorted(seeds)
     s0 = [j.setting for j in p_rows if j.seed == 0]
@@ -99,7 +103,7 @@ def test_select_table_pulls_dependencies(jobs):
     sel = {j.job_id for j in select(jobs, tables=["robustness"])}
     assert "sd.esdu.B.s0.attack" in sel and "sd.esdu.B.s0" in sel
     assert not any(j.startswith("ddpm.") for j in sel)
-    assert {j.job_id for j in select(jobs, only=["ddpm.rl.?.s0"])} == {"ddpm.rl.R.s0", "ddpm.rl.P.s0", "ddpm.rl.B.s0"}
+    assert {j.job_id for j in select(jobs, only=["ddpm.rl.?.s0"])} == {"ddpm.rl.R.s0", "ddpm.rl.P.s0", "ddpm.rl.B.s0"}  # rl is in the P ablation scope
     assert all(ring_num(j.ring) <= 2 for j in select(jobs, max_ring="<=R2"))
     assert all(j.cluster == "helios" for j in select(jobs, cluster="helios"))
 

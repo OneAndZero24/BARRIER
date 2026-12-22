@@ -252,11 +252,16 @@ def _expand_main(plan: dict, selection: dict | None = None) -> list[JobSpec]:
         for method, mcfg in scfg.get("methods", {}).items():
             mcfg = mcfg or {}
             for variant in plan["variants"]:
+                # D19: P is an ablation (DDPM + SD only, if time allows), not a main-table variant
+                if variant == "P" and f"{setting}.{method}" not in set(plan.get("p_ablation_scope", [])):
+                    continue
                 for seed in plan["seeds"]:
                     ov = deep_merge(scfg.get("overrides", {}), _variant_overrides(plan, scfg, variant))
                     ov = deep_merge(ov, mcfg.get("overrides", {}))
                     ov, deps, gate = _apply_selection(scfg, selection.get(setting, {}), method, variant, seed, ov)
                     tags = list(scfg.get("table_tags", [])) + list(mcfg.get("extra_tags", {}).get(variant, []))
+                    if variant == "P":
+                        tags = list(plan.get("p_ablation_tags", ["pointwise_ablation"]))
                     priority = pri.get("main_P", "P1") if variant == "P" else pri.get("main_RB", "P0")
                     jobs.append(_make_job(
                         plan, job_id=f"{setting}.{method}.{variant}.s{seed}", setting=setting,

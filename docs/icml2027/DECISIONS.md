@@ -57,3 +57,9 @@ Decision (revised the same day on the human's instruction, "fix this issue"): **
 
 **D17 · Deadline tiers (human, 2026-12-22, supersedes D16 dates):** hard deadline = full paper submission **2027-01-22**. Targets: get most results by **Jan 12**, then snapshots/freezes on **Jan 14** (abstract), **Jan 18**, and **Jan 22** as the fallback if something goes wrong. Operationally: Milestone A (all seed-0 R/B + DDPM grids) as early as possible; table snapshots tagged `icml2027-snap-0112`, `-0114` and `-0118`; final tag `icml2027-results-freeze` no later than Jan 22 (whatever is complete; tables already show n). The cut order applies against the Jan 18 target.
 **D18 · Ring fix:** DDPM R and B grids moved to R1, because the R1 main rows `ddpm.rl.{R,B}.s0` are gated on their selection. The P grid moved to R6 together with the P rows (calibration stays in R1).
+
+**D19 · P demoted to an ablation (human, 2026-12-22):** "we dont need P everywhere … just do R B and P as ablation on ddpm and sd … if there is enough time".
+- Main table = **R vs B** for every setting.
+- P (point-wise key loss) runs only for DDPM rl, salun and semu, plus SD esdu. Priority P2, ring R6 (after every R/B and secondary job), tag `pointwise_ablation` (its own small table, not `main_preservation`).
+- The DDPM P grid (D15) stays and also sits in R6. No P on Flux. The μ calibration jobs stay (cheap).
+- Removes ~15 jobs (~150 GPU-h) from the main path.
