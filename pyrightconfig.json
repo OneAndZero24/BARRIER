@@ -1,0 +1,8 @@
+{
+  "include": ["barrier_plugin", "settings", "exp", "analysis", "tests", "InTAct"],
+  "exclude": ["**/__pycache__", "third_party", "SD/rece", "SD/scapre", "SD/stereo", "Flux/diffusers", "Flux/peft", ".claude"],
+  "extraPaths": [".", "DDPM", "SD", "SD/train-scripts", "Flux", "tests"],
+  "reportMissingImports": "warning",
+  "reportMissingModuleSource": "none",
+  "typeCheckingMode": "basic"
+}
