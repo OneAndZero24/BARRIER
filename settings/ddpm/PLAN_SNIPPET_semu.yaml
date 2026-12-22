@@ -1,0 +1,25 @@
+# exp/plan.yaml change for the SEMU port (settings/ddpm/SEMU.md). Integrate by hand:
+# replace the block settings.ddpm.methods.semu (currently the exp.stub entrypoint) with the one below.
+#
+# - The `entrypoint:` key is DELETED (not replaced): semu then inherits settings.ddpm.entrypoint
+#   (python -m settings.ddpm.run ...) for main/grid jobs, and the ddpm_calib block keeps its own
+#   `--stage calibrate` merge entrypoint (a method-level entrypoint would override it, registry.py L317).
+# - SEMU recipe (third_party/semu@27c5745/DDPM/configs/cifar10_semu_unlearn.yml + README step 2/4):
+#   Adam lr 1e-3, batch 64, 1000 iters (= the ddpm default `steps`), grad_clip 1.0 (model config),
+#   method rl; SVD: --explained_variance_ratio 0.95 --explained_variance_ratio_attention 1.0
+#   --use_projection_grad. alpha (R) stays 1e-3 from variant_overrides.R (README --alpha 1e-3).
+# - Every semu job (main, calib, grid_R/B/P) gets these through the method overrides, so the
+#   config hash of all semu jobs changes once (none has run: they were stubs).
+# - tests/test_settings_ddpm.py::test_job_config_mapping already accepts either entrypoint.
+
+settings:
+  ddpm:
+    methods:
+      semu:
+        overrides:
+          method:
+            name: semu
+            explained_variance_ratio: 0.95            # SEMU README step 2 / train.py default
+            explained_variance_ratio_attention: 1.0   # SEMU README step 2 / train.py default
+            use_projection_grad: true                 # SEMU README step 2
+          train: {lr: 1.0e-3, batch_size: 64}         # cifar10_semu_unlearn.yml (steps 1000 = ddpm default)

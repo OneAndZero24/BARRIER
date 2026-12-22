@@ -153,4 +153,5 @@ Once selected:
 - Seeds 1–2 train fresh.
 - Seed 0 gets `reuse_ckpt_from: {job_id: <selected grid job>}`, plus a dependency, so the grid hash is in its config. It copies that run's ckpt and `train.json` (after checking steps, grad_mode, draw_retain and the value), then runs only the full eval.
 
-**semu** is reserved in `METHODS`. Its plan entrypoints still point at `exp.stub`.
+**semu** (SEMU-remain) is wired: `--method semu`, see `SEMU.md` (design, recipe, reproduction target).
+Its plan block is in `PLAN_SNIPPET_semu.yaml` (lr 1e-3, batch 64, SVD options) until it is merged into `exp/plan.yaml`.

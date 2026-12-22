@@ -12,8 +12,9 @@ or by hand (no job config; the run is then marked ``proxy``):
         --ckpt_folder DDPM.pth --classifier_ckpt cifar10_resnet34.pth --ref_dir cifar10_without_label_0
 
 Method = the base unlearning objective (``rl``; ``salun`` = RL + SalUn saliency
-mask; ``semu`` reserved, see ``METHODS``; ``base`` = no training, evaluates the
-pre-trained model). Variant = the preservation term swapped in next to it (R =
+mask; ``semu`` = SEMU-remain, RL forget loss on SEMU's SVD reparametrisation of
+the target modules, see settings/ddpm/SEMU.md; ``base`` = no training, evaluates
+the pre-trained model). Variant = the preservation term swapped in next to it (R =
 the method's own alpha * retain denoising loss, P = point-wise key loss, B =
 BARRIER, none = nothing). Everything else (data, optimizer, steps, RNG stream,
 trainable set, clipping, eval noise) is shared across variants; see
@@ -77,14 +78,16 @@ CIFAR10_CLASSES = ("airplane", "automobile", "bird", "cat", "deer",
                    "dog", "frog", "horse", "ship", "truck")
 VARIANTS = ("R", "P", "B", "none")
 GRAD_MODES = ("clean", "paper")
-# Method registry. ``semu`` is reserved: add its forget step / grad hook here
-# (e.g. {"mask": False, "forget": "semu", ...}) when the SEMU port lands.
+# Method registry. ``semu``: SEMU-remain (``--mode semu_unlearn_retrain``, method rl):
+# the same RL forget step, trained through W' = W0 + U R Vh on the target modules
+# (settings/ddpm/semu.py, SEMU.md).
 METHODS = {
     "rl": {"forget": "rl", "mask": False},
     "salun": {"forget": "rl", "mask": True},   # SalUn = RL objective + saliency mask
-    "semu": None,                               # TODO(semu): not wired yet
+    "semu": {"forget": "rl", "mask": False, "semu": True},
     "base": {"forget": None, "mask": False},   # no training: evaluate the pre-trained model
 }
+SEMU_KEYS = ("semu_gamma", "semu_gamma_attn", "semu_projection_grad")
 
 # seed offsets of the per-call eval sampling seeds (see eval_items)
 EVAL_SEED_CLF_OFFSET = 0
@@ -114,6 +117,8 @@ DEFAULTS: Dict[str, Any] = {
     "skip_svd": False, "skip_interval": False, "uniform_margin": False,
     "restrict_to_forget_subspace": False, "restrict_keep_bias": False,
     "draw_retain": True, "grad_mode": "clean", "mask_ratio": 0.5, "log_freq": 100,
+    # SEMU (method semu only; README step 2 / train.py defaults, see SEMU.md)
+    "semu_gamma": 0.95, "semu_gamma_attn": 1.0, "semu_projection_grad": True,
     "eval_seed": 1234, "eval_n_clf": 500, "eval_n_fid": 5000, "cond_scale": None,
     "eval_profile": "full",          # proxy: FID on 100/class (DECISIONS D15 grids), proxy: true
     "mu_scale": None,                # P grid: mu = mu_cal x mu_scale (mu_cal from the calib job)
@@ -182,6 +187,12 @@ def build_parser() -> argparse.ArgumentParser:
                     help="paper: rl_unlearn_steps semantics (clip over model.parameters(), frozen grads accumulate); "
                          "clean: clear all grads each step, clip over the trainable set only")
     ap.add_argument("--mask_ratio", type=float)
+    ap.add_argument("--semu_gamma", "--explained_variance_ratio", dest="semu_gamma", type=float,
+                    help="semu: explained-variance ratio of non-attention layers (SEMU default 0.95)")
+    ap.add_argument("--semu_gamma_attn", "--explained_variance_ratio_attention", dest="semu_gamma_attn",
+                    type=float, help="semu: explained-variance ratio of layers named *attn* (SEMU default 1.0)")
+    ap.add_argument("--semu_no_projection_grad", dest="semu_projection_grad", action="store_false",
+                    help="semu: skip SEMU's gradient projection (README step 2 uses --use_projection_grad)")
     ap.add_argument("--log_freq", type=int)
     ap.add_argument("--eval_seed", type=int)
     ap.add_argument("--eval_profile", choices=["full", "proxy"],
@@ -230,6 +241,12 @@ def _opts_from_job_config(resolved: dict) -> dict:
     m = c.get("method") or {}
     if isinstance(m, dict) and m.get("name"):
         out["method"] = m["name"]
+    if isinstance(m, dict):
+        for k, dest in {"explained_variance_ratio": "semu_gamma",
+                        "explained_variance_ratio_attention": "semu_gamma_attn",
+                        "use_projection_grad": "semu_projection_grad"}.items():
+            if k in m:
+                out[dest] = m[k]
     p = c.get("preserver") or {}
     keymap = {"variant": "variant", "lambda": "lam", "alpha": "alpha", "mu": "mu", "k": "reduced_dim",
               "reduced_dim": "reduced_dim", "infinity_scale": "infinity_scale", "targets": "targets",
@@ -323,6 +340,8 @@ def resolve_options(argv: Optional[List[str]] = None) -> SimpleNamespace:
         raise SystemExit(f"method {o.method!r} is reserved but not wired yet (settings/ddpm/run.py METHODS)")
     if o.variant not in VARIANTS:
         raise SystemExit(f"unknown variant {o.variant}")
+    if METHODS[o.method].get("semu") and o.restrict_to_forget_subspace:
+        raise SystemExit("--restrict_to_forget_subspace is not defined for method semu")
     if o.restrict_to_forget_subspace:
         if o.variant != "B":
             raise SystemExit("--restrict_to_forget_subspace needs the B setup (U_forget); use --variant B")
@@ -352,7 +371,8 @@ def _merge(base: dict, over: dict) -> dict:
 
 def training_options(o: SimpleNamespace) -> dict:
     """Options that define the trained model (manual config hash + results provenance)."""
-    return {k: getattr(o, k) for k in DEFAULTS if k not in RUN_CONTROL}
+    skip = set(RUN_CONTROL) | (set() if (METHODS.get(o.method) or {}).get("semu") else set(SEMU_KEYS))
+    return {k: getattr(o, k) for k in DEFAULTS if k not in skip}
 
 
 def canonical_hash(obj: Any) -> str:
@@ -704,12 +724,58 @@ def saliency_mask_for_run(o, ctx, trainable_names: List[str]) -> Dict[str, torch
     return masks
 
 
+# --------------------------------------------------------------------------- SEMU
+def semu_factors_for_run(o, ctx, modules: Dict[str, nn.Module]) -> dict:
+    """SEMU's SVD factors of the target modules (``generate_svd``), cached in run_dir.
+
+    Computed on a deepcopy of the plain model under a forked RNG seeded with
+    --seed, so it shifts nothing and is identical for R, P, B and none.
+    """
+    from settings.ddpm import semu as S
+    D = _ddpm()
+    full = sorted(S.full_module_names(ctx.model, modules).values())
+    tag = f"g{o.semu_gamma}_ga{o.semu_gamma_attn}_p{int(bool(o.semu_projection_grad))}"
+    path = os.path.join(o.run_dir, f"semu_svd_seed{o.seed}_{tag}.pt")
+    if os.path.exists(path):
+        blob = torch.load(path, map_location="cpu")
+        if sorted(blob["factors"]) == full and blob.get("commit") == S.SEMU_COMMIT:
+            return blob["factors"]
+    with torch.random.fork_rng(devices=_cuda_devices()):
+        seed_everything(o.seed)
+        factors = S.compute_factors(
+            ctx.model, ctx.forget_loader, full, config=ctx.runner_config, betas=ctx.betas,
+            num_timesteps=ctx.num_timesteps, cond_scale=o.cond_scale, device=ctx.device,
+            data_transform=lambda x: D.data_transform(ctx.runner_config, x),
+            explained_variance_ratio=float(o.semu_gamma),
+            explained_variance_ratio_attention=float(o.semu_gamma_attn),
+            use_projection_grad=bool(o.semu_projection_grad))
+    os.makedirs(o.run_dir, exist_ok=True)
+    torch.save({"factors": factors, "commit": S.SEMU_COMMIT, "seed": o.seed, "tag": tag}, path)
+    log.info("SEMU ranks: " + ", ".join(f"{k}={int(v[2])}/{v[0].shape[1]}" for k, v in sorted(factors.items())))
+    return factors
+
+
+def install_semu(preserver: Preserver, model, factors):
+    """Parametrize the preserver's target modules with W0 + U R Vh; trainable set := the R matrices.
+
+    Called after preserver.setup (which saw the plain model, R = 0 => identical
+    activations). For B the core's param_to_name is wrapped so it resolves the
+    effective weight (see settings/ddpm/semu.py).
+    """
+    from settings.ddpm import semu as S
+    deltas = S.install(model, preserver.modules, factors)
+    preserver._params = [d.R for d in deltas]
+    if isinstance(preserver, BarrierLoss):
+        S.patch_core_param_names(preserver.protection)
+    return deltas, list(preserver.modules.values())
+
+
 # --------------------------------------------------------------------------- training loop
 def unlearn_steps(model, preserver: Preserver, optimizer, criteria, forget_iter, retain_iter,
                   label_to_forget: int, n_iters: int, num_timesteps: int, betas, device, config,
                   grad_clip, *, draw_retain: bool = True, grad_mask=None, projector=None,
                   log_freq: int = 100, runlog=None, step_offset: int = 0,
-                  grad_mode: str = "clean") -> dict:
+                  grad_mode: str = "clean", train_modules=None) -> dict:
     """RL forget step + preserver term, one optimizer step per iteration.
 
     With ``draw_retain=False``, ``grad_mask=None``, ``projector=None`` and a
@@ -729,10 +795,17 @@ def unlearn_steps(model, preserver: Preserver, optimizer, criteria, forget_iter,
     the optimizer's (= trainable) params only -- the natural port of SalUn/RL, where the clipped set is
     the trained set. The SalUn mask (then the subspace projection) is applied
     after clipping, as in saliency_unlearn.
+
+    ``train_modules`` (SEMU): ``svd_utils.train_phase`` semantics -- the whole
+    model in eval mode (no dropout) except these modules.
     """
     D = _ddpm()
     clip_params = D.ar.grad_clip_params(model, optimizer, grad_mode)  # None = model.parameters()
     model.train()
+    if train_modules is not None:
+        model.train(False)
+        for m in train_modules:
+            m.train(True)
     t_window = time.time()
     n_classes = config.data.n_classes
     pseudo_label = (label_to_forget + 1) % n_classes
@@ -825,13 +898,24 @@ def prepare_training(o: SimpleNamespace, ctx) -> SimpleNamespace:
         ids = {id(p) for p in module_params(resolve_target_modules(model, list(o.targets)))}
         mask_names = [n for n, p in named.items() if id(p) in ids]
         masks = saliency_mask_for_run(o, ctx, mask_names)
+    semu_factors = None
+    if METHODS[o.method].get("semu"):  # SVD of the forget gradient, on the plain model, forked RNG
+        from barrier_plugin.hooks import resolve_target_modules
+        semu_factors = semu_factors_for_run(o, ctx, resolve_target_modules(model, list(o.targets)))
     setup_wall = setup_preserver(preserver, o, ctx)
+    semu_deltas = None
+    train_modules = None
+    if semu_factors is not None:
+        semu_deltas, train_modules = install_semu(preserver, model, semu_factors)
     trainable = preserver.trainable_params(model)
     grad_mask = None
     if mask_names is not None:
         by_id = {id(p): n for n, p in named.items()}
         assert [by_id[id(p)] for p in trainable] == mask_names
         grad_mask = [(p, masks[by_id[id(p)]].to(p.device)) for p in trainable]
+    if semu_deltas is not None:  # svd_utils.clip_grad: R outside its r x r block gets no update
+        assert [id(d.R) for d in semu_deltas] == [id(p) for p in trainable]
+        grad_mask = [(d.R, d.block_mask()) for d in semu_deltas]
     projector = None
     if o.restrict_to_forget_subspace:
         projector = ForgetSubspaceProjector(preserver.protection, keep_bias=o.restrict_keep_bias)
@@ -842,7 +926,8 @@ def prepare_training(o: SimpleNamespace, ctx) -> SimpleNamespace:
     optimizer = D.get_optimizer(ctx.runner_config, trainable)
     return SimpleNamespace(preserver=preserver, trainable=trainable, grad_mask=grad_mask, projector=projector,
                            forget_iter=forget_iter, retain_iter=retain_iter, optimizer=optimizer,
-                           criteria=torch.nn.MSELoss(), setup_wall=setup_wall)
+                           criteria=torch.nn.MSELoss(), setup_wall=setup_wall,
+                           semu_deltas=semu_deltas, train_modules=train_modules)
 
 
 def run_training(o: SimpleNamespace, ctx, runlog=None, save: bool = True) -> dict:
@@ -857,7 +942,7 @@ def run_training(o: SimpleNamespace, ctx, runlog=None, save: bool = True) -> dic
         o.label_to_forget, o.n_iters, ctx.num_timesteps, ctx.betas, ctx.device, ctx.runner_config,
         ctx.runner_config.optim.grad_clip, draw_retain=o.draw_retain, grad_mask=prep.grad_mask,
         projector=prep.projector, log_freq=o.log_freq, runlog=runlog,
-        grad_mode=o.grad_mode)
+        grad_mode=o.grad_mode, train_modules=prep.train_modules)
     wall = time.time() - t0
     peak = torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else None
     desc = prep.preserver.describe(ctx.model)
@@ -872,9 +957,18 @@ def run_training(o: SimpleNamespace, ctx, runlog=None, save: bool = True) -> dic
         "salun_mask": prep.grad_mask is not None,
         "restrict_to_forget_subspace": bool(o.restrict_to_forget_subspace),
     }
+    if prep.semu_deltas is not None:
+        from settings.ddpm import semu as S
+        stats["semu"] = {**S.describe(prep.semu_deltas), "explained_variance_ratio": o.semu_gamma,
+                         "explained_variance_ratio_attention": o.semu_gamma_attn,
+                         "use_projection_grad": bool(o.semu_projection_grad)}
     if save:
         os.makedirs(ctx.runner_config.ckpt_dir, exist_ok=True)
-        torch.save([ctx.model.state_dict(), prep.optimizer.state_dict(), o.n_iters - 1],
+        state = ctx.model.state_dict()
+        if prep.semu_deltas is not None:  # plain Conditional_Model keys, effective weights
+            from settings.ddpm import semu as S
+            state = S.materialized_state_dict(ctx.model)
+        torch.save([state, prep.optimizer.state_dict(), o.n_iters - 1],
                    os.path.join(ctx.runner_config.ckpt_dir, "ckpt.pth"))
     ctx.prep = prep
     return stats
@@ -1268,7 +1362,7 @@ def run_calibration(o: SimpleNamespace, ctx) -> dict:
         unlearn_steps(m, prep.preserver, prep.optimizer, prep.criteria, prep.forget_iter, prep.retain_iter,
                       o.label_to_forget, 1, ctx.num_timesteps, ctx.betas, ctx.device, ctx.runner_config,
                       ctx.runner_config.optim.grad_clip, draw_retain=True, grad_mask=prep.grad_mask,
-                      log_freq=10 ** 9, grad_mode=o.grad_mode)
+                      log_freq=10 ** 9, grad_mode=o.grad_mode, train_modules=prep.train_modules)
 
     batches = draw_retain_batches(o, sctx, 10)
     res = calibrate_mu(scratch, p_unit, base_step, retain_fn, o.alpha, batches)

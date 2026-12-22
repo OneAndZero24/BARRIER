@@ -236,7 +236,8 @@ def test_job_config_mapping(env, tmp_path):
         assert len(o.targets) == (1 if "cemb" in jid else 11)
         assert R.run_config_hash(o) == job.config_hash
         assert "settings.ddpm.run" in job.entrypoint.get("train", "settings.ddpm.run")
-    assert "exp.stub" in by_id["ddpm.semu.B.s0"].entrypoint["train"]
+    # semu: exp.stub until settings/ddpm/PLAN_SNIPPET_semu.yaml is integrated into exp/plan.yaml
+    assert any(s in by_id["ddpm.semu.B.s0"].entrypoint["train"] for s in ("exp.stub", "settings.ddpm.run"))
 
 
 # --------------------------------------------------------------------------- end to end (tiny)
@@ -439,3 +440,129 @@ def test_calibrate_stage_writes_valid_results(env, tmp_path):
     rec = load_results(rd)
     assert rec["kind"] == "calib" and rec["proxy"] and rec["train"] is None
     assert rec["metrics"]["mu_cal"] == json.loads((rd / "mu_calibration.json").read_text())["mu"] > 0
+
+
+# --------------------------------------------------------------------------- SEMU (settings/ddpm/semu.py)
+def _semu_parametrized(ctx):
+    from torch.nn.utils import parametrize
+    return {n: m for n, m in ctx.model.named_modules() if parametrize.is_parametrized(m, "weight")}
+
+
+def test_semu_trainable_set_and_rng_stream_identical_across_variants(env, tmp_path):
+    R = env["R"]
+    shas, draws, counts, names = {}, {}, {}, {}
+    for v in ("R", "P", "B", "none"):
+        o = _opts(env, tmp_path / v, "--method", "semu", "--variant", v, "--n_iters", "3",
+                  "--alpha", "1e-3", "--lambda", "2", "--mu", "1.0")
+        ctx = R.build_context(o)
+        stats = R.run_training(o, ctx, save=False)
+        draws[v] = torch.rand(4)
+        shas[v] = stats["trainable_param_names_sha"]
+        counts[v] = stats["trainable_params"]
+        trainable = [n for n, p in ctx.model.named_parameters() if p.requires_grad]
+        names[v] = trainable
+        assert len(trainable) == 17 and all(n.endswith("parametrizations.weight.0.R") for n in trainable)
+        assert [id(p) for p in ctx.prep.trainable] == [id(p) for p in ctx.model.parameters() if p.requires_grad]
+        assert len(_semu_parametrized(ctx)) == 17 and len(stats["semu"]["ranks"]) == 17
+        assert stats["preserver"]["variant"] == v
+        # dropout off outside the SEMU layers (svd_utils.train_phase)
+        assert not ctx.model.training and all(m.training for m in ctx.prep.train_modules)
+    assert len(set(shas.values())) == 1 and len(set(counts.values())) == 1
+    assert all(n == names["R"] for n in names.values())
+    assert all(torch.equal(draws["R"], d) for d in draws.values())
+
+
+@pytest.mark.parametrize("variant", ["B", "P"])
+def test_semu_preserver_zero_at_init_then_positive_with_grads_on_R(env, tmp_path, variant):
+    R = env["R"]
+    o = _opts(env, tmp_path, "--method", "semu", "--variant", variant, "--lambda", "2", "--mu", "1.0")
+    ctx = R.build_context(o)
+    prep = R.prepare_training(o, ctx)
+    pres = prep.preserver
+    assert float(pres.loss(ctx.model)) == 0.0
+    w0 = {n: m.weight.detach().clone() for n, m in pres.modules.items()}
+    # one real step (the preserver term is 0 at init, so this is SEMU's own forget step)
+    R.unlearn_steps(ctx.model, pres, prep.optimizer, prep.criteria, prep.forget_iter, prep.retain_iter,
+                    0, 1, ctx.num_timesteps, ctx.betas, ctx.device, ctx.runner_config, 1.0,
+                    grad_mask=prep.grad_mask, train_modules=prep.train_modules)
+    assert any(not torch.equal(m.weight, w0[n]) for n, m in pres.modules.items())
+    for d in prep.semu_deltas:  # svd_utils.clip_grad: nothing outside the r x r block moves
+        assert torch.all(d.R.detach()[d.block_mask() == 0] == 0)
+    loss = pres.loss(ctx.model)
+    assert float(loss) > 0
+    ctx.model.zero_grad(set_to_none=True)
+    loss.backward()
+    assert any(d.R.grad is not None and d.R.grad.abs().sum() > 0 for d in prep.semu_deltas)
+    assert all(p.grad is None for p in ctx.model.parameters() if not p.requires_grad)
+
+
+def test_semu_delta_w_is_u_r_vh(env, tmp_path):
+    """Delta W read by the preservers = U R Vh (1x1 convs as [C_out, C_in])."""
+    R = env["R"]
+    o = _opts(env, tmp_path, "--method", "semu", "--variant", "none")
+    ctx = R.build_context(o)
+    prep = R.prepare_training(o, ctx)
+    from barrier_plugin.hooks import weight_2d
+    for d in prep.semu_deltas:
+        with torch.no_grad():
+            d.R.normal_()
+    mods = _semu_parametrized(ctx)
+    assert len(mods) == 17
+    for n, m in mods.items():
+        d = m.parametrizations.weight[0]
+        w0 = m.parametrizations.weight.original
+        got = weight_2d(m) - w0.reshape(w0.shape[0], -1)
+        assert torch.allclose(got, d.u @ d.R @ d.vh, atol=1e-5)
+        assert getattr(m.weight, "_barrier_param_name") == f"{n}.weight"
+
+
+def test_semu_smoke_3_steps_ckpt_loads_into_plain_model(env, tmp_path):
+    R, D = env["R"], env["D"]
+    rd = tmp_path / "run"
+    assert R.main(["--base_config", env["pipe_cfg"], "--run_dir", str(rd), "--batch_size", "4",
+                   "--reduced_dim", "8", "--method", "semu", "--variant", "B", "--lambda", "2",
+                   "--lr", "1e-3", "--n_iters", "3", "--log_freq", "1", "--skip_eval"]) == 0
+    tj = json.loads((rd / "train.json").read_text())
+    assert tj["steps"] == 3 and tj["semu"]["r_params_effective"] > 0 and tj["preserver"]["variant"] == "B"
+    assert list(rd.glob("semu_svd_seed0_*.pt"))
+    lines = [json.loads(l) for l in (rd / "metrics.jsonl").read_text().splitlines()]
+    assert len([l for l in lines if "forget_loss" in l]) == 3
+    o = _opts(env, rd, "--method", "semu")
+    cfg = D.dict2namespace(copy.deepcopy(env["mc"]))
+    base = R.load_base_model(cfg, env["base"], torch.device("cpu"))
+    trained = R.load_base_model(cfg, str(rd), torch.device("cpu"))  # strict load into the plain model
+    from barrier_plugin.hooks import resolve_target_modules
+    tgt = {id(m.weight) for m in resolve_target_modules(trained, list(o.targets)).values()}
+    changed = False
+    for (n, p), (_, q) in zip(trained.named_parameters(), base.named_parameters()):
+        if id(p) in tgt:
+            changed |= not torch.equal(p, q)
+        else:  # target biases and every non-target param stay frozen (SEMU)
+            assert torch.equal(p, q), n
+    assert changed
+
+
+def test_semu_calibrate_mu(env, tmp_path):
+    R = env["R"]
+    rd = tmp_path / "cal"
+    assert R.main(["--base_config", env["pipe_cfg"], "--run_dir", str(rd), "--batch_size", "4",
+                   "--method", "semu", "--variant", "P", "--alpha", "1e-3", "--lr", "1e-3", "--calibrate_mu"]) == 0
+    res = json.loads((rd / "mu_calibration.json").read_text())
+    assert res["mu"] > 0 and res["n_batches"] == 10 and res["method"] == "semu"
+
+
+def test_semu_job_config_mapping(env, tmp_path):
+    R = env["R"]
+    resolved = {"job": {"seed": 0, "variant": "B", "method": "semu"},
+                "config": {"method": {"name": "semu", "explained_variance_ratio": 0.9,
+                                      "explained_variance_ratio_attention": 1.0, "use_projection_grad": False},
+                           "train": {"lr": 1e-3, "batch_size": 64, "steps": 1000}}}
+    p = tmp_path / "job.yaml"
+    p.write_text(yaml.safe_dump(resolved))
+    o = R.resolve_options(["--job-config", str(p), "--run_dir", str(tmp_path / "r")])
+    assert (o.method, o.semu_gamma, o.semu_gamma_attn, o.semu_projection_grad) == ("semu", 0.9, 1.0, False)
+    assert (o.lr, o.batch_size, o.n_iters) == (1e-3, 64, 1000)
+    assert "semu_gamma" not in R.training_options(R.resolve_options(["--method", "rl", "--run_dir", str(tmp_path)]))
+    with pytest.raises(SystemExit):
+        R.resolve_options(["--method", "semu", "--variant", "B", "--restrict_to_forget_subspace",
+                           "--run_dir", str(tmp_path)])
