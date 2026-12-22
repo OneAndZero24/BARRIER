@@ -100,21 +100,42 @@ RUN/eval_metrics.json, RUN/results.json
 run dir; implemented by `settings/<setting>/eval.py::load_pipeline`. A Generator has `fingerprint` (dict) and
 `generate(prompts, seeds) -> list[PIL.Image]`, deterministic per (prompt, seed) regardless of batch.
 
-**Training writes** (settings/sd/train.py, settings/flux/train.py; details in their READMEs):
+**Checkpoint contract** — one format, written by every trainer (settings/sd/train.py, settings/sd/advunlearn.py,
+settings/flux/train.py) and read by this loader and by settings/attacks; writer and readers live in
+`settings/common/ckpt.py` (`write_modules`, `find_checkpoint`, `read_modules`, `load_into`):
 
 ```
 RUN/ckpt/manifest.json                {"format": "barrier-modules-v1", "setting": "sd"|"flux",
                                        "component": "unet"|"transformer", "file": "trained_modules.safetensors",
                                        "base_model": "CompVis/stable-diffusion-v1-4"|"black-forest-labs/FLUX.1-dev",
-                                       "dtype": "float32", ...free extra keys}
-RUN/ckpt/trained_modules.safetensors  only the trained entries, diffusers key names of `component`
-                                       (SD: e.g. down_blocks.1.attentions.0.transformer_blocks.0.attn2.to_k.weight;
-                                        Flux: transformer_blocks.15.ff.net.0.proj.weight)
+                                       "dtype": "float32", "keys": [...], "n_keys", "n_params", "keys_sha",
+                                       "sha256", "writer", ...free extra keys (method, variant, seed, ...)}
+RUN/ckpt/trained_modules.safetensors  only the trained entries, fp32, diffusers key names of `component`
+                                       (SD: the 48 attn2 q/k/v weights, e.g.
+                                        down_blocks.1.attentions.0.transformer_blocks.0.attn2.to_k.weight;
+                                        Flux: weight + bias of the 8 modules, transformer_blocks.15.ff.net.0.proj.weight)
 RUN/train.json                         optional: schema `train` fields (steps, wall_s, s_per_step, peak_mem_gb,
                                        trainable_params, trainable_param_names_sha) -> copied into results.json
 ```
 
-The loader loads the base model, then `load_state_dict(strict=False)` of these entries; every key must exist with
-the same shape (else it fails). Also accepted: `ckpt/trained_modules.{safetensors,pt}` without manifest, or a full
-component state dict. The weights' sha256 enters the image fingerprint, so a retrained checkpoint never mixes with
-old images. `"base"` loads no checkpoint.
+The tensor file is written first and the manifest last (both atomic), so a manifest always names a complete file.
+SD training runs on CompVis keys; the SD trainers map them to diffusers keys with
+`settings.common.ckpt.compvis_to_diffusers_unet_key` (diffusers' `convert_ldm_unet_checkpoint` arithmetic, tested
+against it). The trainers' native files (SD `ckpts/unet_trained.pt`, AdvUnlearn `ckpts/unet_attn2_qkv.pt` +
+`ckpts/MANIFEST.json`, Flux `ckpt/checkpoint.json` + `lora.safetensors`) stay for backward compatibility and are not
+read here. A finished run from before the contract gets its manifest on its next (skipped) train stage.
+
+The loader (`settings/sd/eval.py::load_unet`, `settings/flux/eval.py::load_transformer`) loads the base component,
+then `load_state_dict(strict=False)` of these entries; every key must exist with the same shape (else it fails). No
+fallbacks: a run dir without `ckpt/manifest.json` is an error naming this contract. The file's sha256 enters the image
+fingerprint (`weights`), so a retrained checkpoint never mixes with old images. `"base"` loads no checkpoint.
+
+**Which run dir** (`settings/eval/pipeline.py::model_source`, from the job config, never a guessed path):
+`--source` if given; `base` for `ref` jobs / method `base`; a `main` job evaluates its own run dir (train and eval
+stages share it; with `reuse_ckpt_from: {job_id}` and no checkpoint of its own, that upstream run); every other kind
+(`neighbour`, ...) evaluates the single upstream training job of its config: exp/registry.py writes
+`upstream: {job_id: config_hash}` into `config.resolved.yaml`, and the run dir is
+`<results_root>/<setting>/<job_id>/<config_hash>` (exp/runs.py layout; `settings.common.ckpt.upstream_run_dirs`).
+Paired metrics find the base images of `{setting}.base.ref.s0` the same way (an upstream of neighbour jobs) or by
+scanning `<results_root>/<setting>/<setting>.base.ref.s*/*`. `tests/test_ckpt_contract.py` checks this on job
+configs expanded from exp/plan.yaml.

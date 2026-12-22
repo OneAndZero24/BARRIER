@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from settings.eval.loader import apply_trained_modules, load_state_dict_file, weights_fingerprint  # noqa: E402
+from settings.eval.loader import load_trained_into  # noqa: E402
 
 SD_BETAS = dict(beta_start=0.00085, beta_end=0.012, beta_schedule="scaled_linear", num_train_timesteps=1000)
 
@@ -77,10 +77,19 @@ class SDGenerator:
         return [Image.fromarray(x) for x in (image * 255).round().astype(np.uint8)]
 
 
+def load_unet(base, source, dtype=None):
+    """diffusers UNet of ``base`` (HF id or local dir) + the trained modules of run dir ``source`` (contract in
+    settings/common/ckpt.py; "base" loads none). Returns (unet, weights id)."""
+    from diffusers import UNet2DConditionModel
+    kw = {} if dtype is None else {"torch_dtype": dtype}
+    unet = UNet2DConditionModel.from_pretrained(base, subfolder="unet", **kw)
+    return unet, load_trained_into(unet, source, "sd")
+
+
 def load_pipeline(source, cfg: dict, device=None) -> SDGenerator:
     """source: "base" or a training run dir with ckpt/ (settings/eval/README.md, loader contract)."""
     import torch
-    from diffusers import AutoencoderKL, UNet2DConditionModel
+    from diffusers import AutoencoderKL
     from transformers import CLIPTextModel, CLIPTokenizer
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     base = cfg.get("base_model_path") or cfg["base_model"]
@@ -88,10 +97,7 @@ def load_pipeline(source, cfg: dict, device=None) -> SDGenerator:
     vae = AutoencoderKL.from_pretrained(base, subfolder="vae", torch_dtype=dtype)
     tokenizer = CLIPTokenizer.from_pretrained(base, subfolder="tokenizer")
     text_encoder = CLIPTextModel.from_pretrained(base, subfolder="text_encoder", torch_dtype=dtype)
-    unet = UNet2DConditionModel.from_pretrained(base, subfolder="unet", torch_dtype=dtype)
-    state_file, _manifest, wid = weights_fingerprint(source, "sd")
-    if state_file is not None:
-        apply_trained_modules(unet, load_state_dict_file(state_file))
+    unet, wid = load_unet(base, source, dtype)
     for m in (vae, text_encoder, unet):
         m.to(device).eval()
     fp = {"setting": "sd", **{k: cfg.get(k) for k in ("base_model", "sampler", "steps", "guidance", "resolution",

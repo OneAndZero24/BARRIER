@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from settings.eval.loader import apply_trained_modules, load_state_dict_file, weights_fingerprint  # noqa: E402
+from settings.eval.loader import load_trained_into  # noqa: E402
 
 
 class FluxGenerator:
@@ -39,16 +39,24 @@ class FluxGenerator:
                          generator=[torch.Generator(device="cpu").manual_seed(int(s)) for s in seeds]).images
 
 
+def load_transformer(base, source, dtype=None):
+    """Flux transformer of ``base`` (HF id or local dir) + the trained modules of run dir ``source`` (contract in
+    settings/common/ckpt.py; fp32 entries cast to the transformer dtype by load_state_dict). (transformer, id)."""
+    from diffusers import FluxTransformer2DModel
+    kw = {} if dtype is None else {"torch_dtype": dtype}
+    tr = FluxTransformer2DModel.from_pretrained(base, subfolder="transformer", **kw)
+    return tr, load_trained_into(tr, source, "flux")
+
+
 def load_pipeline(source, cfg: dict, device=None) -> FluxGenerator:
     """source: "base" or a training run dir with ckpt/ (settings/eval/README.md, loader contract)."""
     import torch
     from diffusers import FluxPipeline
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     dtype = {"bfloat16": torch.bfloat16, "float32": torch.float32}[cfg.get("dtype", "bfloat16")]
-    pipe = FluxPipeline.from_pretrained(cfg.get("base_model_path") or cfg["base_model"], torch_dtype=dtype)
-    state_file, _manifest, wid = weights_fingerprint(source, "flux")
-    if state_file is not None:
-        apply_trained_modules(pipe.transformer, load_state_dict_file(state_file))
+    base = cfg.get("base_model_path") or cfg["base_model"]
+    transformer, wid = load_transformer(base, source, dtype)
+    pipe = FluxPipeline.from_pretrained(base, transformer=transformer, torch_dtype=dtype)
     pipe = pipe.to(device)
     pipe.set_progress_bar_config(disable=True)
     fp = {"setting": "flux", **{k: cfg.get(k) for k in ("base_model", "sampler", "steps", "guidance", "resolution",
