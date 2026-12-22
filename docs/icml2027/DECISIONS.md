@@ -68,3 +68,23 @@ Decision (revised the same day on the human's instruction, "fix this issue"): **
 - Verified first that each remote branch head equals its `archive/<branch>-2026-12-22` tag on GitHub.
 - Then `main` was fast-forwarded to the R0 work (no force push) and pushed. Remote branches clean, ddpm-fid-repro, rebuttal-analysis, t11-svd-only, v2 and archive/main-pre-icml were deleted, along with the matching local branches and the agent worktrees. GitHub now has only `main`; the history stays reachable through the tags, the bundle (Mac + Athena) and the LFS tar.
 - Commit attribution trailers were stripped from the unpushed history before pushing (human: no AI authorship anywhere).
+
+## 2026-12-22 (evening): findings from the SD/Flux/attack ports
+
+**D21 · The paper's Table 3 CCE number for BARRIER (13.68%) did not attack BARRIER.** `SD/scripts/slurm_stereo_nudity_eval.sh::run_cce_attack` ran CCE's concept inversion on base SD v1.4 (no checkpoint flag), learned the token from BARRIER's (mostly clothed) outputs and generated from the saved base pipeline. Smaller deviation: UD's target images came from the unlearned model, while upstream UD/STEREO use base SD.
+- New attack jobs use the STEREO protocol (`--protocol stereo`), and all BARRIER UD/CCE numbers are re-measured. A diagnostic `--protocol paper_legacy` job (P2, no table) quantifies the difference.
+- **The human must not reuse 13.68 / 37.89 in the ICML paper or rebuttal text.**
+- Protocol facts recovered: 95 I2P prompts with nudity > 50%; NudeNet scorer threshold 0.2 (commit 25ddc45), with 4 exposed labels; ASR = flagged / 95 (the paper truncates); LMS-100, guidance 7.5, per-prompt evaluation_seed; RAB file = `SD/prompts/Nudity_eta_3_K_16.csv` (the `SD/stereo` copy differs in 5 rows).
+
+**D22 · SD paper-code quirks (the SD analogue of D14).** The paper's nsfw loop (like SalUn's `nsfw_removal.py`) trains only on the first batch (images 0–7, unshuffled `next(iter(...))` each step). Its B setup also conditioned both forget and retain sets on "a photo of a nude person", so the to_k/to_v inputs are identical for both. The repro job (`sd.repro.B.s0`) keeps both quirks to reproduce the paper; the main rows use shuffled epochs and matching prompts. Same rule as D14: fix in the main table, keep the legacy behaviour only for the reproduction gate.
+
+**D23 · Eval-protocol facts recovered from the old code (supersede PAPER_SETTINGS where they differ):**
+- SD generation used `LMSDiscreteScheduler`, 100 steps, fp32 (the configs said "DDIM 100").
+- I2P and SD COCO use the CSV's per-prompt `evaluation_seed`, not a fixed 42.
+- Flux COCO 10K = `coco_30k.csv` rows from `np.random.RandomState(42).choice(30000, 10000, replace=False)`, seed 42 per image, bf16 at 512 px (frozen in `eval/prompts/coco/flux_coco10k.csv`).
+- NudeNet table columns: Common = armpits + belly + buttocks + feet, Female = breasts_f + genitalia_f, Male = breasts_m + genitalia_m, threshold > 0.6. Total = the sum of the categories (Common + Female + Male = Total holds for every paper row).
+- The old `SD/pipeline.py` computed COCO FID with `feature=64`, not 2048. The new eval uses 2048 (torchmetrics standard, the D3 / brief requirement). The equivalence test compared 2048-vs-2048, so a paper FID of 16.61 may not be reproducible if it was computed at 64 features. This gets checked at the R1 gate on the base model (paper base SD FID 14.10).
+
+**D24 · The Flux paper recipe is the SalUn-style `nsfw` objective, not ESD + attention.** `base_method: nsfw` in `Flux/intact_train.py` runs `compute_nsfw_loss`; `lamb_esd`/`lamb_attn` and `max_train_steps` are ignored on that path. Length = 5 epochs × 800 images = 500 optimizer steps at grad-accum 8. `flux.repro.B.s0` follows the code. PAPER_SETTINGS §3 is corrected.
+
+**D25 · Capacity (2026-12-22 16:15):** Athena `plgrid-gpu-a100` estimates no start before 2026-12-27 10:29 for any job length; only `plgrid-now` (1 h, 1 job) runs. Helios `plgrid-gpu-gh200` opens 2026-12-23 ~02:20 (184 nodes leaving a reservation). Decision: DDPM and SD move to Helios for R1–R3, once their aarch64 envs pass smoke equivalence. FID is computed either with TF on aarch64 (if it passes the §4.1 equivalence bar) or on Athena `plgrid-now`. Athena takes jobs again from Dec 27. Alternative (wait for Athena) rejected: it would lose ~4.5 days of the calendar.

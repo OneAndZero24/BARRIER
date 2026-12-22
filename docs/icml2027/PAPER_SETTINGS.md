@@ -63,10 +63,10 @@ SD 1.4: 74.73 / 90.27 / 90.52 / 94.73 / 14.13 / 31.33. Others copied (AdvUnlearn
 | Item | Value | Evidence | Status |
 |---|---|---|---|
 | Config | `Flux/configs/intact/pipeline_nsfw_10k.yaml`, `Flux/scripts/slurm_nsfw_10k.sh` | — | V |
-| Base objective | `nsfw` path = EraseAnything **without** LoRA reconstruction/InfoNCE: ESD loss + cross-attn loss, `lamb_esd 1`, `lamb_attn 0.001`, negative_guidance 1.0 | config; `Flux/intact_train.py` docstring | V |
+| Base objective | **`nsfw` = SalUn-style `compute_nsfw_loss`** (nude-prompt prediction pulled toward the clothed one). `lamb_esd`/`lamb_attn` are ignored on this path, contrary to the `intact_train.py` docstring (DECISIONS D24) | code path of `Flux/intact_train.py` | V |
 | Targets | blocks **15–18**, `ff.net.0.proj` + `ff_context.net.0.proj` | config; tex L1898; slurm header | V (brief's "[12, 18]" superseded) |
 | λ / k | **0.5** / 64 | config; tex | V (brief's λ=5 superseded) |
-| lr / steps | **1e-3**, max_train_steps 1000 (epochs 5), grad-accum 8, batch 1, 512 px, grad checkpointing | config | V (brief's 5e-6 superseded) |
+| lr / steps | **1e-3**, 5 epochs × 800 images = 4000 micro-steps = **500 optimizer steps** at grad-accum 8 (max_train_steps 1000 is ignored on the nsfw path), batch 1, 512 px | code (D24) | V |
 | Precision | fp32 (`mixed_precision: "no"`) | config | V |
 | BARRIER stats | n_samples 50, dataset_fraction 0.5 | config | V |
 | I2P | 4703 prompts, 28 steps, guidance 3.5, seed 42, gen batch 16 | config | V |
