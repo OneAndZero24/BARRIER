@@ -90,6 +90,7 @@ METHODS = {
 EVAL_SEED_CLF_OFFSET = 0
 EVAL_SEED_FID_OFFSET = 100
 
+PROXY_FID_N_PER_CLASS = 100
 TRAIN_JSON = "train.json"
 EVAL_JSON = "eval_metrics.json"
 CKPT_REL = os.path.join("ckpts", "ckpt.pth")
@@ -114,13 +115,18 @@ DEFAULTS: Dict[str, Any] = {
     "restrict_to_forget_subspace": False, "restrict_keep_bias": False,
     "draw_retain": True, "grad_mode": "clean", "mask_ratio": 0.5, "log_freq": 100,
     "eval_seed": 1234, "eval_n_clf": 500, "eval_n_fid": 5000, "cond_scale": None,
+    "eval_profile": "full",          # proxy: FID on 100/class (DECISIONS D15 grids), proxy: true
+    "mu_scale": None,                # P grid: mu = mu_cal x mu_scale (mu_cal from the calib job)
+    "mu_calibration": None,          # explicit mu_calibration.json (else: upstream calib job)
+    "reuse_ckpt_from": None,         # {job_id}: take ckpt + train.json from that (grid) run
+    "proxy": False,
     "per_class_fid": False, "per_class_ref_root": None,
 }
 # options that do not change the trained model / metrics (excluded from the manual config hash)
 RUN_CONTROL = {"run_dir", "stage", "shard", "n_shards", "skip_eval", "eval_only",
                "calibrate_mu", "job_config", "log_freq", "build_per_class_ref",
                "ckpt_folder", "classifier_ckpt", "ref_dir", "data_path", "base_config",
-               "per_class_ref_root"}
+               "per_class_ref_root", "mu_calibration"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -129,7 +135,8 @@ def build_parser() -> argparse.ArgumentParser:
                                  argument_default=S)
     ap.add_argument("--job-config", "--job_config", dest="job_config",
                     help="resolved job yaml from exp/ (config.resolved.yaml); its config: section supplies the options")
-    ap.add_argument("--stage", choices=["all", "train", "eval", "merge"], default="all")
+    ap.add_argument("--stage", choices=["all", "train", "eval", "merge", "calibrate"], default="all",
+                    help="calibrate: --calibrate_mu + results.json (exp calib job)")
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--n_shards", type=int, default=1)
     ap.add_argument("--method", choices=sorted(METHODS))
@@ -149,6 +156,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--alpha", type=float, help="R: retain-loss weight")
     ap.add_argument("--lambda", dest="lam", type=float, help="B: lambda_interval")
     ap.add_argument("--mu", type=float, help="P: point-wise key loss weight")
+    ap.add_argument("--mu_scale", type=float, help="P: mu = mu_cal x mu_scale (mu_cal from --mu_calibration)")
+    ap.add_argument("--mu_calibration", help="mu_calibration.json for --mu_scale")
     ap.add_argument("--key_seed", type=int)
     ap.add_argument("--targets", nargs="+", help="BARRIER target patterns (default: pipeline config, 11 patterns -> 17 modules)")
     ap.add_argument("--reduced_dim", "--k", dest="reduced_dim", type=int)
@@ -175,6 +184,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--mask_ratio", type=float)
     ap.add_argument("--log_freq", type=int)
     ap.add_argument("--eval_seed", type=int)
+    ap.add_argument("--eval_profile", choices=["full", "proxy"],
+                    help="proxy: FID on 100/class (same reference/evaluator), UA/RA 500/class, results proxy: true")
     ap.add_argument("--eval_n_clf", type=int)
     ap.add_argument("--eval_n_fid", type=int)
     ap.add_argument("--cond_scale", type=float)
@@ -228,7 +239,8 @@ def _opts_from_job_config(resolved: dict) -> dict:
               "region_mode": "region_mode", "uniform_margin": "uniform_margin",
               "include_mean": "include_mean", "include_res": "include_res", "include_db": "include_db",
               "use_actual_bounds": "use_actual_bounds", "normalize_protection": "normalize_protection",
-              "lower_percentile": "lower_percentile", "upper_percentile": "upper_percentile"}
+              "lower_percentile": "lower_percentile", "upper_percentile": "upper_percentile",
+              "mu_scale": "mu_scale"}
     for k, dest in keymap.items():
         if k in p:
             out[dest] = p[k]
@@ -245,7 +257,8 @@ def _opts_from_job_config(resolved: dict) -> dict:
     ev = c.get("eval") or {}
     for k, dest in {"eval_seed": "eval_seed", "ua_n": "eval_n_clf", "ra_n_per_class": "eval_n_clf",
                     "fid_n_per_class": "eval_n_fid", "cond_scale": "cond_scale",
-                    "per_class_fid": "per_class_fid", "per_class_ref_root": "per_class_ref_root"}.items():
+                    "per_class_fid": "per_class_fid", "per_class_ref_root": "per_class_ref_root",
+                    "profile": "eval_profile"}.items():
         if k in ev:
             out[dest] = ev[k]
     d = c.get("data") or {}
@@ -260,6 +273,10 @@ def _opts_from_job_config(resolved: dict) -> dict:
             out[dest] = paths[k]
     if c.get("model_config"):
         out["model_config"] = c["model_config"]
+    if c.get("reuse_ckpt_from"):
+        out["reuse_ckpt_from"] = c["reuse_ckpt_from"]
+    if "proxy" in c:
+        out["proxy"] = bool(c["proxy"])
     return out
 
 
@@ -315,6 +332,12 @@ def resolve_options(argv: Optional[List[str]] = None) -> SimpleNamespace:
     if o.variant == "R" and not o.draw_retain:
         raise SystemExit("variant R needs the retain batch (draw_retain must be true)")
     o.cond_scale = float(pipeline_cfg.get("cond_scale", 2.0) if o.cond_scale is None else o.cond_scale)
+    if o.eval_profile not in ("full", "proxy"):
+        raise SystemExit(f"eval_profile must be full|proxy, got {o.eval_profile!r}")
+    if o.eval_profile == "proxy":
+        o.proxy = True
+        if "eval_n_fid" not in cli and not ((resolved or {}).get("config", {}).get("eval") or {}).get("fid_n_per_class"):
+            o.eval_n_fid = PROXY_FID_N_PER_CLASS
     if o.targets is None:
         o.targets = list((pipeline_cfg.get("intact") or {}).get("targets") or [])
     return o
@@ -880,6 +903,56 @@ def train_done(o: SimpleNamespace, chash: str) -> bool:
     return bool(tj and tj.get("config_hash") == chash and os.path.exists(os.path.join(o.run_dir, CKPT_REL)))
 
 
+def upstream_run_dir(o: SimpleNamespace, job_id: str) -> Path:
+    """Run dir of an upstream registry job: <root>/<setting>/<job_id>/<upstream hash>
+    (this run lives at <root>/<setting>/<own job_id>/<own hash>)."""
+    up = ((o.resolved or {}).get("upstream") or {})
+    if job_id not in up:
+        raise SystemExit(f"{job_id} is not an upstream dependency of this job (resolved config `upstream`)")
+    return Path(o.run_dir).resolve().parents[1] / job_id / up[job_id]
+
+
+def resolve_mu(o: SimpleNamespace) -> None:
+    """P grid: mu = mu_cal x mu_scale, mu_cal read at job start from the calib job's json."""
+    if o.mu_scale is None:
+        return
+    path = o.mu_calibration
+    if not path:
+        calib = [j for j in ((o.resolved or {}).get("upstream") or {}) if j.endswith(".calib.s0")]
+        if len(calib) != 1:
+            raise SystemExit("mu_scale needs --mu_calibration or exactly one upstream *.calib.s0 job")
+        path = upstream_run_dir(o, calib[0]) / "mu_calibration.json"
+    cal = _read_json(path)
+    if not cal or not cal.get("mu"):
+        raise SystemExit(f"no usable mu calibration at {path}")
+    o.mu_cal = float(cal["mu"])
+    o.mu = o.mu_cal * float(o.mu_scale)
+    log.info(f"mu = mu_cal {o.mu_cal:.6g} x {o.mu_scale} = {o.mu:.6g} ({path})")
+
+
+def reuse_checkpoint(o: SimpleNamespace, chash: str) -> None:
+    """D15: the seed-0 main row reuses the selected grid run's checkpoint (full eval only)."""
+    src_job = o.reuse_ckpt_from["job_id"] if isinstance(o.reuse_ckpt_from, dict) else str(o.reuse_ckpt_from)
+    src = upstream_run_dir(o, src_job)
+    tj = _read_json(src / TRAIN_JSON)
+    if not tj or not (src / CKPT_REL).exists():
+        raise SystemExit(f"reuse_ckpt_from {src_job}: no ckpt/train.json in {src}")
+    for k, want in (("steps", int(o.n_iters)), ("grad_mode", o.grad_mode), ("draw_retain", bool(o.draw_retain))):
+        if tj.get(k) != want:
+            raise SystemExit(f"reuse_ckpt_from {src_job}: {k}={tj.get(k)!r} != this job's {want!r}")
+    hp = (tj.get("preserver") or {})
+    pv = {"R": ("alpha", o.alpha), "P": ("mu", o.mu), "B": (None, o.lam)}.get(o.variant)
+    got = hp.get(pv[0]) if pv and pv[0] else (hp.get("core_kw") or {}).get("lambda_interval")
+    if pv and got is not None and abs(float(got) - float(pv[1])) > 1e-12 * max(1.0, abs(float(pv[1]))):
+        raise SystemExit(f"reuse_ckpt_from {src_job}: selected value {got} != this job's {pv[1]}")
+    os.makedirs(os.path.join(o.run_dir, "ckpts"), exist_ok=True)
+    shutil.copy2(src / CKPT_REL, os.path.join(o.run_dir, CKPT_REL))
+    tj.update({"config_hash": chash, "reused_from": {"job_id": src_job, "run_dir": str(src),
+                                                     "config_hash": tj.get("config_hash")}})
+    _write_json(os.path.join(o.run_dir, TRAIN_JSON), tj)
+    log.info(f"train: reused checkpoint of {src_job} ({src})")
+
+
 def stage_train(o: SimpleNamespace, chash: str, runlog: RunLogger) -> None:
     if o.method == "base":
         link_base_ckpt(o)
@@ -887,9 +960,15 @@ def stage_train(o: SimpleNamespace, chash: str, runlog: RunLogger) -> None:
     if train_done(o, chash):
         log.info("train: ckpt + train.json with matching config hash exist; skipping")
         return
+    if o.reuse_ckpt_from:
+        reuse_checkpoint(o, chash)
+        return
+    resolve_mu(o)
     ctx = build_context(o)
     stats = run_training(o, ctx, runlog=runlog, save=True)
     stats["config_hash"] = chash
+    if o.mu_scale is not None:
+        stats.update(mu_cal=o.mu_cal, mu_scale=o.mu_scale)
     _write_json(os.path.join(o.run_dir, TRAIN_JSON), stats)
     runlog.summary(**{f"train/{k}": v for k, v in stats.items() if not isinstance(v, dict)})
 
@@ -1101,7 +1180,8 @@ def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
                                         "trainable_param_names_sha")}
         train.update({"setup_wall_s": tj.get("setup_wall_s"), "preserver": tj.get("preserver"),
                       "draw_retain": tj.get("draw_retain"), "grad_mode": tj.get("grad_mode"),
-                      "salun_mask": tj.get("salun_mask"),
+                      "salun_mask": tj.get("salun_mask"), "reused_from": tj.get("reused_from"),
+                      "mu_cal": tj.get("mu_cal"), "mu_scale": tj.get("mu_scale"),
                       "restrict_to_forget_subspace": tj.get("restrict_to_forget_subspace")})
     ident = job_identity(o)
     env = environment_info()
@@ -1123,7 +1203,7 @@ def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
                                "ra": int(o.eval_n_clf) * (n_classes - 1)},
                  "prompt_list_sha": None, "eval_seed": int(o.eval_seed),
                  "seeding": "seed_everything(eval_seed + offset + class) before each per-class sampling call",
-                 "fid_backend": "tf-inception"},
+                 "fid_backend": "tf-inception", "profile": o.eval_profile},
         "metrics": metrics, "status": "complete", "kind": ident["kind"], "row": ident["row"],
     }
     rec["resolved_config"] = json.loads(json.dumps(rec["resolved_config"], default=str))
@@ -1136,17 +1216,18 @@ def _registry_tags(o, job_id: str, chash: str):
     """table_tags from exp/registry.py when this run is a registry job with the same hash."""
     if o.resolved is None:
         return [], True
+    proxy = bool(o.proxy)
     try:
         from exp.registry import expand, load_plan
         for j in expand(load_plan()):
             if j.job_id == job_id:
                 if j.config_hash == chash:
-                    return list(j.table_tags), bool((o.resolved.get("config") or {}).get("proxy", False))
+                    return list(j.table_tags), proxy
                 log.warning(f"{job_id}: plan hash {j.config_hash} != run hash {chash}; table_tags left empty")
                 break
     except Exception as exc:  # pragma: no cover
         log.warning(f"registry lookup failed: {exc}")
-    return [], bool((o.resolved.get("config") or {}).get("proxy", False))
+    return [], proxy
 
 
 # --------------------------------------------------------------------------- calibration / references
@@ -1216,6 +1297,38 @@ def build_per_class_ref(o: SimpleNamespace, out_dir: str, n_per_class: int = 500
     log.info(f"per-class reference written to {out_dir}: {counts}")
 
 
+def stage_calibrate(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
+    """exp calib job: mu_calibration.json (once) + a results.json (kind calib, proxy)."""
+    from exp.results_io import environment_info, write_results
+    t0 = time.time()
+    path = os.path.join(o.run_dir, "mu_calibration.json")
+    res = _read_json(path)
+    if not res or res.get("seed") != o.seed or res.get("alpha") != o.alpha:
+        res = run_calibration(o, build_context(o))
+    ident = job_identity(o)
+    env = environment_info()
+    if not env.get("cluster"):
+        env["cluster"] = os.environ.get("SLURM_CLUSTER_NAME", "")
+    table_tags, _ = _registry_tags(o, ident["job_id"], chash)
+    rec = {
+        "schema": 1, "run_id": f"{ident['job_id']}@{chash}#{env.get('slurm_job_id') or os.getpid()}",
+        "job_id": ident["job_id"], "setting": "ddpm", "method": o.method, "variant": o.variant,
+        "seed": int(o.seed), "table_tags": table_tags, "proxy": True, "config_hash": chash,
+        "resolved_config": json.loads(json.dumps(o.resolved if o.resolved is not None else
+                                                 {"options": training_options(o)}, default=str)),
+        **env, "started_at": res.get("at") or _now(), "finished_at": _now(), "train": None,
+        "eval": {"wall_s": float(res.get("wall_s", 0.0)) + time.time() - t0, "n_samples": {},
+                 "prompt_list_sha": None, "eval_seed": None},
+        "metrics": {"mu_cal": float(res["mu"]), "L_P_unit": float(res["L_P_unit"]),
+                    "alpha_L_retain_mean": float(res["alpha_L_retain_mean"])},
+        "status": "complete", "kind": ((o.resolved or {}).get("job") or {}).get("kind", "calib"),
+        "row": ident["row"],
+    }
+    write_results(o.run_dir, rec)
+    runlog.summary(**rec["metrics"])
+    return rec
+
+
 # --------------------------------------------------------------------------- main
 def main(argv: Optional[List[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -1237,6 +1350,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         log.info(f"mu calibration: mu={res['mu']:.6g} -> {o.run_dir}/mu_calibration.json")
         return 0
     stage = o.stage or "all"
+    if stage == "calibrate":
+        stage_calibrate(o, chash, runlog)
+        runlog.finish()
+        return 0
     if stage == "all" and o.eval_only:
         stage = "evalmerge"
     if stage in ("all", "train"):

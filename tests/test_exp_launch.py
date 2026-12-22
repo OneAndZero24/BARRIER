@@ -73,7 +73,7 @@ def test_time_capped_and_array_spec():
 
 
 def test_cli_dry_run_both_clusters(capsys):
-    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "ddpm.rl.B.s0"]) == 0
+    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "ddpm.repro.B.s0"]) == 0
     out = capsys.readouterr().out
     assert out.count("#!/bin/bash") == 3
     assert "#SBATCH --dependency=afterok:DRY1" in out and "#SBATCH --dependency=afterok:DRY2" in out
@@ -111,7 +111,8 @@ def test_launch_queue_limit_and_skips(tmp_path, all_jobs, by_id, fake_sbatch):
     assert "ddpm.rl.R.s0" in rep["done"]
     assert "ddpm.rl.B.s0" in rep["queued"]
     assert len(rep["submitted"]) == 2  # 1 already queued + 2 = 3
-    assert rep["submitted"] == [j.job_id for j in jobs if j.job_id not in ("ddpm.rl.R.s0", "ddpm.rl.B.s0")][:2]
+    assert rep["submitted"] == [j.job_id for j in jobs if j.job_id not in ("ddpm.rl.R.s0", "ddpm.rl.B.s0")
+                                and not j.gate][:2]
     first = by_id[rep["submitted"][0]]
     rdir = runs.run_dir(tmp_path, first.setting, first.job_id, first.config_hash)
     assert (rdir / "config.resolved.yaml").exists()
@@ -121,7 +122,7 @@ def test_launch_queue_limit_and_skips(tmp_path, all_jobs, by_id, fake_sbatch):
 
 
 def test_retry_once_then_blocked(tmp_path, by_id, fake_sbatch):
-    job = by_id["ddpm.salun.B.s0"]
+    job = by_id["ddpm.salun.B.grid-lambda-2.s0"]
     rdir = runs.run_dir(tmp_path, job.setting, job.job_id, job.config_hash)
     rep = _launcher(tmp_path).launch([job], [job])                 # first submission
     assert rep["submitted"] == [job.job_id] and runs.read_retries(rdir) == 0
@@ -167,3 +168,10 @@ def test_stub_entrypoints_not_submitted(tmp_path, by_id, fake_sbatch):
     L.allow_stub = False
     rep = L.launch([job], [job])
     assert rep["stub"] == [job.job_id] and not fake_sbatch
+
+
+def test_main_rows_gated_until_grid_selection(tmp_path, by_id, fake_sbatch):
+    job = by_id["ddpm.rl.R.s1"]
+    assert job.gate and "select_grid" in job.gate
+    rep = _launcher(tmp_path).launch([job], [job])
+    assert rep["gated"] == [job.job_id] and not fake_sbatch

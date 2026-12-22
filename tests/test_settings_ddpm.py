@@ -362,3 +362,80 @@ def test_clean_grad_mode_clears_frozen_grads_and_clips_trainable_only(env, tmp_p
                           prep.forget_iter, 0, 2, ctx.num_timesteps, ctx.betas, ctx.device,
                           ctx.runner_config, 1.0, grad_mode="paper")
     assert all(len(s) == len(list(ctx.model.parameters())) for s in seen)
+
+
+# --------------------------------------------------------------------------- D15 grids
+def test_proxy_profile_and_grid_job_mapping(env, tmp_path):
+    R = env["R"]
+    o = _opts(env, tmp_path, "--eval_profile", "proxy")
+    assert o.eval_n_fid == 100 and o.eval_n_clf == 500 and o.proxy and o.eval_seed == 1234
+    from exp.registry import expand, load_plan
+    by_id = {j.job_id: j for j in expand(load_plan(), selection={})}
+    for jid, want in {"ddpm.rl.P.grid-mu_scale-0-3.s0": dict(mu_scale=0.3, variant="P"),
+                      "ddpm.salun.B.grid-lambda-30.s0": dict(lam=30.0, variant="B", method="salun"),
+                      "ddpm.rl.R.grid-alpha-0-0001.s0": dict(alpha=1e-4, variant="R")}.items():
+        job = by_id[jid]
+        p = tmp_path / f"{jid}.yaml"
+        p.write_text(yaml.safe_dump(job.resolved, sort_keys=True))
+        o = R.resolve_options(["--job-config", str(p), "--run_dir", str(tmp_path / jid)])
+        for k, v in want.items():
+            assert getattr(o, k) == v, (jid, k)
+        assert o.eval_profile == "proxy" and o.eval_n_fid == 100 and o.proxy and o.grad_mode == "clean"
+        assert o.n_iters == 1000 and o.draw_retain and o.eval_seed == 1234
+        assert R.run_config_hash(o) == job.config_hash
+    assert "ddpm.rl.calib.s0" in by_id["ddpm.rl.P.grid-mu_scale-0-3.s0"].depends_on
+
+
+def _fake_layout(tmp_path, job, h="b" * 12):
+    rd = tmp_path / "root" / "ddpm" / job / h
+    rd.mkdir(parents=True)
+    return rd
+
+
+def test_mu_from_upstream_calibration(env, tmp_path):
+    R = env["R"]
+    rd = _fake_layout(tmp_path, "ddpm.rl.P.grid-x.s0")
+    cal = tmp_path / "root" / "ddpm" / "ddpm.rl.calib.s0" / ("a" * 12)
+    cal.mkdir(parents=True)
+    (cal / "mu_calibration.json").write_text(json.dumps({"mu": 2.0}))
+    o = _opts(env, rd, "--variant", "P", "--mu_scale", "0.3")
+    o.resolved = {"upstream": {"ddpm.rl.calib.s0": "a" * 12}}
+    R.resolve_mu(o)
+    assert o.mu == pytest.approx(0.6) and o.mu_cal == 2.0
+
+
+def test_reuse_ckpt_from_selected_grid_run(env, tmp_path):
+    R = env["R"]
+    from barrier_plugin.runlog import RunLogger
+    src = _fake_layout(tmp_path, "ddpm.rl.B.grid-lambda-5.s0", h="c" * 12)
+    (src / "ckpts").mkdir()
+    (src / "ckpts" / "ckpt.pth").write_bytes(b"weights")
+    o = _opts(env, tmp_path / "root" / "ddpm" / "ddpm.rl.B.s0" / ("d" * 12), "--variant", "B", "--lambda", "5")
+    tj = {"steps": o.n_iters, "grad_mode": "clean", "draw_retain": True, "config_hash": "c" * 12,
+          "preserver": {"core_kw": {"lambda_interval": 5.0}}, "finished_at": "t"}
+    (src / "train.json").write_text(json.dumps(tj))
+    o.resolved = {"upstream": {"ddpm.rl.B.grid-lambda-5.s0": "c" * 12}}
+    o.reuse_ckpt_from = {"job_id": "ddpm.rl.B.grid-lambda-5.s0"}
+    os.makedirs(o.run_dir)
+    R.stage_train(o, "d" * 12, RunLogger(o.run_dir))
+    out = json.loads((Path(o.run_dir) / "train.json").read_text())
+    assert (Path(o.run_dir) / "ckpts" / "ckpt.pth").read_bytes() == b"weights"
+    assert out["config_hash"] == "d" * 12 and out["reused_from"]["config_hash"] == "c" * 12
+    assert R.train_done(o, "d" * 12)
+    o2 = copy.copy(o)
+    o2.lam = 2.0
+    o2.run_dir = str(tmp_path / "root" / "ddpm" / "ddpm.rl.B.s0" / ("e" * 12))
+    os.makedirs(o2.run_dir)
+    with pytest.raises(SystemExit):   # the reused run's value must equal the frozen one
+        R.reuse_checkpoint(o2, "e" * 12)
+
+
+def test_calibrate_stage_writes_valid_results(env, tmp_path):
+    R = env["R"]
+    rd = tmp_path / "calib"
+    assert R.main(["--base_config", env["pipe_cfg"], "--run_dir", str(rd), "--batch_size", "4",
+                   "--method", "rl", "--variant", "P", "--alpha", "1e-3", "--stage", "calibrate"]) == 0
+    from exp.results_io import load_results
+    rec = load_results(rd)
+    assert rec["kind"] == "calib" and rec["proxy"] and rec["train"] is None
+    assert rec["metrics"]["mu_cal"] == json.loads((rd / "mu_calibration.json").read_text())["mu"] > 0

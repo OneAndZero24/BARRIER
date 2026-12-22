@@ -133,4 +133,24 @@ Where the values come from:
 - **α = 1e-3:** the SalUn README command (`--alpha 1e-3 --method rl`). `train.py` defaults to 1.0.
 - **Mask:** generated with `--cond_scale` 2.0 (`train.py` default).
 
+### Hyper-parameter grids (D15)
+
+The main-row values of α, λ and μ come from pre-registered proxy grids. Each grid job is kind `grid`, runs at seed 0, ring R2, with `proxy: true` and tag `ddpm_grid`:
+
+- R: α ∈ {1e-4 … 1}
+- B: λ ∈ {0.1 … 30}
+- P: μ = μ_cal × {0.1 … 10}
+
+μ_cal is read at job start from the upstream `ddpm.<method>.calib.s0/<hash>/mu_calibration.json`. That file comes from `--stage calibrate`: one step of the R objective with α 1e-3, then 10 retain batches.
+
+`--eval_profile proxy` computes FID on 100/class (900 samples) against the same reference and TF evaluator, keeps UA/RA at 500/class and eval seed 1234, and marks the result `proxy: true`.
+
+`python exp/select_grid.py --cluster athena` applies the D15 rule and writes `exp/selected_hparams.yaml` and `paper/figdata/ddpm_grids.csv`. Until that file exists, `exp/registry.py` gates the main rows `ddpm.<method>.<R|P|B>.s*` and launch skips them.
+
+Once selected:
+
+- The main rows carry the frozen value, so it's in their config hash.
+- Seeds 1–2 train fresh.
+- Seed 0 gets `reuse_ckpt_from: {job_id: <selected grid job>}`, plus a dependency, so the grid hash is in its config. It copies that run's ckpt and `train.json` (after checking steps, grad_mode, draw_retain and the value), then runs only the full eval.
+
 **semu** is reserved in `METHODS`. Its plan entrypoints still point at `exp.stub`.

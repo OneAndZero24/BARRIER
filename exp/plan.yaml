@@ -56,9 +56,15 @@ settings:
       # grad_mode clean (every campaign job): all grads cleared each step, clip over the trained set
       train: {steps: 1000, lr: 1.0e-4, batch_size: 128, draw_retain: true, grad_mode: clean}
     variant_overrides:
+      # alpha / mu / lambda below are only the pre-selection defaults: main rows of the methods listed in
+      # `selection` take them from exp/selected_hparams.yaml (DECISIONS D15) and are GATED until it exists.
       R: {preserver: {alpha: 1.0e-3}}                                                   # D10
-      P: {preserver: {mu: 1.0}}   # PLACEHOLDER: replace by `--calibrate_mu` output (mu_calibration.json, brief 3.1)
+      P: {preserver: {mu: 1.0}}
       B: {preserver: {lambda: 2.0, k: 32, percentiles: [5, 95], infinity_scale: 20}}   # DECISIONS D6
+    selection:                   # D15: written by exp/select_grid.py from the ddpm_grid_* jobs below
+      file: exp/selected_hparams.yaml
+      methods: [rl, salun, semu]
+      params: {R: preserver.alpha, P: preserver.mu, B: preserver.lambda}
     methods:
       rl: {overrides: {method: {name: rl}}}
       salun: {overrides: {method: {name: salun}}}
@@ -284,6 +290,74 @@ secondary:
     overrides: *ddpm_paper_recipe
     row_overrides:
       "abl:uniform": {preserver: {uniform_margin: true}}
+
+  # DECISIONS D15: pre-registered DDPM grids (seed 0, grad_mode clean, proxy eval: FID 100/class vs the
+  # same reference, UA/RA 500/class, eval seed 1234). proxy: true -> never in a paper table.
+  # exp/select_grid.py picks one value per (method, variant) -> exp/selected_hparams.yaml -> main rows.
+  - name: ddpm_calib
+    kind: calib
+    settings: [ddpm]
+    methods: [rl, salun, semu]
+    variants: [P]
+    seeds: [0]
+    job_id: "{setting}.{method}.calib.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [merge]
+    cost_gpu_h: 0.3
+    table_tags: [ddpm_grid]
+    entrypoint:
+      merge: "python -m settings.ddpm.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage calibrate"
+    overrides: {proxy: true, preserver: {alpha: 1.0e-3}}   # mu_cal: one step of the R objective (alpha 1e-3, D10)
+
+  - name: ddpm_grid_R
+    kind: grid
+    settings: [ddpm]
+    methods: [rl, salun, semu]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R2
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 1.5
+    table_tags: [ddpm_grid]
+    variants: [R]
+    grid: {param: preserver.alpha, values: [1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1, 1.0]}
+    overrides: &ddpm_grid_ov {proxy: true, eval: {profile: proxy, fid_n_per_class: 100}}
+
+  - name: ddpm_grid_B
+    kind: grid
+    settings: [ddpm]
+    methods: [rl, salun, semu]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R2
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 1.5
+    table_tags: [ddpm_grid]
+    variants: [B]
+    grid: {param: preserver.lambda, values: [0.1, 0.3, 1.0, 2.0, 5.0, 10.0, 30.0]}
+    overrides: *ddpm_grid_ov
+
+  - name: ddpm_grid_P
+    kind: grid
+    settings: [ddpm]
+    methods: [rl, salun, semu]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R2
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 1.5
+    table_tags: [ddpm_grid]
+    variants: [P]
+    depends_on: ["{setting}.{method}.calib.s0"]
+    grid: {param: preserver.mu_scale, values: [0.1, 0.3, 1.0, 3.0, 10.0]}   # mu = mu_cal x scale
+    overrides: *ddpm_grid_ov
 
   - name: analyses
     kind: analysis
