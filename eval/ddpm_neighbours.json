@@ -1,0 +1,7 @@
+{
+  "forget_class": "airplane",
+  "rule": "top 2 classes j != forget by symmetric confusion mass P[f, j] + P[j, f], P = row-normalised confusion matrix of the eval RN34 (DDPM/pipeline.classifier_eval: Resize 224, ToTensor, Normalize 0.5) on the real CIFAR-10 test set (10k images)",
+  "expected": ["bird", "ship"],
+  "status": "preregistered: rule and expected answer fixed 2026-12-22; measurement pending (needs the retrained RN34 + CIFAR-10 on Athena: python -m analysis.ddpm_nearest_classes measure --results_root <root>)",
+  "neighbours": null
+}
