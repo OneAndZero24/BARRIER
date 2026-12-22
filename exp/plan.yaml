@@ -73,11 +73,14 @@ settings:
       rl: {overrides: {method: {name: rl}}}
       salun: {overrides: {method: {name: salun}}}
       semu:
-        overrides: {method: {name: semu}}
-        entrypoint:   # not wired yet (settings/ddpm/run.py METHODS["semu"])
-          train: "python -m exp.stub train --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
-          eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"
-          merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
+        # SEMU-remain port (settings/ddpm/SEMU.md; vendored third_party/semu@27c5745)
+        overrides:
+          method:
+            name: semu
+            explained_variance_ratio: 0.95            # SEMU README step 2 / train.py default
+            explained_variance_ratio_attention: 1.0   # SEMU README step 2 / train.py default
+            use_projection_grad: true                 # SEMU README step 2
+          train: {lr: 1.0e-3, batch_size: 64}         # cifar10_semu_unlearn.yml (steps 1000 = ddpm default)
 
   sd:
     cluster: athena
