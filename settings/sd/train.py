@@ -37,8 +37,10 @@ and DDIM partial sampling (``intact_unlearn.sample_model``) are imported from
 SD/train-scripts. The forget half of the ``nsfw`` step is
 ``intact_unlearn.compute_nsfw_loss``'s; tests assert it is bit-identical.
 
-Output: <run_dir>/ckpts/unet_trained.pt (trained attn2 q/k/v tensors + base checkpoint
-path; format in README and ``load_trained`` / ``apply_trained``), <run_dir>/train.json
+Output: <run_dir>/ckpt/manifest.json + ckpt/trained_modules.safetensors (the eval contract,
+settings/common/ckpt.py: the trained tensors under diffusers UNet keys, read by settings/eval and
+settings/attacks), <run_dir>/ckpts/unet_trained.pt (native: CompVis keys + base checkpoint path;
+``load_trained`` / ``apply_trained``), <run_dir>/train.json
 (the ``train`` section of results.json and provenance), per-step metrics.jsonl (RunLogger).
 """
 from __future__ import annotations
@@ -79,6 +81,7 @@ from barrier_plugin.preservers import (  # noqa: E402
     RetainLoss,
 )
 from barrier_plugin.runlog import RunLogger  # noqa: E402
+from settings.common import ckpt as ckpt_io  # noqa: E402
 
 log = logging.getLogger("settings.sd.train")
 
@@ -909,7 +912,20 @@ def save_trained(o, ctx, prep, chash: str) -> str:
     tmp = path + ".tmp"
     torch.save(blob, tmp)
     os.replace(tmp, path)
+    export_eval_checkpoint(o.run_dir, blob)
     return path
+
+
+def export_eval_checkpoint(run_dir: str, blob: dict) -> dict:
+    """Write the eval contract (settings/common/ckpt.py) from a ``unet_trained.pt`` blob: the same tensors,
+    CompVis ``model.diffusion_model.*`` keys mapped to diffusers UNet keys (layers_per_block from sd_config)."""
+    lpb = ckpt_io.sd_layers_per_block(blob["sd_config"]) if blob.get("sd_config") and \
+        os.path.exists(blob["sd_config"]) else ckpt_io.SD_LAYERS_PER_BLOCK
+    state = ckpt_io.compvis_to_diffusers_unet_state(blob["state_dict"], lpb)
+    extra = {k: blob.get(k) for k in ("method", "variant", "seed", "steps", "config_hash", "targets",
+                                      "base_ckpt", "sd_config")}
+    extra.update(native_ckpt=CKPT_REL, layers_per_block=lpb, train_base="CompVis LDM checkpoint base_ckpt")
+    return ckpt_io.write_modules(run_dir, "sd", state, writer="settings.sd.train", extra=extra)
 
 
 def load_trained(path: str) -> dict:
@@ -1000,6 +1016,9 @@ def stage_train(o: SimpleNamespace, chash: str, runlog: RunLogger) -> Optional[d
         log.info("method base: nothing to train (eval loads the base checkpoint)")
         return None
     if train_done(o, chash):
+        if not ckpt_io.checkpoint_complete(o.run_dir, "sd"):      # run from before the eval contract
+            export_eval_checkpoint(o.run_dir, load_trained(os.path.join(o.run_dir, CKPT_REL)))
+            log.info("train: wrote the eval checkpoint (ckpt/manifest.json) from ckpts/unet_trained.pt")
         log.info("train: ckpt + train.json with matching config hash exist; skipping")
         return None
     ctx = build_context(o)

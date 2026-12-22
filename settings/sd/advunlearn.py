@@ -46,10 +46,11 @@ tokenizer/text encoder are only used through ``CustomTextEncoder`` (tested equal
 transformers 4.45). Numerics should match the py3.8/torch 1.11 stack up to kernel-level float differences:
 same fp32 weights, same ops, same sampler.
 
-Checkpoint (SD eval contract, settings/attacks/README.md "checkpoint manifest"): ``RUN/ckpts/unet_attn2_qkv.pt``
-= {diffusers UNet key: fp32 tensor} for the 48 attn2.to_q/k/v weights, to be loaded over
-``CompVis/stable-diffusion-v1-4``'s UNet (``load_state_dict(strict=False)``); ``RUN/ckpts/MANIFEST.json``
-describes it. ``--save_full_unet`` additionally writes the full diffusers UNet state dict
+Checkpoint: the eval contract (settings/common/ckpt.py) ``RUN/ckpt/manifest.json`` (barrier-modules-v1) +
+``RUN/ckpt/trained_modules.safetensors`` = {diffusers UNet key: fp32 tensor} for the 48 attn2.to_q/k/v weights,
+loaded over ``CompVis/stable-diffusion-v1-4``'s UNet by settings/eval and settings/attacks. Kept for backward
+compatibility (not read by eval): ``RUN/ckpts/unet_attn2_qkv.pt`` (same tensors, torch.save) +
+``RUN/ckpts/MANIFEST.json``; ``--save_full_unet`` additionally writes the full diffusers UNet state dict
 (``ckpts/diffusers_unet.pt``, the format of SD/eval-scripts/generate-images.py).
 """
 from __future__ import annotations
@@ -85,6 +86,7 @@ for _p in (str(REPO_ROOT),):
         sys.path.insert(0, _p)
 
 from barrier_plugin.preservers import BarrierLoss, Preserver, RetainLoss  # noqa: E402
+from settings.common import ckpt as ckpt_io  # noqa: E402
 
 log = logging.getLogger("settings.sd.advunlearn")
 
@@ -585,48 +587,34 @@ def advunlearn_steps(o, ctx, prep, runlog=None, n_iters: Optional[int] = None) -
 
 
 # --------------------------------------------------------------------------- checkpoint (SD eval contract)
-def _sd_layout():
-    """SD v1 UNet: layers_per_block 2, attention in down blocks 0-2, up blocks 1-3."""
-    return 2
+def _sd_layout(o=None) -> int:
+    """layers_per_block (= CompVis num_res_blocks) of the UNet; SD v1: 2."""
+    cfg = getattr(o, "sd_config", None) if o is not None else None
+    if cfg and os.path.exists(cfg):
+        return ckpt_io.sd_layers_per_block(cfg)
+    return ckpt_io.SD_LAYERS_PER_BLOCK
 
 
-def compvis_to_diffusers_key(key: str) -> str:
-    """Map a CompVis UNet attention key (without ``model.diffusion_model.``) to its diffusers name.
-
-    Same index arithmetic as convertModels.convert_ldm_unet_checkpoint for SD v1 (layers_per_block 2):
-    input_blocks.i.1 -> down_blocks.(i-1)//3.attentions.(i-1)%3, middle_block.1 -> mid_block.attentions.0,
-    output_blocks.i.1 -> up_blocks.i//3.attentions.i%3."""
-    lpb = _sd_layout()
-    parts = key.split(".")
-    if parts[0] == "input_blocks":
-        i = int(parts[1])
-        assert parts[2] == "1", key
-        rest = ".".join(parts[3:])
-        return f"down_blocks.{(i - 1) // (lpb + 1)}.attentions.{(i - 1) % (lpb + 1)}.{rest}"
-    if parts[0] == "middle_block":
-        assert parts[1] == "1", key
-        return "mid_block.attentions.0." + ".".join(parts[2:])
-    if parts[0] == "output_blocks":
-        i = int(parts[1])
-        assert parts[2] == "1", key
-        rest = ".".join(parts[3:])
-        return f"up_blocks.{i // (lpb + 1)}.attentions.{i % (lpb + 1)}.{rest}"
-    raise KeyError(key)
+def compvis_to_diffusers_key(key: str, layers_per_block: int = ckpt_io.SD_LAYERS_PER_BLOCK) -> str:
+    """CompVis UNet attention key (without ``model.diffusion_model.``) -> diffusers name
+    (settings/common/ckpt.py ``compvis_to_diffusers_unet_key``, convert_ldm_unet_checkpoint's arithmetic)."""
+    return ckpt_io.compvis_to_diffusers_unet_key(key, layers_per_block)
 
 
-def qkv_state_dict(unet: nn.Module, trainable: List[nn.Parameter]) -> Dict[str, torch.Tensor]:
+def qkv_state_dict(unet: nn.Module, trainable: List[nn.Parameter],
+                   layers_per_block: int = ckpt_io.SD_LAYERS_PER_BLOCK) -> Dict[str, torch.Tensor]:
     ids = {id(p) for p in trainable}
     out = {}
     for name, p in unet.named_parameters():
         if id(p) in ids:
-            out[compvis_to_diffusers_key(name)] = p.detach().to("cpu", torch.float32).clone()
+            out[compvis_to_diffusers_key(name, layers_per_block)] = p.detach().to("cpu", torch.float32).clone()
     return out
 
 
 def save_checkpoint(o, ctx, prep) -> dict:
     ckdir = Path(o.run_dir) / CKPT_DIR
     ckdir.mkdir(parents=True, exist_ok=True)
-    sd = qkv_state_dict(ctx.unet, prep.trainable)
+    sd = qkv_state_dict(ctx.unet, prep.trainable, _sd_layout(o))
     torch.save(sd, ckdir / QKV_CKPT)
     manifest = {"format": "diffusers_unet_partial", "file": QKV_CKPT, "base_model": o.base_model,
                 "n_tensors": len(sd), "keys_sha": hashlib.sha256("\n".join(sorted(sd)).encode()).hexdigest()[:16],
@@ -637,7 +625,16 @@ def save_checkpoint(o, ctx, prep) -> dict:
         torch.save(full, ckdir / FULL_CKPT)
         manifest["full_unet_file"] = FULL_CKPT
     (ckdir / MANIFEST).write_text(json.dumps(manifest, indent=2))
+    export_eval_checkpoint(o, sd)
     return manifest
+
+
+def export_eval_checkpoint(o, sd: Dict[str, torch.Tensor]) -> dict:
+    """The eval contract (settings/common/ckpt.py) with the same diffusers-keyed tensors."""
+    extra = {"method": "advunlearn", "variant": o.variant, "seed": int(o.seed),
+             "native_ckpt": f"{CKPT_DIR}/{QKV_CKPT}", "layers_per_block": _sd_layout(o)}
+    return ckpt_io.write_modules(o.run_dir, "sd", sd, base_model=o.base_model, writer="settings.sd.advunlearn",
+                                 extra=extra)
 
 
 def export_full_diffusers_unet(o, ctx) -> Dict[str, torch.Tensor]:
@@ -662,6 +659,8 @@ def stage_train(o, chash: str) -> dict:
     from barrier_plugin.runlog import RunLogger
     tj = _read_json(Path(o.run_dir) / TRAIN_JSON)
     if tj and tj.get("config_hash") == chash and (Path(o.run_dir) / CKPT_DIR / MANIFEST).exists():
+        if not ckpt_io.checkpoint_complete(o.run_dir, "sd"):      # run from before the eval contract
+            export_eval_checkpoint(o, torch.load(Path(o.run_dir) / CKPT_DIR / QKV_CKPT, map_location="cpu"))
         log.info("train already done for this config hash; skipping")
         return tj
     runlog = RunLogger(o.run_dir, {"options": training_options(o), "config_hash": chash},

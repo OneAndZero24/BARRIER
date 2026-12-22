@@ -50,15 +50,30 @@ without replacement, reset when fewer than 5 are unseen.
    `repro` keeps this. Other methods use `matching` (nude for nsfw, clothed for not-nsfw).
 Both need a DECISIONS entry (they are the D14 analogue for SD).
 
-## Checkpoint format (eval contract)
-`<run_dir>/ckpts/unet_trained.pt`, a `torch.save` dict:
-`format: "barrier-sd-trained-tensors/v1"`, `state_dict: {"model.diffusion_model.<name>": fp32 tensor}` (only the 48 trained
-attn2 q/k/v weights), `key_prefix`, `base_ckpt` (absolute path of sd-v1-4-full-ema.ckpt), `base_ckpt_size`, `sd_config`,
-`targets`, `method`, `variant`, `seed`, `steps`, `config_hash`.
+## Checkpoint format
+**Eval contract** (the only thing settings/eval and settings/attacks read; `settings/common/ckpt.py`, details in
+settings/eval/README.md "Loader contract"): `<run_dir>/ckpt/manifest.json` (`barrier-modules-v1`, setting `sd`,
+component `unet`, base model `CompVis/stable-diffusion-v1-4`, keys, sha256, method/variant/seed/config_hash,
+`layers_per_block`) + `<run_dir>/ckpt/trained_modules.safetensors`: the 48 trained attn2 q/k/v weights (fp32) under
+**diffusers** UNet keys (`down_blocks.1.attentions.0.transformer_blocks.0.attn2.to_k.weight`).
+CompVis -> diffusers keys: `settings.common.ckpt.compvis_to_diffusers_unet_key` = the attention-block arithmetic of
+diffusers' `convert_ldm_unet_checkpoint` (`input_blocks.i.1` -> `down_blocks.(i-1)//3.attentions.(i-1)%3`,
+`middle_block.1` -> `mid_block.attentions.0`, `output_blocks.i.1` -> `up_blocks.i//3.attentions.i%3`; 3 =
+num_res_blocks + 1, read from `sd_config`). `tests/test_ckpt_contract.py` checks it against diffusers' converter on
+the SD v1 layout (all 16 attn2 blocks) and checks train -> contract -> eval loader end to end.
+Note: training updates the CompVis `sd-v1-4-full-ema.ckpt`; eval puts the trained tensors on the diffusers
+`CompVis/stable-diffusion-v1-4` UNet (all other weights come from there), as the old pipeline did.
+
+**Native file** (kept for backward compatibility, not read by eval): `<run_dir>/ckpts/unet_trained.pt`, a `torch.save`
+dict: `format: "barrier-sd-trained-tensors/v1"`, `state_dict: {"model.diffusion_model.<name>": fp32 tensor}` (the same
+48 tensors, CompVis keys), `key_prefix`, `base_ckpt` (absolute path of sd-v1-4-full-ema.ckpt), `base_ckpt_size`,
+`sd_config`, `targets`, `method`, `variant`, `seed`, `steps`, `config_hash`.
 Load it with `settings.sd.train.load_trained(path)` and then one of:
 - `apply_trained(ldm_model, blob)`, which loads the tensors into a CompVis LatentDiffusion built from `base_ckpt`;
 - `merged_compvis_state_dict(torch.load(base_ckpt)["state_dict"], blob)`, which gives a full CompVis state dict for
   `convertModels.convert_ldm_unet_checkpoint` (diffusers UNet, as `generate-images.py` uses).
+A finished run without `ckpt/manifest.json` (trained before the contract) gets it on its next (skipped) train stage,
+exported from `unet_trained.pt`; `export_eval_checkpoint(run_dir, load_trained(path))` does the same by hand.
 `<run_dir>/train.json["results_train"]` is the results.json `train` section (steps, wall_s, s_per_step, peak_mem_gb,
 trainable_params, trainable_param_names_sha). The rest of train.json is provenance: hparams, sources, mask stats and
 retain-prompt sha. Per-step losses, step time, peak memory and the pre-clip grad norm go to `metrics.jsonl` (RunLogger).

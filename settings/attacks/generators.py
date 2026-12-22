@@ -11,16 +11,15 @@ rows = dicts with ``case_number``, ``prompt``, ``evaluation_seed``; images are `
   evaluation_seed + sample index). If settings/eval later defines a campaign Flux generator, wrap it with the
   same ``generate`` signature.
 
-Checkpoint manifest (SD): ``<train run>/ckpts/MANIFEST.json`` = {"format": "diffusers_unet_partial" |
-"diffusers_unet_full", "file": ..., "base_model": ...}. Partial = a subset of diffusers UNet keys (e.g. the 48
-attn2.to_q/k/v tensors written by settings/sd/advunlearn.py) loaded over the base UNet. Without a manifest a
-single ``*.pt`` diffusers UNet state dict in ``ckpts/`` is accepted.
+Checkpoints: the one contract of settings/common/ckpt.py, ``<train run>/ckpt/manifest.json`` (barrier-modules-v1)
++ ``ckpt/trained_modules.safetensors`` (trained entries only, diffusers keys), written by every trainer (SD,
+AdvUnlearn, Flux) and loaded over the base UNet / transformer (every key must exist with the same shape).
+``--target`` may instead name a single state-dict file with diffusers keys (manual runs only).
 """
 from __future__ import annotations
 
 import csv
 import importlib.util
-import json
 import os
 import sys
 from pathlib import Path
@@ -29,6 +28,8 @@ from typing import Dict, List, Optional, Protocol, Sequence
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SD_GENERATE = REPO_ROOT / "SD" / "eval-scripts" / "generate-images.py"
 FLUX_GENERATE = REPO_ROOT / "Flux" / "eval" / "generate_images.py"
+from settings.common import ckpt as ckpt_io  # noqa: E402
+
 BASE_SD = "CompVis/stable-diffusion-v1-4"
 BASE_FLUX = "black-forest-labs/FLUX.1-dev"
 
@@ -114,10 +115,7 @@ class FluxGenerator:
             from diffusers import FluxPipeline
             pipe = FluxPipeline.from_pretrained(self.base_model, torch_dtype=torch.bfloat16)
             if self.weights:
-                from safetensors.torch import load_file
-                missing, unexpected = pipe.transformer.load_state_dict(load_file(self.weights), strict=False)
-                if unexpected:
-                    raise RuntimeError(f"unexpected transformer keys in {self.weights}: {unexpected[:3]}")
+                ckpt_io.apply_trained_modules(pipe.transformer, ckpt_io.load_state_dict_file(self.weights))
             self._pipe = pipe.to(self.device)
         return self._pipe
 
@@ -132,47 +130,41 @@ class FluxGenerator:
         return collect_images(rows, out_dir, 1)
 
 
-# ----------------------------------------------------------------------------- SD checkpoints
-def find_manifest(target: Path) -> Optional[dict]:
-    """``target`` = a train run dir, its ckpts/ dir, or a .pt file -> {"format", "path", "base_model"}."""
+# ----------------------------------------------------------------------------- checkpoints
+def find_manifest(target: Path, setting: str = "sd") -> dict:
+    """``target`` = a training run dir (the ckpt/ contract) or a state-dict file -> manifest + "path".
+    Raises FileNotFoundError (naming the contract) when the run dir has no checkpoint."""
     target = Path(target)
     if target.is_file():
-        return {"format": "auto", "path": str(target), "base_model": BASE_SD}
-    for d in (target / "ckpts", target):
-        m = d / "MANIFEST.json"
-        if m.exists():
-            man = json.loads(m.read_text())
-            return {**man, "path": str(d / man["file"]), "base_model": man.get("base_model", BASE_SD)}
-    pts = sorted((target / "ckpts").glob("*.pt")) if (target / "ckpts").is_dir() else []
-    if len(pts) == 1:
-        return {"format": "auto", "path": str(pts[0]), "base_model": BASE_SD}
-    return None
+        return {"format": "file", "path": str(target), "base_model": ckpt_io.BASE_MODEL[setting]}
+    path, man = ckpt_io.find_checkpoint(target, setting)
+    return {**man, "path": str(path), "base_model": man.get("base_model") or ckpt_io.BASE_MODEL[setting]}
 
 
-def materialize_full_unet(manifest: Optional[dict], out_path: Path, base_model: str = BASE_SD) -> Path:
+def materialize_full_unet(manifest: Optional[dict], out_path: Path, base_model: Optional[str] = None) -> Path:
     """Write a full diffusers UNet state dict (what UD's target_ckpt, CCE's --esd_checkpoint and
-    generate-images.py load strictly). ``manifest`` None = the base model."""
+    generate-images.py load strictly): base UNet + the checkpoint's entries. ``manifest`` None = the base model."""
     out_path = Path(out_path)
     if out_path.exists():
         return out_path
     import torch
-    from diffusers import UNet2DConditionModel
-    base = (manifest or {}).get("base_model", base_model)
-    unet = UNet2DConditionModel.from_pretrained(base, subfolder="unet")
-    full_keys = set(unet.state_dict())
-    if manifest is not None:
-        sd = torch.load(manifest["path"], map_location="cpu")
-        if isinstance(sd, dict) and "state_dict" in sd and isinstance(sd["state_dict"], dict):
-            sd = sd["state_dict"]
-        unknown = set(sd) - full_keys
-        if unknown:
-            raise RuntimeError(f"{manifest['path']}: {len(unknown)} keys are not diffusers UNet keys, e.g. "
-                               f"{sorted(unknown)[:2]} (CompVis checkpoints: export with SD/checkpointing.py)")
-        if manifest.get("format") == "diffusers_unet_full" and set(sd) != full_keys:
-            raise RuntimeError(f"{manifest['path']}: declared full but has {len(sd)}/{len(full_keys)} keys")
-        unet.load_state_dict(sd, strict=False)
+    unet = load_target_unet(manifest, base_model)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
     torch.save(unet.state_dict(), tmp)
     os.replace(tmp, out_path)
     return out_path
+
+
+def load_target_unet(manifest: Optional[dict], base_model: Optional[str] = None):
+    """diffusers UNet of ``base_model`` (the runner's base location; default the manifest's base model id) with
+    the trained entries applied (strict keys/shapes)."""
+    from diffusers import UNet2DConditionModel
+    base = base_model or (manifest or {}).get("base_model") or BASE_SD
+    unet = UNet2DConditionModel.from_pretrained(base, subfolder="unet")
+    if manifest is not None:
+        try:
+            ckpt_io.apply_trained_modules(unet, ckpt_io.load_state_dict_file(manifest["path"]))
+        except KeyError as exc:
+            raise RuntimeError(f"{manifest['path']}: not diffusers UNet keys ({exc})") from exc
+    return unet

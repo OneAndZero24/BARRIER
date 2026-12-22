@@ -29,6 +29,7 @@ import numpy as np
 from settings.eval import fid as fidm
 from settings.eval import nudenet as nn_
 from settings.eval.backends import Backends, CLIP_MODEL
+from settings.common.ckpt import checkpoint_complete, upstream_run_dirs
 from settings.eval.loader import load_pipeline, weights_fingerprint
 from settings.eval.sets import PROXY_SETS, EXPECTED_SIZES, items_sha, load_set, shard_items
 
@@ -132,22 +133,39 @@ def eval_config(setting: str, resolved: Optional[dict] = None, overrides: Option
 
 
 def _upstream_dirs(run_dir: Path, resolved: Optional[dict]) -> Dict[str, Path]:
-    up = (resolved or {}).get("upstream") or {}
-    return {jid: run_dir.resolve().parents[1] / jid / h for jid, h in up.items()}
+    """{job_id: run dir} of the job config's ``upstream`` (settings/common/ckpt.py ``upstream_run_dirs``)."""
+    return upstream_run_dirs(run_dir, resolved)
+
+
+def _is_training_job(job_id: str) -> bool:
+    return ".base." not in job_id and not job_id.endswith((".attack", ".attack_legacy", ".neighbour"))
 
 
 def model_source(setting: str, run_dir: Path, job: dict, resolved: Optional[dict], explicit: Optional[str]) -> str:
-    """base for refs / method base; the run itself for main jobs; the upstream training run otherwise."""
+    """Model a job evaluates, from the job config (never a guessed path):
+
+    * ``--source`` if given; ``base`` for refs / method base;
+    * main jobs: the run itself (train + eval share the run dir); if its config says
+      ``reuse_ckpt_from: {job_id}`` and the run has no checkpoint, that upstream run;
+    * other kinds (neighbour, ...): the single upstream training run named in ``upstream``
+      (exp/registry.py; base refs, attack and neighbour jobs are not training runs)."""
     if explicit:
         return explicit
     if job.get("method") == "base" or job.get("kind") == "ref":
         return "base"
+    ups = _upstream_dirs(run_dir, resolved)
     if job.get("kind", "main") == "main":
+        reuse = ((resolved or {}).get("config") or {}).get("reuse_ckpt_from")
+        reuse = reuse.get("job_id") if isinstance(reuse, dict) else reuse
+        if reuse and not checkpoint_complete(run_dir, setting):
+            if reuse not in ups:
+                raise SystemExit(f"reuse_ckpt_from {reuse} is not an upstream job of {run_dir}")
+            return str(ups[reuse])
         return str(run_dir)
-    ups = {k: v for k, v in _upstream_dirs(run_dir, resolved).items() if ".base." not in k}
-    if len(ups) != 1:
+    trains = {k: v for k, v in ups.items() if _is_training_job(k)}
+    if len(trains) != 1:
         raise SystemExit(f"cannot pick the model run among upstream {sorted(ups)}; pass --source")
-    return str(next(iter(ups.values())))
+    return str(next(iter(trains.values())))
 
 
 # --------------------------------------------------------------------------- per-image record store

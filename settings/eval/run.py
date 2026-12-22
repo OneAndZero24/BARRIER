@@ -70,7 +70,10 @@ def make_ctx(argv: Optional[List[str]] = None, backends: Optional[Backends] = No
     kind = a.kind or jr.get("kind") or ("ref" if method == "base" else "main")
     seed = a.seed if a.seed is not None else int(jr.get("seed", 0))
     variant = a.variant or jr.get("variant") or "none"
+    # exp layout <results_root>/<setting>/<job_id>/<hash>: a job config inside the run dir names the job
+    in_layout = bool(a.job_config) and Path(a.job_config).resolve().parent == Path(a.run_dir).resolve()
     job_id = os.environ.get("BARRIER_JOB_ID") or a.job_id or jr.get("job_id") or \
+        (Path(a.run_dir).resolve().parent.name if in_layout else None) or \
         (f"{a.setting}.base.ref.s{seed}" if kind == "ref" else f"{a.setting}.{method}.{variant}.s{seed}")
     job = {"job_id": job_id, "method": method, "variant": variant, "seed": seed, "kind": kind, "row": jr.get("row")}
     cfg = P.eval_config(a.setting, resolved, {"gen_batch_size": a.gen_batch_size,
