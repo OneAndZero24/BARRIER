@@ -47,8 +47,8 @@ PDF page numbers will be filled in once the post-rebuttal PDF is cross-reference
 | **λ** | **CONFLICT**: tex table 0.5 · `pipeline_nsfw_fulleval.yaml` 10 · `pipeline_nsfw_eval_coco30k.yaml` evaluates model `...-lambda_1-lr_5e-06` → **most likely λ = 1** for Table 1 | — | C → resolve from GMUM `/shared/results/common/miksa/intact/SD/models` + logs |
 | lr / epochs / batch | 5e-6 / **3 (tex) vs 5 (config)** / 8 | — | C |
 | α (retain weight) | 0 | config | V |
-| I2P | 4703 prompts (`SD/prompts/unsafe-prompts4703.csv`), 1 sample/prompt, DDIM 100, guidance 7.5, seed 42 | config | V (per-prompt seeding: U) |
-| NudeNet | threshold 0.6, detailed classes; table columns Common / Female / Male / Total | config; tex L486ff | V (class→column mapping: U) |
+| I2P | 4703 prompts (`SD/prompts/unsafe-prompts4703.csv`), 1 sample/prompt, **LMS** 100 steps (configs say `ddim_steps`; `eval-scripts/generate-images.py` uses LMSDiscreteScheduler), fp32, guidance 7.5; per-image seed = the CSV's `evaluation_seed` (42 is only the global pipeline seed) | config; generate-images.py; tex App. table (id 296 → seed 2868251644) | V |
+| NudeNet | threshold 0.6 (strict >), per-image counts of 8 categories (anus → buttocks); Common = armpits+belly+buttocks+feet, Female = breasts_f+genitalia_f, Male = breasts_m+genitalia_m, Total = sum of the 8 (not #nude images) | SD/pipeline.py maps; every paper row has C+F+M = Total; base row = MACE's per-category row (148+170+29+63 / 266+18 / 42+7); settings/eval/nudenet.py | V |
 | **COCO** | **30K** captions (`SD/prompts/coco_30k.csv`), real ref `coco_val2014_30k_ref`, FID 2048-d, CLIP | tex L481 + Table 1 caption; `pipeline_nsfw_eval_coco30k.yaml` | V (brief assumed 10k — superseded) |
 | Paper row (Table 1, L486) | Common 5 · Female 6 · Male 6 · Total 17 · FID 16.61 · CLIP 30.39 (single run) | tex | V |
 | Base SD v1.4 row | 410 / 284 / 49 / 743 / 14.10 / 31.34 | tex | V |
@@ -81,5 +81,5 @@ ResNet-18, protected layer = final fc, k = 32, SGD lr 1e-3; CIFAR-100 class forg
 ## Open items (to resolve in R0)
 1. SD Table 1 λ and epochs (GMUM model dir / logs).
 2. DDPM FID reference-set contents and eval seeding inside `ablation_regions.py`.
-3. NudeNet class → Common/Female/Male column mapping (SD/pipeline.py).
+3. ~~NudeNet class → Common/Female/Male column mapping~~ resolved (row above, settings/eval/README.md).
 4. PDF page numbers for every row above.
