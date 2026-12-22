@@ -1,0 +1,48 @@
+# Activate the BARRIER Flux.1-dev environment on Helios (GH200, aarch64).
+# Usage (inside a SLURM job on a GH200 node; the login node is x86_64 and cannot load ML-bundle/25.10):
+#   source "$SCRATCH/BARRIER/envs/activate_flux_helios.sh"
+# Built per envs/flux-aarch64.md.
+
+export SCRATCH="${SCRATCH:-/net/scratch/hscra/plgrid/plgmiksa}"
+export BARRIER_ROOT="${BARRIER_ROOT:-$SCRATCH/BARRIER}"
+FLUX_VENV="${FLUX_VENV:-$SCRATCH/envs/flux}"
+
+if [ "$(uname -m)" != "aarch64" ]; then
+    echo "[activate_flux_helios] WARNING: $(uname -m) host; this env is aarch64-only (run inside a plgrid-gpu-gh200 job)." >&2
+fi
+
+module load ML-bundle/25.10 >/dev/null 2>&1 || ml ML-bundle/25.10
+module load Python/3.13.5 >/dev/null 2>&1 || ml Python/3.13.5
+# shellcheck disable=SC1091
+source "$FLUX_VENV/bin/activate"
+
+# Never cache into $HOME (10 GB quota).
+CACHE_BASE="$SCRATCH/.cache"
+export PIP_CACHE_DIR="$CACHE_BASE/pip"
+export HF_HOME="$CACHE_BASE/huggingface"
+export TORCH_HOME="$CACHE_BASE/torch"
+export XDG_CACHE_HOME="$CACHE_BASE"
+export TMPDIR="$CACHE_BASE/tmp"
+export CLIP_CACHE_DIR="$CACHE_BASE/clip"
+export TRITON_CACHE_DIR="$CACHE_BASE/triton"
+export MPLCONFIGDIR="$CACHE_BASE/matplotlib"
+export WANDB_MODE=disabled
+export WANDB_DIR="$CACHE_BASE/wandb"
+export WANDB_CACHE_DIR="$CACHE_BASE/wandb"
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+mkdir -p "$PIP_CACHE_DIR" "$HF_HOME" "$TORCH_HOME" "$TMPDIR" "$WANDB_DIR" "$TRITON_CACHE_DIR" "$MPLCONFIGDIR"
+
+export PYTHONPATH="$BARRIER_ROOT:$BARRIER_ROOT/Flux${PYTHONPATH:+:$PYTHONPATH}"
+
+# HF token (FLUX.1-dev is gated). Read silently; never echo.
+HF_TOKEN_FILE="${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"
+if [ -z "${HF_TOKEN:-}" ] && [ -r "$HF_TOKEN_FILE" ]; then
+    HF_TOKEN="$(tr -d '\r\n' < "$HF_TOKEN_FILE")"
+    export HF_TOKEN
+    export HUGGINGFACE_HUB_TOKEN="$HF_TOKEN"
+fi
+if [ -n "${HF_TOKEN:-}" ]; then
+    echo "[activate_flux_helios] HF token: loaded" >&2
+else
+    echo "[activate_flux_helios] HF token: not found (gated FLUX.1-dev downloads will fail)" >&2
+fi
