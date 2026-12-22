@@ -25,6 +25,7 @@ import os
 import random
 import re
 import sys
+import time
 from functools import partial
 from pathlib import Path
 from time import sleep
@@ -41,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))  # For InTAct
 sys.path.insert(0, str(Path(__file__).parent.parent))  # For ldm and SD modules
 
 from InTAct.intact import UnlearnIntervalProtection
+from barrier_plugin.runlog import get_run_logger
 from convertModels import savemodelDiffusers
 from dataset import (
     setup_forget_data,
@@ -56,6 +58,26 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 log = logging.getLogger(__name__)
+
+
+def _open_runlog(logs_dir, name, hparams):
+    """RunLogger at <logs_dir>/<name> (same dir as save_history's loss.txt).
+    Per-step records only reuse values the loop already pulled to the host."""
+    try:
+        return get_run_logger(os.path.join(logs_dir, name), hparams)
+    except Exception as exc:  # logging must never break training
+        log.warning(f"runlog disabled ({exc})")
+        return None
+
+
+def _runlog_step(runlog, step, step_time_s, optimizer, **vals):
+    if runlog is None:
+        return
+    try:
+        runlog.log_step_stats(step, step_time_s,
+                              lr=optimizer.param_groups[0]["lr"], **vals)
+    except Exception as exc:
+        log.warning(f"runlog write failed ({exc})")
 
 
 def compact_target_tag(targets):
@@ -536,6 +558,7 @@ def intact_unlearn_class(
     """
     InTAct unlearning for class forgetting (GA/RL methods).
     """
+    hparams = dict(locals())
     log.info(f"InTAct Unlearning: base_method={base_method}, class={class_to_forget}, targets={targets}")
     
     MAPPING_PROMPTS = [
@@ -607,11 +630,14 @@ def intact_unlearn_class(
     losses = []
     targets_str = compact_target_tag(targets)
     name = f"compvis-intact-{base_method}-class_{class_to_forget}-targets_{targets_str}-lambda_{lambda_interval}-epochs_{epochs}-lr_{lr}"
+    runlog = _open_runlog(logs_dir, name, hparams)
+    global_step = 0
     
     # Training loop
     for epoch in range(epochs):
         with tqdm(total=len(forget_dl), desc=f"Epoch {epoch}") as pbar:
             for i in range(len(forget_dl)):
+                t_step = time.time()
                 optimizer.zero_grad()
                 
                 forget_images, forget_labels = next(iter(forget_dl))
@@ -664,9 +690,18 @@ def intact_unlearn_class(
                     "total": total_loss.item() / batch_size
                 })
                 pbar.update(1)
+                _runlog_step(runlog, global_step, time.time() - t_step, optimizer,
+                             epoch=epoch, base_loss=base_loss.item(),
+                             protection_loss=intact_loss.item(),
+                             total_loss=total_loss.item(),
+                             forget_loss=forget_loss_val, remain_loss=remain_loss_val)
+                global_step += 1
                 sleep(0.1)
     
     model.eval()
+    if runlog is not None:
+        runlog.summary(final_total_loss_div_bs=losses[-1] if losses else None,
+                       n_steps=global_step)
     if save_compvis or save_diffusers:
         save_model(
             model,
@@ -718,6 +753,7 @@ def intact_unlearn_nsfw(
     """
     InTAct unlearning for NSFW concept removal.
     """
+    hparams = dict(locals())
     log.info(f"InTAct NSFW Unlearning: targets={targets}")
     
     # Setup model
@@ -781,11 +817,14 @@ def intact_unlearn_nsfw(
     losses = []
     targets_str = compact_target_tag(targets)
     name = f"compvis-intact-nsfw-targets_{targets_str}-lambda_{lambda_interval}-lr_{lr}"
+    runlog = _open_runlog(logs_dir, name, hparams)
+    global_step = 0
     
     # Training loop
     for epoch in range(epochs):
         with tqdm(total=len(forget_dl), desc=f"Epoch {epoch}") as pbar:
             for i, _ in enumerate(forget_dl):
+                t_step = time.time()
                 optimizer.zero_grad()
                 
                 forget_images = next(iter(forget_dl)).to(device)
@@ -813,9 +852,18 @@ def intact_unlearn_nsfw(
                     "total": total_loss.item() / batch_size
                 })
                 pbar.update(1)
+                _runlog_step(runlog, global_step, time.time() - t_step, optimizer,
+                             epoch=epoch, base_loss=base_loss.item(),
+                             protection_loss=intact_loss.item(),
+                             total_loss=total_loss.item(),
+                             forget_loss=forget_loss_val, remain_loss=remain_loss_val)
+                global_step += 1
                 sleep(0.1)
     
     model.eval()
+    if runlog is not None:
+        runlog.summary(final_total_loss_div_bs=losses[-1] if losses else None,
+                       n_steps=global_step)
     save_model(model, name, None, config_path, diffusers_config_path,
                model_save_dir=model_save_dir, device=device)
     save_history(losses, name, "nsfw", logs_dir=logs_dir)
@@ -852,6 +900,7 @@ def intact_unlearn_esd(
     Note: ESD doesn't use dataloaders in the same way, so InTAct setup is different.
     We setup protection but skip activation collection (no forget dataloader).
     """
+    hparams = dict(locals())
     log.info(f"InTAct ESD Unlearning: prompt={prompt}, targets={targets}")
     
     # Prompt processing (from train-esd.py)
@@ -934,6 +983,7 @@ def intact_unlearn_esd(
     
     targets_str = compact_target_tag(targets)
     name = f"compvis-intact-esd-prompt_{word_print}-targets_{targets_str}-lambda_{lambda_interval}-lr_{lr}"
+    runlog = _open_runlog("models", name, hparams)  # save_history default dir
     
     quick_sample_till_t = lambda x, s, code, t: sample_model(
         model, sampler, x, image_size, image_size, ddim_steps, s, ddim_eta,
@@ -943,6 +993,7 @@ def intact_unlearn_esd(
     # Training loop
     pbar = tqdm(range(iterations))
     for i in pbar:
+        t_step = time.time()
         word = random.sample(words, 1)[0]
         emb_0 = model.get_learned_conditioning([""])
         emb_p = model.get_learned_conditioning([word])
@@ -979,6 +1030,9 @@ def intact_unlearn_esd(
             "intact": intact_loss.item(),
             "total": total_loss.item()
         })
+        _runlog_step(runlog, i, time.time() - t_step, opt,
+                     base_loss=base_loss.item(), protection_loss=intact_loss.item(),
+                     total_loss=total_loss.item())
         
         # Save checkpoint periodically
         if (i + 1) % 500 == 0 and i + 1 != iterations:

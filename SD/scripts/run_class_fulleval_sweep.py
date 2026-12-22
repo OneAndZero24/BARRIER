@@ -4,6 +4,14 @@
 Each W&B sweep trial represents one hyperparameter configuration. The trial
 executes the full 10-class evaluation loop, aggregates the metrics, and logs
 the averages back to W&B.
+
+Logging: per-class metrics (``class_<id>/<metric>``, step = class id), the
+averages and the config are always written to the trial run dir
+<paths.output_dir>/sweep_<trial_key>/run_<id>/ via barrier_plugin.runlog
+(summary.json / metrics.jsonl / runlog_config.json), which is what
+select_best_class_runs_from_sweeps.py and all_runs_imagenette.py read.  wandb is
+optional (used only when installed, --no-wandb absent, a project configured and
+WANDB_MODE != disabled).
 """
 
 from __future__ import annotations
@@ -21,8 +29,10 @@ from pathlib import Path
 from statistics import mean
 from typing import Any, Dict, List, Optional
 
-import wandb
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root
+from barrier_plugin.runlog import bind_run_dir, get_wandb, is_shim  # noqa: E402
 
 
 IMAGENETTE_CLASSES = [
@@ -135,6 +145,7 @@ def main() -> None:
     base_cfg = load_yaml(script_dir / args.config)
 
     use_wandb = not args.no_wandb and bool(base_cfg.get("wandb", {}).get("project"))
+    wandb = get_wandb(enabled=use_wandb)
     if use_wandb:
         wandb.init(
             project=base_cfg["wandb"]["project"],
@@ -154,6 +165,9 @@ def main() -> None:
     run_tmp_root = trial_root / f"run_{run_id}"
     trial_root.mkdir(parents=True, exist_ok=True)
     resume_root.mkdir(parents=True, exist_ok=True)
+    runlog = bind_run_dir(wandb, str(run_tmp_root), base_cfg,
+                          group=(base_cfg.get("wandb") or {}).get("group"),
+                          trial_key=trial_key)
 
     class_results: List[Dict[str, Any]] = []
 
@@ -184,8 +198,11 @@ def main() -> None:
 
         class_results.append({"class_id": class_id, "class_name": class_name, "metrics": metrics})
 
-        if use_wandb:
-            class_log = {f"class_{class_id}/{key}": value for key, value in metrics.items() if isinstance(value, (int, float)) and not isinstance(value, bool)}
+        class_log = {f"class_{class_id}/{key}": value for key, value in metrics.items() if isinstance(value, (int, float)) and not isinstance(value, bool)}
+        runlog.log(step=class_id, **class_log)
+        # summary carries the per-class keys too (wandb's summary = last value)
+        runlog.summary(**class_log)
+        if use_wandb and not is_shim(wandb):
             wandb.log(class_log)
 
     ua_values = [numeric_metric(item["metrics"], "UA") for item in class_results]
@@ -211,7 +228,9 @@ def main() -> None:
         summary["target_gap"] = None
         summary["target_score"] = None
 
-    if use_wandb:
+    runlog.summary(**{k: v for k, v in summary.items() if v is not None})
+    runlog.finish()
+    if use_wandb and not is_shim(wandb):
         wandb.summary.update({k: v for k, v in summary.items() if v is not None})
         wandb.log({k: v for k, v in summary.items() if v is not None})
         wandb.finish()

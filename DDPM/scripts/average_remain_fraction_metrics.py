@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Compute per-remain-fraction average metrics from W&B runs.
+"""Compute per-remain-fraction average metrics from local DDPM runs.
+
+Reads local results directories instead of the W&B API (wandb is not needed).
+Every directory under ``--results_dir`` holding a barrier_plugin.runlog
+``summary.json`` (DDPM pipeline.py run dirs) is a run; its config comes from
+``runlog_config.json`` (``intact.remain_fraction``) and its group/state from
+``run_info.json`` (group = the config's ``wandb.group``).  ``--group`` is
+optional; omit it to use every run below ``--results_dir``.
 
 Example:
   python scripts/average_remain_fraction_metrics.py \
-    --entity oneandzero24 \
-    --project intact-ddpm \
+    --results_dir results/pipeline \
     --group cifar10-ablate-remain-fraction
 """
 
@@ -13,14 +19,17 @@ import math
 import statistics
 from collections import defaultdict
 
-import wandb
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root
+from barrier_plugin.runlog import iter_local_runs  # noqa: E402
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Average DDPM remain-fraction ablation metrics from W&B")
-    p.add_argument("--entity", required=True, help="W&B entity (team or username)")
-    p.add_argument("--project", required=True, help="W&B project")
-    p.add_argument("--group", required=True, help="W&B run group")
+    p = argparse.ArgumentParser(description="Average DDPM remain-fraction ablation metrics from local runs")
+    p.add_argument("--results_dir", required=True, help="Root directory scanned recursively for runs")
+    p.add_argument("--group", default=None, help="Only runs whose run_info.json group matches")
     p.add_argument("--metric", action="append", default=[], help="Metric key to aggregate; can be passed multiple times")
     p.add_argument("--include-running", action="store_true", help="Include runs not in finished state")
     return p.parse_args()
@@ -28,13 +37,11 @@ def parse_args():
 
 def main():
     args = parse_args()
-    api = wandb.Api()
-
     default_metrics = ["FID", "UA", "TA", "inception_score", "sfid", "precision", "recall"]
     metrics = args.metric if args.metric else default_metrics
 
-    path = f"{args.entity}/{args.project}"
-    runs = api.runs(path=path, filters={"group": args.group})
+    path = args.results_dir
+    runs = iter_local_runs(path, group=args.group, include_legacy=False)
 
     by_frac = defaultdict(list)
     skipped = 0

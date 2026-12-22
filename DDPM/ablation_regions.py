@@ -76,6 +76,7 @@ from ablation_common import (  # noqa: E402
     summarize_ablations,
     write_sidecar,
 )
+from barrier_plugin.runlog import get_run_logger  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -109,7 +110,8 @@ DIAG_NAMES = ("A", "B", "C", "D", "E", "F")
 
 
 # ============================================================================
-# Config building (mirrors pipeline.py but headless / no wandb)
+# Config building (mirrors pipeline.py but headless / no wandb; on-disk
+# logging via barrier_plugin.runlog.RunLogger in <run_dir>)
 # ============================================================================
 
 def load_config(path):
@@ -399,11 +401,17 @@ def setup_protection(protection, runner, model, forget_loader, remain_loader):
 def rl_unlearn_steps(
     model, protection, optimizer, criteria, forget_iter, label_to_forget,
     n_iters, num_timesteps, betas, device, config, grad_clip, log_freq=100,
+    runlog=None,
 ):
     """RL forget loss + protection loss, no remain-set loss (paper config with
     alpha = 0).  Mirrors runners/diffusion.intact_unlearn's RL step with the
-    remain forward omitted (weighted by 0 there, so it has no effect)."""
+    remain forward omitted (weighted by 0 there, so it has no effect).
+
+    ``runlog`` (optional RunLogger): at the same log_freq points as the stdout
+    log (no extra GPU syncs) appends losses, lr, mean step time over the
+    window and CUDA peak memory to <run_dir>/metrics.jsonl."""
     model.train()
+    t_window = time.time()
     n_classes = config.data.n_classes
     pseudo_label = (label_to_forget + 1) % n_classes
     for step in range(n_iters):
@@ -435,11 +443,44 @@ def rl_unlearn_steps(
         optimizer.step()
 
         if (step + 1) % log_freq == 0:
+            fl, pl, tl = forget_loss.item(), protection_loss.item(), loss.item()
             log.info(
-                f"step: {step}, forget_loss: {forget_loss.item():.4f}, "
-                f"protection_loss: {protection_loss.item():.4f}, "
-                f"total_loss: {loss.item():.4f}"
+                f"step: {step}, forget_loss: {fl:.4f}, "
+                f"protection_loss: {pl:.4f}, "
+                f"total_loss: {tl:.4f}"
             )
+            if runlog is not None:
+                runlog.log_step_stats(
+                    step, (time.time() - t_window) / log_freq,
+                    forget_loss=fl, protection_loss=pl, total_loss=tl,
+                    lr=optimizer.param_groups[0]["lr"],
+                )
+                t_window = time.time()
+
+
+CIFAR10_CLASSES = ("airplane", "automobile", "bird", "cat", "deer",
+                   "dog", "frog", "horse", "ship", "truck")
+
+
+def save_class_sample_grids(runlog, run_dir, label_to_forget, n_per_class=8):
+    """Write <run_dir>/samples/samples__<cls>_<name>.png from the first
+    ``n_per_class`` eval PNGs of each class (reads files only)."""
+    root = Path(run_dir) / "class_samples"
+    if not root.is_dir():
+        return
+    for d in sorted(root.iterdir(), key=lambda p: p.name):
+        if not d.is_dir():
+            continue
+        imgs = sorted(d.glob("*.png"))[:n_per_class]
+        if not imgs:
+            continue
+        idx = int(d.name) if d.name.isdigit() else None
+        cname = CIFAR10_CLASSES[idx] if idx is not None and idx < 10 else d.name
+        tag = "_FORGET" if idx == label_to_forget else ""
+        try:
+            runlog.save_image_grid(f"samples/{d.name}_{cname}{tag}", [str(p) for p in imgs])
+        except Exception as exc:
+            log.warning(f"sample grid for class {d.name} failed: {exc}")
 
 
 def sample_for_eval(runner_args, runner_config, mode, classes_to_generate,
@@ -819,6 +860,11 @@ def main():
     )
     runner_config = build_runner_config(cfg, results_dir, run_suffix)
     runner_args = build_runner_args(cfg, runner_config, seed)
+    runlog = get_run_logger(
+        runner_config.exp_root_dir,
+        {"args": vars(args), "pipeline_cfg": cfg, "run_ident": run_ident},
+        name=run_suffix, group=args.experiment,
+    )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     runner = Diffusion(runner_args, runner_config)
@@ -945,7 +991,7 @@ def main():
         model, protection, optimizer, criteria, forget_iter, label,
         args.n_iters, runner.num_timesteps, runner.betas, device,
         runner_config, runner_config.optim.grad_clip,
-        log_freq=args.log_freq,
+        log_freq=args.log_freq, runlog=runlog,
     )
     train_wall = time.time() - t0
     peak_mem = (
@@ -1045,6 +1091,12 @@ def main():
             d["lambda"] = args.lam
             d["seed"] = seed
     write_sidecar(runner_config.exp_root_dir, ab_row, diag_rows)
+
+    # on-disk run log (summary.json + small per-class sample grids); pure IO
+    runlog.summary(**ab_row)
+    if not args.skip_eval:
+        save_class_sample_grids(runlog, runner_config.exp_root_dir, label)
+    runlog.finish()
 
     log.info(f"run complete: variant={args.region_mode} lambda={args.lam} "
              f"seed={seed} UA={ua:.3f} TA={ta:.3f} FID={fid:.3f} "

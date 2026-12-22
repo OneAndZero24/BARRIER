@@ -2,7 +2,11 @@
 Unified Pipeline for Classification Unlearning Experiments.
 
 Handles both class-wise and random data forgetting.
-Integrates with wandb for logging, artifacts, and sweep support.
+Logging: per-step training metrics, final metrics and artifact records go to
+<save_dir>/run_<run id>/ via barrier_plugin.runlog (see
+docs/icml2027/LOGGING.md).  wandb (logging, artifacts, sweeps) is optional:
+used only when installed and WANDB_MODE != disabled; otherwise an on-disk shim
+stands in for it.
 
 Usage:
     python pipeline.py --config configs/pipeline_classwise.yaml
@@ -36,6 +40,10 @@ import evaluation
 import unlearn
 import utils
 from trainer import validate
+from barrier_plugin.runlog import bind_run_dir, get_wandb, is_shim, wandb_shim
+
+# main() rebinds this to get_wandb(): the real wandb module or the on-disk shim.
+wandb = wandb_shim()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -55,8 +63,6 @@ def load_config(path):
 
 def merge_wandb_config(config):
     """Apply wandb sweep overrides (dot-notation) into nested config dict."""
-    import wandb
-
     for key, val in dict(wandb.config).items():
         parts = key.split(".")
         d = config
@@ -191,9 +197,12 @@ def build_data_loaders(args, marked_loader, val_loader, test_loader):
 # InTAct unlearning
 # =============================================================================
 
-def run_intact_unlearn(cfg, model, data_loaders, criterion, device):
-    """Run InTAct unlearning for classification models."""
-    import wandb
+def run_intact_unlearn(cfg, model, data_loaders, criterion, device, runlog=None):
+    """Run InTAct unlearning for classification models.
+
+    ``runlog`` (optional RunLogger) gets the same every-20-steps record as
+    wandb plus lr, mean step time over the window and CUDA peak memory."""
+    import time
     from InTAct.intact import UnlearnIntervalProtection, classification_forward_fn
 
     ic = cfg.get("intact", {})
@@ -232,6 +241,7 @@ def run_intact_unlearn(cfg, model, data_loaders, criterion, device):
 
     model.train()
     step = 0
+    t_window, last_logged = time.time(), -1
     for epoch in range(n_epochs):
         for images, targets in forget_loader:
             images, targets = images.to(device), targets.to(device)
@@ -252,13 +262,21 @@ def run_intact_unlearn(cfg, model, data_loaders, criterion, device):
             optimizer.step()
 
             if step % 20 == 0:
-                wandb.log({
-                    "train/base_loss": base_loss.item(),
-                    "train/intact_loss": intact_loss.item(),
-                    "train/total_loss": total_loss.item(),
+                bl, il, tl = base_loss.item(), intact_loss.item(), total_loss.item()
+                rec = {
+                    "train/base_loss": bl,
+                    "train/intact_loss": il,
+                    "train/total_loss": tl,
                     "train/epoch": epoch,
                     "train/step": step,
-                })
+                }
+                if not is_shim(wandb):
+                    wandb.log(rec)
+                if runlog is not None:  # one record: wandb keys + step stats
+                    runlog.log_step_stats(
+                        step, (time.time() - t_window) / (step - last_logged),
+                        lr=optimizer.param_groups[0]["lr"], **rec)
+                t_window, last_logged = time.time(), step
             step += 1
 
         log.info(f"Epoch {epoch}: base={base_loss.item():.4f}  intact={intact_loss.item():.4f}")
@@ -270,8 +288,6 @@ def run_intact_unlearn(cfg, model, data_loaders, criterion, device):
 
 def evaluate_all(model, data_loaders, criterion, args, forget_dataset, retain_dataset, device):
     """Run accuracy + SVC-MIA evaluation; return flat metrics dict."""
-    import wandb
-
     model.eval()
     metrics = {}
 
@@ -332,7 +348,8 @@ def evaluate_all(model, data_loaders, criterion, args, forget_dataset, retain_da
 # =============================================================================
 
 def main():
-    import wandb
+    global wandb
+    wandb = get_wandb()
 
     parser = argparse.ArgumentParser(description="Classification Unlearning Pipeline")
     parser.add_argument("--config", type=str, required=True, help="Path to YAML config")
@@ -357,6 +374,8 @@ def main():
 
     args = build_args(cfg)
     os.makedirs(args.save_dir, exist_ok=True)
+    runlog = bind_run_dir(wandb, os.path.join(args.save_dir, f"run_{wandb.run.id}"), cfg,
+                          group=(cfg.get("wandb") or {}).get("group"))
 
     # --- model + data ---
     model, train_loader_full, val_loader, test_loader, marked_loader = utils.setup_model_dataset(args)
@@ -381,7 +400,7 @@ def main():
     log.info(f"Unlearning method: {method}  |  setting: {cfg['pipeline']['setting']}")
 
     if method == "intact":
-        run_intact_unlearn(cfg, model, data_loaders, criterion, device)
+        run_intact_unlearn(cfg, model, data_loaders, criterion, device, runlog=runlog)
     elif method == "raw":
         log.info("raw: skipping unlearning, evaluating original model")
     else:
@@ -400,6 +419,8 @@ def main():
 
     wandb.log(metrics)
     wandb.summary.update(metrics)
+    if not is_shim(wandb):
+        runlog.summary(**metrics)  # the shim already wrote summary.json
     log.info(f"Final metrics: {metrics}")
 
     # --- save model artifact ---
@@ -416,6 +437,7 @@ def main():
     log.info(f"Model saved to {ckpt_path} and logged as wandb artifact")
 
     wandb.finish()
+    runlog.finish()
     log.info("Pipeline complete.")
 
 

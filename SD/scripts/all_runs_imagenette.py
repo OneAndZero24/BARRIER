@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Export all SD class-forgetting runs per class from two W&B sweeps to CSV.
+"""Export all SD class-forgetting runs per class from local sweep dirs to CSV.
+
+Reads local results directories instead of the W&B API (wandb is not needed):
+every directory below each given sweep dir that holds a barrier_plugin.runlog
+``summary.json`` is a run (``run_info.json``: id/name/state;
+``runlog_config.json``: config).  The ``sweep_id`` column is the sweep dir name
+and ``run_url`` is the run directory.
 
 The script reads per-class metrics logged by the full-eval sweep runner:
   - class_<id>/ACC_FORGET
@@ -9,8 +15,7 @@ It extracts every run for each Imagenette class, includes the specified hyperpar
 (lambda, epochs, lr), and outputs the results into a CSV file for manual selection.
 
 Example:
-  python scripts/export_all_class_runs.py
-  python scripts/export_all_class_runs.py lc1u39el kxi0f1xu --output my_runs.csv
+  python scripts/all_runs_imagenette.py results/sweepA results/sweepB --output my_runs.csv
 """
 
 from __future__ import annotations
@@ -20,7 +25,11 @@ import csv
 import math
 from typing import Any, Dict, List, Optional, Sequence
 
-import wandb
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root
+from barrier_plugin.runlog import iter_local_runs  # noqa: E402
 
 
 IMAGENETTE_CLASSES = [
@@ -39,16 +48,13 @@ IMAGENETTE_CLASSES = [
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Export all runs per forgotten class from two SD W&B sweeps to CSV"
+        description="Export all runs per forgotten class from local SD sweep dirs to CSV"
     )
     parser.add_argument(
-        "sweep_ids",
-        nargs="*",
-        default=["lc1u39el", "kxi0f1xu"],
-        help="Two W&B sweep IDs to query (default: lc1u39el kxi0f1xu)",
+        "sweep_dirs",
+        nargs="+",
+        help="Local sweep results directories to scan (searched recursively)",
     )
-    parser.add_argument("--entity", default="oneandzero24", help="W&B entity")
-    parser.add_argument("--project", default="intact-sd", help="W&B project")
     parser.add_argument(
         "--output", 
         default="all_runs_per_class.csv", 
@@ -95,18 +101,14 @@ def fmt_metric(value: Optional[float], digits: int = 4) -> str:
 
 
 def collect_rows(
-    api: "wandb.Api",
-    entity: str,
-    project: str,
-    sweep_ids: Sequence[str],
+    sweep_dirs: Sequence[str],
     allowed_states: Sequence[str],
 ) -> List[Dict[str, Any]]:
-    path = f"{entity}/{project}"
     rows: List[Dict[str, Any]] = []
 
-    for sweep_id in sweep_ids:
-        sweep = api.sweep(f"{path}/{sweep_id}")
-        for run in sweep.runs:
+    for sweep_dir in sweep_dirs:
+        sweep_id = Path(sweep_dir).name
+        for run in iter_local_runs(sweep_dir):
             if allowed_states and run.state not in allowed_states:
                 continue
 
@@ -150,14 +152,10 @@ def collect_rows(
 
 def main() -> None:
     args = parse_args()
-    if not args.sweep_ids:
-        raise SystemExit("Provide at least one sweep ID, or omit to use the defaults.")
-
-    api = wandb.Api()
     allowed_states = [] if args.all_states else (args.state or ["finished"])
     
-    print(f"Fetching runs from sweeps: {', '.join(args.sweep_ids)}...")
-    rows = collect_rows(api, args.entity, args.project, args.sweep_ids, allowed_states)
+    print(f"Reading runs from sweep dirs: {', '.join(args.sweep_dirs)}...")
+    rows = collect_rows(args.sweep_dirs, allowed_states)
     
     if not rows:
         print("No candidate runs found with the requested filters.")

@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Audit SD full-eval grid runs in Weights & Biases.
+"""Audit SD full-eval grid runs from local results directories.
+
+Reads local results directories instead of the W&B API (wandb is not needed;
+the file name is kept for continuity).  Every directory under ``--results_dir``
+holding a barrier_plugin.runlog ``summary.json`` is a run (SD pipeline.py run
+dirs: <paths.logs_dir>/<model_name>/).  Config comes from ``runlog_config.json``,
+group/state from ``run_info.json``, and ``last_iter`` from the summary or the
+largest ``step`` in ``metrics.jsonl``.
 
 Outputs:
 1) Crash table with last known step/iteration for non-finished runs.
@@ -7,10 +14,7 @@ Outputs:
    with each cell rendered as UA/FID.
 
 Example:
-  python scripts/wandb_grid_audit.py \
-    --entity oneandzero24 \
-    --project intact-sd \
-    --group-prefix grid-
+  python scripts/wandb_grid_audit.py --results_dir models --group-prefix grid-
 """
 
 from __future__ import annotations
@@ -21,7 +25,14 @@ import statistics
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-import wandb
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root
+from barrier_plugin.runlog import METRICS_FILE, LocalRun, iter_local_runs  # noqa: E402
 
 IMAGENETTE_CLASSES = {
     0: "tench",
@@ -38,10 +49,10 @@ IMAGENETTE_CLASSES = {
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Audit SD grid runs in W&B")
-    p.add_argument("--entity", default="oneandzero24", help="W&B entity")
-    p.add_argument("--project", default="intact-sd", help="W&B project")
-    p.add_argument("--group-prefix", default="grid-", help="Only groups that start with this prefix")
+    p = argparse.ArgumentParser(description="Audit SD grid runs from local results dirs")
+    p.add_argument("--results_dir", required=True, help="Root directory scanned recursively for runs")
+    p.add_argument("--group-prefix", default=None,
+                   help="Only runs whose run_info.json group starts with this prefix (default: all)")
     p.add_argument("--include-running", action="store_true", help="Keep running/queued runs in the matrix")
     p.add_argument(
         "--state",
@@ -71,7 +82,7 @@ def _nested_get(d: Dict[str, Any], *keys: str, default: Any = None) -> Any:
     return cur
 
 
-def infer_last_iteration(run: "wandb.apis.public.Run") -> Optional[float]:
+def infer_last_iteration(run: LocalRun) -> Optional[float]:
     """Best-effort inference of the last reached iteration/step for a run."""
     candidates: List[float] = []
 
@@ -91,24 +102,23 @@ def infer_last_iteration(run: "wandb.apis.public.Run") -> Optional[float]:
         if v is not None:
             candidates.append(v)
 
-    # Public API usually exposes this for quick access.
-    lhs = getattr(run, "lastHistoryStep", None)
-    lhsf = _to_float(lhs)
-    if lhsf is not None:
-        candidates.append(lhsf)
-
     if candidates:
         return max(candidates)
 
-    # Fallback: scan a few likely history keys.
-    history_keys = ["_step", "epoch", "global_step", "step", "iter", "iteration"]
+    # Fallback: scan the per-step log (metrics.jsonl) for step-like keys.
+    history_keys = ["step", "epoch", "global_step", "iter", "iteration"]
     try:
-        for row in run.scan_history(keys=history_keys, page_size=500):
-            for key in history_keys:
-                v = _to_float(row.get(key))
-                if v is not None:
-                    candidates.append(v)
-    except Exception:
+        with open(os.path.join(run.path, METRICS_FILE)) as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                for key in history_keys:
+                    v = _to_float(row.get(key))
+                    if v is not None:
+                        candidates.append(v)
+    except OSError:
         return None
 
     return max(candidates) if candidates else None
@@ -141,16 +151,12 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 
 def main() -> None:
     args = parse_args()
-    api = wandb.Api()
-
-    path = f"{args.entity}/{args.project}"
-    filters: Dict[str, Any] = {}
-    if args.group_prefix:
-        filters["group"] = {"$regex": f"^{args.group_prefix}"}
-    if args.state:
-        filters["state"] = {"$in": args.state}
-
-    runs = list(api.runs(path=path, filters=filters))
+    runs = [
+        r for r in iter_local_runs(args.results_dir, states=args.state or None,
+                                   include_legacy=False)
+        if not args.group_prefix
+        or re.match(f"^{re.escape(args.group_prefix)}", r.group or "")
+    ]
     if not runs:
         print("No runs found for the requested filters.")
         return
