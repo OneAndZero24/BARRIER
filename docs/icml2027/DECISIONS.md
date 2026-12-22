@@ -90,3 +90,17 @@ Decision (revised the same day on the human's instruction, "fix this issue"): **
 **D25 · Capacity (2026-12-22 16:15):** Athena `plgrid-gpu-a100` estimates no start before 2026-12-27 10:29 for any job length; only `plgrid-now` (1 h, 1 job) runs. Helios `plgrid-gpu-gh200` opens 2026-12-23 ~02:20 (184 nodes leaving a reservation). Decision: DDPM and SD move to Helios for R1–R3, once their aarch64 envs pass smoke equivalence. FID is computed either with TF on aarch64 (if it passes the §4.1 equivalence bar) or on Athena `plgrid-now`. Athena takes jobs again from Dec 27. Alternative (wait for Athena) rejected: it would lose ~4.5 days of the calendar.
 
 **D26 · One base model per setting, hash-checked (human, 2026-12-22).** SD trains on `sd-v1-4-full-ema.ckpt`. Evaluation of trained runs, attacks and **all base-model references** (§4.3: base COCO images for LPIPS/CLIP-I, base FID/NudeNet/CLIP, base neighbour-prompt images, nsfw95) build their pipelines by converting that same CompVis checkpoint, not the HF `CompVis/stable-diffusion-v1-4` copy. `base_ckpt_sha256` is recorded in every results.json. A merge that pairs against a base reference fails on a sha mismatch, and a stale or foreign base cache is rebuilt, never silently reused. Flux: the FLUX.1-dev HF snapshot commit is recorded and checked the same way. As of 2026-12-22 no base cache had been built (only an env smoke folder `$SCRATCH/smoke/sd/gen` on Athena, which nothing reads). **R1 gate item:** report the base COCO-30K FID from the CompVis-built pipeline against the paper's 14.10 (and base NudeNet 743, CLIP 31.34).
+
+**D27 · Audit of the new code (docs/icml2027/AUDIT.md, merged 2026-12-22).** Real bugs found and fixed before any run:
+- Flux nsfw_port trained on unshuffled epochs, and every Flux retain loader was unshuffled.
+- Every Flux B row computed BARRIER bounds with the empty prompt for both sets; B used 50% of not-nsfw while R used 100%.
+- SD esdu B/P statistics were taken on the nsfw/not-nsfw images instead of the ESD prompt and COCO-object retain rollouts.
+- The repro jobs' eval crashed (KeyError).
+- SD eval loaded the HF EMA UNet while training starts from the non-EMA weights of `sd-v1-4-full-ema.ckpt` (now converted from the same checkpoint, D26).
+- Several config keys were silently ignored (now errors).
+
+Accepted limitations:
+- (a) EraseAnything's R term uses the concept images plus InfoNCE, not retain images, so R and B cannot share "retain data" for that method. This is inherent to EA and stated in the table note.
+- (b) Vendored UD builds its text encoder, VAE and x0 dataset from the HF `CompVis/stable-diffusion-v1-4` id; only the attacked UNet is ours. Acceptable because SD training never updates the VAE or the CLIP text encoder, so they are the same frozen weights in both distributions.
+- (c) The full 4 GB CompVis → diffusers conversion is checked on Athena (job `sd-base-convert`) before any R1 SD eval.
+- Note for the R1 gate: our SD base is the non-EMA UNet (what training uses). If the paper's base row (FID 14.10) came from the EMA weights, a small base-FID offset is expected, and it is reported as such.
