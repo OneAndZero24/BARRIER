@@ -403,10 +403,11 @@ def _sd() -> SimpleNamespace:
         import intact_unlearn as IU
         from ldm.models.diffusion.ddim import DDIMSampler
     finally:
-        if swap:
-            for k in [k for k in sys.modules if k == "datasets" or k.startswith("datasets.")]:
-                del sys.modules[k]
-            sys.modules.update(shadow)
+        # restore the exact previous `datasets` state: DDPM's package if it was loaded, else nothing,
+        # so a later DDPM import never picks up Hugging Face `datasets` from sys.modules
+        for k in [k for k in sys.modules if k == "datasets" or k.startswith("datasets.")]:
+            del sys.modules[k]
+        sys.modules.update(shadow)
         sys.path[:] = saved_path + [p for p in (str(SD_TRAIN_DIR), str(SD_DIR)) if p not in saved_path]
 
     class DeviceDDIMSampler(DDIMSampler):
