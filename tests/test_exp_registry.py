@@ -43,11 +43,12 @@ def test_job_ids_unique_and_deps_exist(jobs, by_id):
 
 def test_spiral_rings(jobs, by_id):
     r1 = {j.job_id for j in jobs if j.ring == "R1"}
-    # explicit rings: D11 reproduction (R1), D15 mu calibration (R1) and grids (R2)
+    # explicit rings: D11 reproduction (R1), D15 mu calibration (R1); D18: R/B grids R1, P grid R6
     explicit_r1 = {"ddpm.repro.B.s0", "ddpm.repro_legacy.B.s0"} | {f"ddpm.{m}.calib.s0" for m in ("rl", "salun", "semu")}
-    assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"} | explicit_r1
+    grid_r1 = {j.job_id for j in jobs if j.kind == "grid" and j.variant in ("R", "B")}  # D18
+    assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"} | explicit_r1 | grid_r1
     grid = [j for j in jobs if j.kind == "grid"]
-    assert len(grid) == 3 * (5 + 7 + 5) and all(j.ring == "R2" and j.priority == "P0" for j in grid)
+    assert len(grid) == 3 * (5 + 7 + 5) and all(j.ring == ("R6" if j.variant == "P" else "R1") and j.priority == "P0" for j in grid)
     for j in jobs:
         if j.job_id in explicit_r1 or j.kind == "grid":
             continue
