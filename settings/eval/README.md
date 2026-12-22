@@ -139,3 +139,14 @@ stages share it; with `reuse_ckpt_from: {job_id}` and no checkpoint of its own, 
 Paired metrics find the base images of `{setting}.base.ref.s0` the same way (an upstream of neighbour jobs) or by
 scanning `<results_root>/<setting>/<setting>.base.ref.s*/*`. `tests/test_ckpt_contract.py` checks this on job
 configs expanded from exp/plan.yaml.
+
+## DDPM FID backend (`fid_backend.py`)
+
+The DDPM FID is the guided-diffusion TF evaluator (`DDPM/evaluator.py`), not torchmetrics. `settings/ddpm/run.py`
+calls the paper path `DDPM/pipeline.py::compute_fid_reference` (FID + IS + sFID + precision/recall; only FID is
+reported). `python -m settings.eval.fid_backend fid --ref_dir REF --sample_dir S --cache_dir C` computes the same FID
+with the same graph and code but fetches only `pool_3`, and caches the reference statistics at
+`C/tf_fid_ref/<key>.npz` (key = sha256 of the reference folder's names + bytes, the graph's sha256, the feature name).
+`features` dumps per-file pool3 features; `profile` times every evaluator step. Athena runs TF 2.12 on GPU; Helios
+runs TF 2.20 on the Grace CPU (no aarch64 TF-GPU wheels). Cross-cluster equivalence: `docs/icml2027/FID_EQUIVALENCE.md`,
+`tests/test_fid_equivalence.py`.

@@ -136,7 +136,10 @@ def sd_eval_base(cfg: dict, cache_root=None) -> Path:
     if not ck or not os.path.exists(ck):
         raise SystemExit("SD eval needs the training base checkpoint (BARRIER_SD_CKPT = sd-v1-4-full-ema.ckpt): "
                          "the HF CompVis/stable-diffusion-v1-4 UNet is the EMA copy, not the weights trained from")
-    root = cache_root or os.environ.get("BARRIER_EVAL_CACHE") or (Path.home() / ".cache" / "barrier")
+    # never default into $HOME (10 GB quota on the clusters): $SCRATCH first
+    root = (cache_root or os.environ.get("BARRIER_EVAL_CACHE")
+            or (Path(os.environ["SCRATCH"]) / ".cache" / "barrier" if os.environ.get("SCRATCH")
+                else Path.home() / ".cache" / "barrier"))
     return build_sd_base_dir(ck, root, cfg.get("base_sd_config") or SD_INFERENCE_CONFIG)
 
 
