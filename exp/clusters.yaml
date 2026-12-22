@@ -1,0 +1,53 @@
+# Cluster defaults for exp/launch.py. Every path is configurable.
+# Strings may contain shell variables ($SCRATCH, $HOME, ...):
+#   * results_root is expanded by launch.py ON THE LOGIN NODE (os.path.expandvars), so $SCRATCH
+#     must be set there (it is on PLGrid login nodes for plgmiksa); override with --results-root.
+#   * everything under `env`, cache_base, tmpdir, hf_token_file is pasted verbatim into the sbatch
+#     script and expanded by bash inside the job.
+# Never hardcode another user's scratch (e.g. plgphelm): use $SCRATCH of the submitting user.
+
+defaults:
+  results_root: "$SCRATCH/barrier/results"
+  repo_dir: null                 # null => the checkout that contains this exp/ directory
+  expected_user: plgmiksa        # only used for a warning inside the job
+  scratch_fallback: null         # used only if $SCRATCH is unset inside the job
+  cache_base: "$SCRATCH/.cache"
+  tmpdir: "$SCRATCH/tmp"
+  hf_token_file: "${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"
+  job_prefix: bx                 # slurm job name = <prefix>.<job_id>.<stage>
+  gres: "gpu:1"
+  cpus_per_task: 8
+  mem: 80G
+  max_time: "48:00:00"           # stage times from plan.yaml are capped at this
+  qos: null                      # no --qos line when null
+  modules: []
+  extra_sbatch: []               # raw "#SBATCH ..." lines appended to the header
+  extra_setup: []                # raw bash lines run after env activation
+
+clusters:
+  athena:
+    partition: plgrid-gpu-a100
+    account: plgunhype-gpu-a100
+    qos: null                    # Athena scripts must not set --qos
+    gres: "gpu:1"
+    cpus_per_task: 8
+    mem: 80G
+    max_time: "48:00:00"
+    modules: []
+    env:
+      type: conda
+      conda_sh: /net/pr2/projects/plgrid/plggtriplane/miksa/miniconda3/etc/profile.d/conda.sh
+      name: barrier              # TODO: conda env name used for the campaign
+
+  helios:
+    partition: plgrid-gpu-gh200
+    account:                     # TODO: set the Helios GPU grant account (launch refuses to submit while empty)
+    qos: null
+    gres: "gpu:1"
+    cpus_per_task: 8
+    mem: 80G
+    max_time: "48:00:00"
+    modules: [ML-bundle/25.10]
+    env:
+      type: venv
+      path: "$SCRATCH/sd_venv"   # venv in $SCRATCH/<env>

@@ -1,0 +1,168 @@
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from exp import launch, runs
+from exp.registry import expand, load_plan, select
+
+from exp_helpers import write_run
+
+
+@pytest.fixture(scope="module")
+def all_jobs():
+    return expand(load_plan())
+
+
+@pytest.fixture(scope="module")
+def by_id(all_jobs):
+    return {j.job_id: j for j in all_jobs}
+
+
+def _check_script(text: str, cfg: dict) -> None:
+    assert text.startswith("#!/bin/bash\n")
+    assert f"#SBATCH --partition={cfg['partition']}" in text
+    assert re.search(r"^#SBATCH --account=\S+$", text, re.M)
+    assert "set -euo pipefail" in text
+    assert "export WANDB_MODE=disabled" in text
+    assert "nvidia-smi -L" in text
+    assert "python -m pytest -q tests/test_core_untouched.py" in text
+    # the core test must run before the stage command
+    assert text.index("tests/test_core_untouched.py") < text.index("exp.stub")
+    for var in ("HF_HOME", "TORCH_HOME", "XDG_CACHE_HOME", "TMPDIR"):
+        assert f"export {var}=" in text
+    assert 'HF_TOKEN_FILE="${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"' in text
+    # never print the token, never trace
+    for line in text.splitlines():
+        if re.search(r"\b(echo|printf|cat)\b", line):
+            assert "TOKEN" not in line, line
+    assert "set -x" not in text and "wandb login" not in text
+    assert "plgphelm" not in text
+    if shutil.which("bash"):
+        subprocess.run(["bash", "-n"], input=text, text=True, check=True)
+
+
+@pytest.mark.parametrize("cluster,job_id", [("athena", "ddpm.rl.B.s0"), ("helios", "flux.eraseanything.B.s0")])
+def test_render_both_clusters(cluster, job_id, by_id):
+    cfg = launch.load_cluster(cluster)
+    job = by_id[job_id]
+    for stage in job.stages:
+        text = launch.render_sbatch(job, stage, cfg, run_dir="/scratch/r/x", repo_dir="/repo",
+                                    dependency=["111"] if stage != "train" else None)
+        _check_script(text, cfg)
+        assert f"#SBATCH --job-name=bx.{job_id}.{stage}" in text
+    athena_or_helios = launch.render_sbatch(job, "eval", cfg, run_dir="/r", repo_dir="/repo", dependency=["7"])
+    assert f"#SBATCH --array=0-{job.eval_shards - 1}" in athena_or_helios
+    assert "#SBATCH --dependency=afterok:7" in athena_or_helios
+    if cluster == "athena":
+        assert "#SBATCH --account=plgunhype-gpu-a100" in athena_or_helios
+        assert "--qos" not in athena_or_helios
+        assert "conda.sh" in athena_or_helios
+    else:
+        assert "ml ML-bundle/25.10" in athena_or_helios
+        assert '$SCRATCH/sd_venv/bin/activate' in athena_or_helios
+
+
+def test_time_capped_and_array_spec():
+    assert launch.cap_time("72:00:00", "48:00:00") == "48:00:00"
+    assert launch.cap_time("2-00:00:01", "48:00:00") == "48:00:00"
+    assert launch.cap_time("06:00:00", "48:00:00") == "06:00:00"
+    assert launch.array_spec([0, 1, 2, 5, 7, 8]) == "0-2,5,7-8"
+
+
+def test_cli_dry_run_both_clusters(capsys):
+    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "ddpm.rl.B.s0"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("#!/bin/bash") == 3
+    assert "#SBATCH --dependency=afterok:DRY1" in out and "#SBATCH --dependency=afterok:DRY2" in out
+    assert launch.main(["--cluster", "helios", "--dry-run", "--ring", "R1"]) == 0
+    out = capsys.readouterr().out
+    assert "flux.eraseanything.R.s0" in out and "ddpm." not in out
+    assert "#SBATCH --partition=plgrid-gpu-gh200" in out
+
+
+def _launcher(tmp_path, cluster="athena", queued=(), max_queued=50):
+    cfg = launch.load_cluster(cluster)
+    cfg["account"] = cfg.get("account") or "acct"
+    return launch.Launcher(cfg=cfg, results_root=str(tmp_path), repo_dir="/repo", dry_run=False,
+                           max_queued=max_queued, allow_stub=True, queued_names=list(queued))
+
+
+@pytest.fixture
+def fake_sbatch(monkeypatch):
+    calls = []
+
+    def _sbatch(path):
+        calls.append(path)
+        return str(1000 + len(calls))
+
+    monkeypatch.setattr(launch, "sbatch", _sbatch)
+    return calls
+
+
+def test_launch_queue_limit_and_skips(tmp_path, all_jobs, by_id, fake_sbatch):
+    jobs = select(all_jobs, cluster="athena", max_ring="R2")
+    # ddpm.rl.R.s0 complete, ddpm.rl.B.s0 queued
+    write_run(tmp_path, by_id["ddpm.rl.R.s0"], {"ua": 1.0})
+    L = _launcher(tmp_path, queued=["bx.ddpm.rl.B.s0.eval", "someone-else"], max_queued=3)
+    rep = L.launch(jobs, all_jobs)
+    assert "ddpm.rl.R.s0" in rep["done"]
+    assert "ddpm.rl.B.s0" in rep["queued"]
+    assert len(rep["submitted"]) == 2  # 1 already queued + 2 = 3
+    assert rep["submitted"] == [j.job_id for j in jobs if j.job_id not in ("ddpm.rl.R.s0", "ddpm.rl.B.s0")][:2]
+    first = by_id[rep["submitted"][0]]
+    rdir = runs.run_dir(tmp_path, first.setting, first.job_id, first.config_hash)
+    assert (rdir / "config.resolved.yaml").exists()
+    assert {p.name for p in (rdir / "slurm").iterdir()} == {"train.sbatch", "eval.sbatch", "merge.sbatch"}
+    assert "#SBATCH --dependency=afterok:1001" in (rdir / "slurm" / "eval.sbatch").read_text()
+    assert runs.read_submissions(rdir)[-1]["final_id"] == "1003"
+
+
+def test_retry_once_then_blocked(tmp_path, by_id, fake_sbatch):
+    job = by_id["ddpm.salun.B.s0"]
+    rdir = runs.run_dir(tmp_path, job.setting, job.job_id, job.config_hash)
+    rep = _launcher(tmp_path).launch([job], [job])                 # first submission
+    assert rep["submitted"] == [job.job_id] and runs.read_retries(rdir) == 0
+    rep = _launcher(tmp_path, queued=[f"bx.{job.job_id}.train"]).launch([job], [job])
+    assert rep["queued"] == [job.job_id]                            # still queued: no resubmission
+    rep = _launcher(tmp_path).launch([job], [job])                 # left queue, not done -> retry
+    assert rep["submitted"] == [job.job_id] and runs.read_retries(rdir) == 1
+    rep = _launcher(tmp_path).launch([job], [job])                 # failed again -> blocked
+    assert rep["blocked"] == [job.job_id] and runs.is_blocked(rdir)
+    rep = _launcher(tmp_path).launch([job], [job])
+    assert rep["blocked"] == [job.job_id] and rep["submitted"] == []
+    assert launch.unblock([job], str(tmp_path), ["ddpm.salun.*"]) == [job.job_id]
+    assert not runs.is_blocked(rdir) and runs.read_retries(rdir) == 0
+
+
+def test_partial_stages_and_dependencies(tmp_path, by_id, fake_sbatch):
+    main, attack = by_id["sd.esdu.B.s0"], by_id["sd.esdu.B.s0.attack"]
+    jobs = [main, attack]
+    rdir = runs.run_dir(tmp_path, main.setting, main.job_id, main.config_hash)
+    runs.init_run_dir(rdir, main.resolved, main.config_hash)
+    runs.mark_stage(rdir, "train", main.config_hash)
+    for i in (0, 1, 2):
+        runs.mark_stage(rdir, f"eval.{i}", main.config_hash)
+    L = _launcher(tmp_path)
+    rep = L.launch(jobs, jobs)
+    assert rep["submitted"] == [main.job_id, attack.job_id]
+    subs = runs.read_submissions(rdir)[-1]["slurm_ids"]
+    assert set(subs) == {"eval", "merge"}                          # train already done
+    assert "#SBATCH --array=3-7" in (rdir / "slurm" / "eval.sbatch").read_text()
+    ardir = runs.run_dir(tmp_path, attack.setting, attack.job_id, attack.config_hash)
+    assert f"--dependency=afterok:{subs['merge']}" in (ardir / "slurm" / "eval.sbatch").read_text()
+
+
+def test_dependency_waits_when_missing(tmp_path, by_id, fake_sbatch):
+    main, attack = by_id["sd.esdu.B.s1"], by_id["sd.esdu.B.s1.attack"]
+    rep = _launcher(tmp_path).launch([attack], [main, attack])
+    assert rep["waiting"] == [attack.job_id] and not fake_sbatch
+
+
+def test_stub_entrypoints_not_submitted(tmp_path, by_id, fake_sbatch):
+    job = by_id["ddpm.rl.B.s1"]
+    L = _launcher(tmp_path)
+    L.allow_stub = False
+    rep = L.launch([job], [job])
+    assert rep["stub"] == [job.job_id] and not fake_sbatch

@@ -1,0 +1,584 @@
+{
+ "cells": {
+  "CIFAR-100 (ResNet-18) | CLS | RL | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | P | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | P | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | P | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | P | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | RL | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | P | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | P | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | P | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | P | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "CIFAR-100 (ResNet-18) | CLS | SalUn | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | RL | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SEMU | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "DDPM | DDPM | SalUn | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | ESD | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | EraseAnything | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "Flux | Flux | SalUn-port | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | AdvUnlearn | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | ESD-u | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | B | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | B | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | B | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | B | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | R | nb_acc": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | R | nb_clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | R | nb_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "SD v1.4 | SD | SalUn | R | nb_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  }
+ },
+ "generated_by": "exp/tables.py",
+ "git_sha": "1f2f359df114",
+ "table": "neighbour",
+ "tag": "neighbour"
+}

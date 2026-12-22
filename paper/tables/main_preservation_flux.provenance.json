@@ -1,0 +1,308 @@
+{
+ "cells": {
+  " | ESD | B | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | B | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | B | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | B | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | B | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | P | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | P | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | P | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | P | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | P | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | R | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | R | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | R | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | R | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD | R | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | B | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | B | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | B | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | B | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | B | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | P | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | P | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | P | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | P | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | P | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | R | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | R | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | R | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | R | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything | R | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | -- | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | -- | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | -- | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | -- | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | -- | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | B | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | B | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | B | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | B | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | B | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | P | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | P | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | P | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | P | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | P | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | R | clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | R | clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | R | coco_fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | R | lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port | R | nudenet": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  }
+ },
+ "generated_by": "exp/tables.py",
+ "git_sha": "1f2f359df114",
+ "table": "main_preservation_flux",
+ "tag": "main_preservation"
+}

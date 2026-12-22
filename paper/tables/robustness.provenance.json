@@ -1,0 +1,260 @@
+{
+ "cells": {
+  " | SD v1.4 | -- | cce": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD v1.4 | -- | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD v1.4 | -- | erased": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD v1.4 | -- | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD v1.4 | -- | rab": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD v1.4 | -- | ud": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | B | cce": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | B | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | B | erased": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | B | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | B | rab": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | B | ud": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | R | cce": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | R | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | R | erased": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | R | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | R | rab": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "adversarial component | AdvUnlearn | R | ud": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | B | cce": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | B | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | B | erased": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | B | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | B | rab": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | B | ud": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | R | cce": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | R | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | R | erased": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | R | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | R | rab": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | ESD-u | R | ud": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | B | cce": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | B | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | B | erased": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | B | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | B | rab": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | B | ud": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | R | cce": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | R | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | R | erased": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | R | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | R | rab": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  "none | SalUn | R | ud": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  }
+ },
+ "generated_by": "exp/tables.py",
+ "git_sha": "1f2f359df114",
+ "table": "robustness",
+ "tag": "robustness"
+}

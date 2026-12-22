@@ -1,0 +1,152 @@
+{
+ "cells": {
+  " | ESD + BARRIER | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD + BARRIER | common": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD + BARRIER | female": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD + BARRIER | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD + BARRIER | male": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | ESD + BARRIER | total": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything + BARRIER | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything + BARRIER | common": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything + BARRIER | female": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything + BARRIER | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything + BARRIER | male": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | EraseAnything + BARRIER | total": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | common": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | female": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | male": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux.1-dev | total": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port + BARRIER | clip": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port + BARRIER | common": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port + BARRIER | female": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port + BARRIER | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port + BARRIER | male": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn-port + BARRIER | total": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  }
+ },
+ "generated_by": "exp/tables.py",
+ "git_sha": "1f2f359df114",
+ "table": "i2p_flux_rows",
+ "tag": "i2p_flux_rows"
+}
