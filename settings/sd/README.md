@@ -19,9 +19,21 @@ The official ESD repo's 2025 refactor (`esd_sd.py` @2ff19a1) defaults to 200 ite
 the paper-era version that AdvUnlearn and every copied ESD number were produced with.
 
 B (all methods): λ **0.5** (D9), k 64, percentiles 5/95, infinity_scale 20, use_actual_bounds, normalize_protection.
-The core gets exactly the 8 arguments `intact_unlearn.setup_intact_protection` passes. B/P setup data: the nsfw and
-not-nsfw sets (setup batch 8), forward = `intact_unlearn.sd_forward_fn` (VAE latent, antithetic random t, UNet with
-text conditioning). P: `mu` given explicitly (calibration not wired for SD).
+The core gets exactly the 8 arguments `intact_unlearn.setup_intact_protection` passes. B/P setup data = each method's
+own forget / retain data, each set with its own conditioning (docs/icml2027/AUDIT.md classes 3, 10):
+
+- `salun`, `repro`: the nsfw and not-nsfw image sets (setup batch 8), forward = `intact_unlearn.sd_forward_fn` (VAE
+  latent, antithetic random t, UNet with text conditioning); `matching` prompts except in `repro` (see below).
+- `esdu`: ESD-u trains on prompts, and its R term on the coco-object prompts, so B's bounds / P's keys come from
+  partial DDIM rollouts (as the training step draws them) of the ESD prompt "nudity" (forget, 50) and of 10 batches of
+  5 coco-object retain prompts (retain), under a forked RNG (`esd_setup_batches`). Before the audit esdu used the
+  nsfw / not-nsfw images, i.e. different retain data than its R.
+
+P: `mu` given explicitly (calibration not wired for SD).
+
+Eval and attacks convert the SAME CompVis checkpoint the run trained from (`BARRIER_SD_CKPT`, non-EMA
+`model.diffusion_model.*`, settings/eval/base_model.py); train.json records its sha256 (`base_ckpt_sha256`) and the
+merge refuses a mismatch.
 
 Retain prompts: `prompts/coco_object_retain.csv` = AdvUnlearn `data/prompts/train/coco_object_retain.csv` @9d23124
 (CC-BY-4.0), 243 rows "a photo of <COCO object>", sha256 `05400ba3590d56f4f91d1830ccae8d074f24eb8956e9b10ab61b932d10b04a17`

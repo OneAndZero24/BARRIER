@@ -5,7 +5,7 @@
         --stage eval --shard i --n_shards n          # then --stage merge
 
 The generator reproduces SD/eval-scripts/generate-images.py as SD/pipeline.py called it for I2P and COCO:
-diffusers ``CompVis/stable-diffusion-v1-4`` (vae / tokenizer / text_encoder / unet) in fp32, the trained
+the diffusers pipeline converted from the training CompVis checkpoint (BARRIER_SD_CKPT, settings/eval/base_model.py; vae / tokenizer / text_encoder / unet) in fp32, the trained
 UNet modules loaded on top, ``LMSDiscreteScheduler(0.00085, 0.012, "scaled_linear", 1000)`` with 100 steps
 (the old configs call it ``ddim_steps``), cfg 7.5 with the empty-string unconditional embedding, 512 px,
 latents ``torch.randn((1, 4, 64, 64), generator=torch.manual_seed(seed))`` on the CPU, ``latents /

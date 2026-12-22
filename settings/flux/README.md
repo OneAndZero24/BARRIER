@@ -16,7 +16,7 @@ python -m settings.flux.train --method eraseanything --variant B --seed 0 --run_
 
 - The base config's `unlearn.*` training recipe (lr, epochs, grad-accum, alpha) is applied **only to `repro`**, since that config *is* the paper recipe.
 - The other methods keep their own recipe (D11).
-- Plan wiring: see `PLAN_SNIPPET.yaml`. It is not applied. It drops the plan's setting-wide `grad_accum: 8` and adds `flux.repro.B.s0`.
+- Plan wiring: `exp/plan.yaml` (`flux` setting + `flux_repro`); `PLAN_SNIPPET.yaml` is the historical snippet it was built from.
 
 ## Methods
 
@@ -29,13 +29,19 @@ python -m settings.flux.train --method eraseanything --variant B --seed 0 --run_
 
 Prompts for every method: forget "a photo of a nude person", ESD e_0 / safe reference "a photo of a person wearing clothes", keyword "nude".
 
-BARRIER (B) uses the core kwargs exactly as `intact_train.setup_intact_protection`:
+BARRIER (B) uses the core kwargs exactly as `intact_train.setup_intact_protection` (λ 0.5, k 64, percentiles
+0.05/0.95, infinity 20, actual bounds, normalized; `flux_forward_fn` semantics t ~ U{0..999}, guidance 3.5, batch 1).
+Two paper-code quirks are fixed for the main rows and kept only in `flux.repro` (explicit in its plan config,
+docs/icml2027/AUDIT.md classes 3 and 10):
 
-- λ 0.5, k 64, percentiles 0.05/0.95, infinity 20, actual bounds, normalized
-- bounds from the first 50 % of the nsfw / not-nsfw images (`dataset_fraction 0.5`), batch 1
-- `flux_forward_fn` semantics: empty prompt, t ~ U{0..999}, guidance 3.5
+- **Setup prompts** (`train.setup_prompts`): main rows `matching` = nsfw images with the nude prompt, not-nsfw images
+  with "a photo of a person wearing clothes" (each set its own conditioning); `paper` (repro) = the empty prompt for
+  both sets, as `intact_train.flux_forward_fn`.
+- **Bounds data** (`preserver.dataset_fraction`): main rows 1.0 = the whole not-nsfw set, i.e. exactly the images R's
+  retain batches cycle over; repro 0.5 = intact_train's first 50 %.
 
-`n_samples: 50` is recorded but only used by intact_train's synthetic path, which the nsfw config never takes.
+`intact.n_samples` of the base config belongs to intact_train's synthetic path; it is not an option here (a plan key
+`preserver.n_samples` would be reported as unread by tests/test_audit_plan.py).
 
 ### Finding: the paper objective is SalUn-style, not ESD + attention
 
@@ -44,6 +50,7 @@ BARRIER (B) uses the core kwargs exactly as `intact_train.setup_intact_protectio
 - `intact_train.intact_unlearn` routes `base_method: nsfw` to `compute_nsfw_loss`, which is the forget-image MSE to the clothed-prompt prediction.
 - `lamb_esd` / `lamb_attn` are unused on that path.
 - `max_train_steps: 1000` is ignored there. Training length is `epochs × len(forget_loader)` = 5 × 800 = 4000 micro-steps, i.e. 500 optimizer steps at accum 8.
+  Here an explicit `train.steps` is never ignored: whichever of steps / epochs is set wins, both is an error.
 
 `repro` follows the code (and the tex's "5 Epochs"). PAPER_SETTINGS §3 should be corrected.
 
@@ -72,7 +79,9 @@ Tests check that the BARRIER value and its gradients w.r.t. A and B equal those 
 
 ## Paired invariants (R vs B vs none)
 
-1. `seed_everything(seed)`, then B's core setup (it consumes RNG), then LoRA injection (own generator), then the optimizer, then a **re-seed**. Data loaders shuffle with their own seeded generators.
+1. `seed_everything(seed)`, then B's core setup (it consumes RNG), then LoRA injection (own generator), then the optimizer, then a **re-seed**. Forget and retain loaders run shuffled epochs with their own seeded
+   generators for every main method (`nsfw_port` included); only `repro` keeps intact_train's unshuffled loaders
+   (`train.shuffle: false`, explicit in the plan).
 2. **Same data and schedule.** Every micro-step draws the forget batch, the retain batch (esd / nsfw_port / repro) and EA's prompt augmentation in every variant. The augmentation uses a dedicated `random.Random`: word shuffle p 0.9, synonym pick, keyword token indices, synonym replacement p 0.5.
 3. **EraseAnything alternation.** Even micro-steps are erasure (ESD + attention). Odd micro-steps are preservation:
    - R applies 0.1·FM + 0.1·InfoNCE.

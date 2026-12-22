@@ -40,7 +40,7 @@ Override with `--sets`. Sets (`settings/eval/sets.py`), seeds replicate the old 
 
 Generation (replicates the old eval code):
 
-* **SD**: `CompVis/stable-diffusion-v1-4` diffusers fp32, **LMSDiscreteScheduler** 100 steps (the old configs
+* **SD**: the diffusers pipeline converted from the training checkpoint `BARRIER_SD_CKPT` (`sd-v1-4-full-ema.ckpt`, non-EMA weights = what training starts from; settings/eval/base_model.py, cached per sha; NOT the HF `CompVis/stable-diffusion-v1-4` EMA UNet) fp32, **LMSDiscreteScheduler** 100 steps (the old configs
   say `ddim_steps: 100`, but `SD/eval-scripts/generate-images.py` uses LMS; `sampler: ddim` exists, not used
   for the paper numbers), cfg 7.5, 512 px, CPU latents from `manual_seed(seed)`, rounded uint8.
 * **Flux**: `FluxPipeline` **bf16** (training is fp32, inference bf16 as before), 512 px, 28 steps, guidance 3.5,
