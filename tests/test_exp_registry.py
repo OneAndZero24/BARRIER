@@ -1,0 +1,107 @@
+import copy
+
+import pytest
+
+from exp.registry import assign_ring, expand, load_plan, ring_num, select
+
+
+@pytest.fixture(scope="module")
+def jobs():
+    return expand(load_plan())
+
+
+@pytest.fixture(scope="module")
+def by_id(jobs):
+    return {j.job_id: j for j in jobs}
+
+
+def test_main_grid_expanded(jobs, by_id):
+    plan = load_plan()
+    n_main = sum(len(s["methods"]) for s in plan["settings"].values()) * 3 * 3
+    assert sum(j.kind == "main" for j in jobs) == n_main
+    j = by_id["ddpm.rl.B.s0"]
+    assert (j.setting, j.method, j.variant, j.seed, j.cluster) == ("ddpm", "rl", "B", 0, "athena")
+    assert j.stages == ("train", "eval", "merge") and j.eval_shards == 9
+    assert j.config["preserver"]["lambda"] == 2.0
+    assert "ablation_ddpm" in j.table_tags
+    assert "{run_dir}" in j.entrypoint["train"] and "{config}" in j.entrypoint["train"] and "{seed}" in j.entrypoint["train"]
+    assert by_id["flux.eraseanything.B.s0"].cluster == "helios"
+    assert len(j.config_hash) == 12
+
+
+def test_job_ids_unique_and_deps_exist(jobs, by_id):
+    assert len(by_id) == len(jobs)
+    for j in jobs:
+        for d in j.depends_on:
+            assert d in by_id
+    assert by_id["sd.esdu.B.s1.attack"].depends_on == ("sd.esdu.B.s1",)
+    abl = by_id["ddpm.rl.abl-lam0.s0"]
+    assert abl.row == "abl:lam0" and abl.kind == "ablation"
+    assert abl.config["preserver"]["lambda"] == 0.0 and abl.config["preserver"]["k"] == 32
+
+
+def test_spiral_rings(jobs, by_id):
+    r1 = {j.job_id for j in jobs if j.ring == "R1"}
+    assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"}
+    for j in jobs:
+        if j.kind == "main" and j.variant == "P":
+            assert j.ring == "R6"
+        elif j.priority == "P2":
+            assert j.ring == "R6"
+        elif j.kind == "main" and j.seed == 0 and j.job_id not in r1:
+            assert j.ring == "R2"
+        elif j.kind != "main" and j.seed == 0:
+            assert j.ring == "R3"
+        elif j.seed == 1:
+            assert j.ring == "R4"
+        elif j.seed == 2:
+            assert j.ring == "R5"
+    assert not any(j.ring == "R7" for j in jobs)  # R7 only by explicit ring
+    assert assign_ring("main", "sd", "esdu", "B", 0, "P0", ["sd.esdu"]) == "R1"
+
+
+def test_ordering_key(jobs):
+    keys = [j.sort_key for j in jobs]
+    assert keys == sorted(keys)
+    rings = [ring_num(j.ring) for j in jobs]
+    assert rings == sorted(rings)
+
+
+def test_r4_order_main_attack_neighbour_ablation(jobs):
+    r4 = [j for j in jobs if j.ring == "R4" and j.priority == "P0"]
+    kinds = [j.kind for j in r4]
+    assert kinds.index("attack") > max(i for i, k in enumerate(kinds) if k == "main")
+    r4_p1 = [j.kind for j in jobs if j.ring == "R4" and j.priority == "P1"]
+    assert r4_p1.index("ablation") > max(i for i, k in enumerate(r4_p1) if k == "neighbour")
+
+
+def test_r6_seed_spiral_then_p2(jobs):
+    r6 = [j for j in jobs if j.ring == "R6"]
+    p_rows = [j for j in r6 if j.kind == "main" and j.variant == "P"]
+    first_p2 = min(i for i, j in enumerate(r6) if j.priority == "P2")
+    assert all(r6.index(j) < first_p2 for j in p_rows)
+    seeds = [j.seed for j in p_rows]
+    assert seeds == sorted(seeds)
+    s0 = [j.setting for j in p_rows if j.seed == 0]
+    order = ["ddpm", "sd", "flux", "cls"]
+    assert [order.index(s) for s in s0] == sorted(order.index(s) for s in s0)
+
+
+def test_select_table_pulls_dependencies(jobs):
+    sel = {j.job_id for j in select(jobs, tables=["robustness"])}
+    assert "sd.esdu.B.s0.attack" in sel and "sd.esdu.B.s0" in sel
+    assert not any(j.startswith("ddpm.") for j in sel)
+    assert {j.job_id for j in select(jobs, only=["ddpm.rl.?.s0"])} == {"ddpm.rl.R.s0", "ddpm.rl.P.s0", "ddpm.rl.B.s0"}
+    assert all(ring_num(j.ring) <= 2 for j in select(jobs, max_ring="<=R2"))
+    assert all(j.cluster == "helios" for j in select(jobs, cluster="helios"))
+
+
+def test_upstream_hash_propagates():
+    plan = load_plan()
+    a = {j.job_id: j for j in expand(plan)}
+    plan2 = copy.deepcopy(plan)
+    plan2["settings"]["sd"]["methods"]["esdu"]["overrides"]["method"]["extra"] = 1
+    b = {j.job_id: j for j in expand(plan2)}
+    assert a["sd.esdu.B.s0"].config_hash != b["sd.esdu.B.s0"].config_hash
+    assert a["sd.esdu.B.s0.attack"].config_hash != b["sd.esdu.B.s0.attack"].config_hash
+    assert a["ddpm.rl.B.s0"].config_hash == b["ddpm.rl.B.s0"].config_hash

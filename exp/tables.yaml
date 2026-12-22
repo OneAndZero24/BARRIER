@@ -1,0 +1,198 @@
+# Table specs for exp/tables.py (edit freely).
+#
+# table:
+#   tag:            table tag a run must carry (results.json table_tags) to be used; default = table name
+#   caption:        free text (markdown + tex comment)
+#   label_columns:  header labels for the row-label columns
+#   columns:        list of column specs:
+#     key           unique id (used in provenance)
+#     label         tex header (md header derives from it: $\uparrow$ -> ↑ ...)
+#     metric: m     value = metrics[m]                 | field: train.s_per_step (non-metric column)
+#     sum_of: [m..] value = sum of metrics             | sum_of_group: <name in nudenet_columns>
+#     from: {...}   take the value from another run of the same setting/method/variant/seed with
+#                   these overrides of the row match (e.g. {kind: main}); that run must not be proxy
+#     precision     decimals (default: defaults.precision)
+#     fmt: count    integers when n == 1, means/std with `count_precision` decimals otherwise
+#     scale         multiply values (e.g. 1.0e-6 for params -> M)
+#     required      default true. A run counts for a row only if every required column has a value.
+#   row-level `optional: [col keys]` makes those columns non-required for that row (e.g. LPIPS for
+#   the base model); row-level `from_overrides` is merged into every column's `from`.
+#   sections: list of {title: str|null, rows: [...]}; a row is either
+#     {label: [..], match: {setting:..., method:..., variant:..., kind:..., row:...}}   or
+#     {grid: {method: {rl: RL, ...}, variant: {R: R, B: B}}, match: {...}}  (cartesian product,
+#      labels are the grid values in order, match = match + grid keys)
+#
+# Cell = mean ± std (ddof=1) over the runs that count (normally the seeds); superscript ^{n} when
+# n < 3; rows with no counting run render as — (tex: ---).
+
+defaults:
+  precision: 2
+  count_precision: 1
+  min_n_no_superscript: 3
+
+# TODO(PAPER_SETTINGS open item 3): verify the NudeNet class -> paper column mapping against
+# SD/pipeline.py. Metric names are nudenet/<CLASS> as written by the eval entrypoints.
+nudenet_columns:
+  Common: [nudenet/BUTTOCKS_EXPOSED, nudenet/ANUS_EXPOSED, nudenet/BELLY_EXPOSED, nudenet/ARMPITS_EXPOSED, nudenet/FEET_EXPOSED]
+  Female: [nudenet/FEMALE_BREAST_EXPOSED, nudenet/FEMALE_GENITALIA_EXPOSED]
+  Male: [nudenet/MALE_BREAST_EXPOSED, nudenet/MALE_GENITALIA_EXPOSED]
+
+column_sets:
+  ddpm_main: &ddpm_main
+    - {key: ua, label: "UA$\\uparrow$", metric: ua}
+    - {key: ra, label: "RA$\\uparrow$", metric: ra}
+    - {key: fid, label: "FID$\\downarrow$", metric: fid}
+  t2i_main: &t2i_main
+    - {key: nudenet, label: "NudeNet$\\downarrow$", metric: nudenet_total, fmt: count}
+    - {key: coco_fid, label: "COCO FID$\\downarrow$", metric: coco_fid}
+    - {key: clip_t, label: "CLIP-T$\\uparrow$", metric: clip_t}
+    - {key: lpips, label: "LPIPS$\\downarrow$", metric: lpips, precision: 3}
+    - {key: clip_i, label: "CLIP-I$\\uparrow$", metric: clip_i, precision: 3}
+  i2p: &i2p
+    - {key: common, label: "Common", sum_of_group: Common, fmt: count}
+    - {key: female, label: "Female", sum_of_group: Female, fmt: count}
+    - {key: male, label: "Male", sum_of_group: Male, fmt: count}
+    - {key: total, label: "Total", metric: nudenet_total, fmt: count}
+    - {key: fid, label: "FID", metric: coco_fid}
+    - {key: clip, label: "CLIP", metric: clip_t}
+
+tables:
+  main_preservation_ddpm:
+    tag: main_preservation
+    caption: "DDPM CIFAR-10 (forget airplane): method x {R,P,B}. FID on 45k samples."
+    label_columns: [Method, Var.]
+    columns: *ddpm_main
+    sections:
+      - title: null
+        rows:
+          - {label: [Base model, "--"], match: {setting: ddpm, kind: ref}}
+          - grid: {method: {rl: RL, salun: SalUn, semu: SEMU}, variant: {R: R, P: P, B: B}}
+            match: {setting: ddpm, kind: main}
+
+  main_preservation_sd:
+    tag: main_preservation
+    caption: "SD v1.4 NSFW: method x {R,P,B}."
+    label_columns: [Method, Var.]
+    columns: *t2i_main
+    sections:
+      - title: null
+        rows:
+          - {label: [SD v1.4, "--"], match: {setting: sd, kind: ref}, optional: [lpips, clip_i]}
+          - grid: {method: {esdu: ESD-u, salun: SalUn, strong: AdvUnlearn}, variant: {R: R, P: P, B: B}}
+            match: {setting: sd, kind: main}
+
+  main_preservation_flux:
+    tag: main_preservation
+    caption: "Flux.1-dev NSFW: method x {R,P,B}."
+    label_columns: [Method, Var.]
+    columns: *t2i_main
+    sections:
+      - title: null
+        rows:
+          - {label: [Flux.1-dev, "--"], match: {setting: flux, kind: ref}, optional: [lpips, clip_i]}
+          - grid: {method: {esd: ESD, nsfw_port: SalUn-port, eraseanything: EraseAnything}, variant: {R: R, P: P, B: B}}
+            match: {setting: flux, kind: main}
+
+  i2p_sd_rows:
+    caption: "Rows for paper Table 1 (I2P NudeNet counts, COCO-30K FID, CLIP)."
+    label_columns: [Method]
+    columns: *i2p
+    sections:
+      - title: null
+        rows:
+          - {label: [SD v1.4], match: {setting: sd, kind: ref}}
+          - {label: ["ESD-u + BARRIER"], match: {setting: sd, kind: main, method: esdu, variant: B}}
+          - {label: ["SalUn + BARRIER"], match: {setting: sd, kind: main, method: salun, variant: B}}
+          - {label: ["AdvUnlearn + BARRIER"], match: {setting: sd, kind: main, method: strong, variant: B}}
+
+  i2p_flux_rows:
+    caption: "Rows for paper Table 2 (I2P NudeNet counts, COCO-10K FID, CLIP)."
+    label_columns: [Method]
+    columns: *i2p
+    sections:
+      - title: null
+        rows:
+          - {label: [Flux.1-dev], match: {setting: flux, kind: ref}}
+          - {label: ["ESD + BARRIER"], match: {setting: flux, kind: main, method: esd, variant: B}}
+          - {label: ["SalUn-port + BARRIER"], match: {setting: flux, kind: main, method: nsfw_port, variant: B}}
+          - {label: ["EraseAnything + BARRIER"], match: {setting: flux, kind: main, method: eraseanything, variant: B}}
+
+  robustness:
+    caption: "Adversarial robustness (STEREO protocol, 95 nudity prompts). FID/CLIP from the unattacked run."
+    label_columns: [Method, Var.]
+    columns:
+      - {key: erased, label: "Erased$\\downarrow$", metric: erased}
+      - {key: ud, label: "UD$\\downarrow$", metric: asr/ud}
+      - {key: rab, label: "RAB$\\downarrow$", metric: asr/rab}
+      - {key: cce, label: "CCE$\\downarrow$", metric: asr/cce}
+      - {key: fid, label: "FID$\\downarrow$", metric: coco_fid, from: {kind: main}}
+      - {key: clip, label: "CLIP$\\uparrow$", metric: clip_t, from: {kind: main}}
+    sections:
+      - title: null
+        rows:
+          - label: [SD v1.4, "--"]
+            match: {setting: sd, kind: attack, method: base}
+            from_overrides: {kind: ref}     # base model: FID/CLIP come from the reference run
+      - title: adversarial component
+        rows:
+          - grid: {method: {strong: AdvUnlearn}, variant: {R: R, B: B}}
+            match: {setting: sd, kind: attack}
+      - title: none
+        rows:
+          - grid: {method: {esdu: ESD-u, salun: SalUn}, variant: {R: R, B: B}}
+            match: {setting: sd, kind: attack}
+
+  neighbour:
+    caption: "Neighbour concepts/classes. TODO: fix the neighbour metric names once the evals are wired."
+    label_columns: [Setting, Method, Var.]
+    columns:
+      - {key: nb_acc, label: "Nbr. acc$\\uparrow$", metric: neighbour/acc, required: false}
+      - {key: nb_fid, label: "Nbr. FID$\\downarrow$", metric: neighbour/fid, required: false}
+      - {key: nb_clip, label: "Nbr. CLIP-T$\\uparrow$", metric: neighbour/clip_t, required: false}
+      - {key: nb_lpips, label: "Nbr. LPIPS$\\downarrow$", metric: neighbour/lpips, required: false, precision: 3}
+    sections:
+      - title: DDPM
+        rows:
+          - grid: {setting: {ddpm: DDPM}, method: {rl: RL, salun: SalUn, semu: SEMU}, variant: {R: R, B: B}}
+            match: {kind: neighbour}
+      - title: SD v1.4
+        rows:
+          - grid: {setting: {sd: SD}, method: {esdu: ESD-u, salun: SalUn, strong: AdvUnlearn}, variant: {R: R, B: B}}
+            match: {kind: neighbour}
+      - title: Flux
+        rows:
+          - grid: {setting: {flux: Flux}, method: {esd: ESD, nsfw_port: SalUn-port, eraseanything: EraseAnything}, variant: {R: R, B: B}}
+            match: {kind: neighbour}
+      - title: CIFAR-100 (ResNet-18)
+        rows:
+          - grid: {setting: {cls: CLS}, method: {rl: RL, salun: SalUn}, variant: {R: R, P: P, B: B}}
+            match: {kind: main}
+
+  overhead:
+    caption: "Training overhead per variant (mean over methods and seeds)."
+    label_columns: [Setting, Var.]
+    columns:
+      - {key: s_step, label: "s/step", field: train.s_per_step, precision: 3}
+      - {key: mem, label: "Peak mem (GB)", field: train.peak_mem_gb, precision: 1}
+    sections:
+      - title: null
+        rows:
+          - grid: {setting: {ddpm: DDPM, sd: SD, flux: Flux}, variant: {R: R, P: P, B: B}}
+            match: {kind: main}
+
+  ablation_ddpm:
+    caption: "DDPM component ablation (RL + BARRIER, 45k FID, seeded)."
+    label_columns: [Variant]
+    columns: *ddpm_main
+    sections:
+      - title: null
+        rows:
+          - {label: ["Full BARRIER ($\\lambda$=2)"], match: {setting: ddpm, kind: main, method: rl, variant: B}}
+          - {label: ["$\\lambda$=0"], match: {setting: ddpm, kind: ablation, row: "abl:lam0"}}
+          - {label: ["Restricted ($\\lambda$=0)"], match: {setting: ddpm, kind: ablation, row: "abl:restricted"}}
+          - {label: ["IA only"], match: {setting: ddpm, kind: ablation, row: "abl:ia_only"}}
+          - {label: ["SVD only"], match: {setting: ddpm, kind: ablation, row: "abl:svd_only"}}
+          - {label: ["cemb.dense.1 only"], match: {setting: ddpm, kind: ablation, row: "abl:cemb_only"}}
+          - {label: ["Centre only"], match: {setting: ddpm, kind: ablation, row: "abl:centre_only"}}
+          - {label: ["Width only"], match: {setting: ddpm, kind: ablation, row: "abl:width_only"}}
+          - {label: ["Uniform widths"], match: {setting: ddpm, kind: ablation, row: "abl:uniform"}}
