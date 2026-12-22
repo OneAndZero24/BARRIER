@@ -162,6 +162,9 @@ DEFAULTS: Dict[str, Any] = {
     "mask_ratio": None, "mask_c_guidance": None,
     # repro
     "recipe": "paper",
+    # esdu B / P statistics (AUDIT class 10): rollouts of the ESD prompt (forget) and of this many
+    # AdvUnlearn retain-prompt batches (retain = the R term's data), as settings/sd/advunlearn.py
+    "setup_n_forget": 50, "setup_n_retain_batches": 10,
     "proxy": False,
 }
 RUN_CONTROL = {"run_dir", "stage", "job_config", "log_freq", "base_config", "sd_config", "sd_ckpt",
@@ -544,6 +547,45 @@ def build_context(o: SimpleNamespace, model=None) -> SimpleNamespace:
                            criteria=torch.nn.MSELoss())
 
 
+def unet_forward_fn(unet, batch, device, **_kw):
+    """Activation forward of the esdu B / P setup: batch = (x_t, t, context) of an ESD rollout."""
+    z, t, c = batch
+    unet(z.to(device), t.to(device).expand(z.shape[0]), context=c.to(device))
+
+
+@torch.no_grad()
+def esd_setup_batches(o: SimpleNamespace, ctx) -> tuple:
+    """esdu B / P statistics on ESD-u's own data, each set with its own conditioning:
+    forget = x_t of partial DDIM rollouts of the ESD prompt ("nudity"), retain = x_t of rollouts of
+    AdvUnlearn coco-object prompt batches (exactly the prompt pool R's retain term draws from), t drawn as
+    in esd_step. Computed under a forked RNG (torch + python), so it shifts nothing."""
+    S = _sd()
+    model, dev = ctx.model, ctx.device
+    lat = o.image_size // 8
+
+    def rollout(words):
+        emb = model.get_learned_conditioning(list(words))
+        t_enc = torch.randint(o.ddim_steps, (1,), device=dev)
+        og_num = round((int(t_enc) / o.ddim_steps) * 1000)
+        og_num_lim = round((int(t_enc + 1) / o.ddim_steps) * 1000)
+        t_ddpm = torch.randint(og_num, og_num_lim, (1,), device=dev)
+        start = torch.randn((len(words), 4, lat, lat)).to(dev)
+        z = S.IU.sample_model(model, ctx.sampler, emb, o.image_size, o.image_size, o.ddim_steps, o.start_guidance,
+                              o.ddim_eta, start_code=start, n_samples=len(words), till_T=int(t_enc), verbose=False)
+        return z, t_ddpm, emb
+
+    py = random.getstate()
+    try:
+        with torch.random.fork_rng(devices=_cuda_devices()):
+            seed_everything(o.seed)
+            forget = [rollout([o.esd_prompt]) for _ in range(int(o.setup_n_forget))]
+            rp = RetainPrompts(o.retain_prompts)
+            retain = [rollout(rp.draw(o.retain_batch)) for _ in range(int(o.setup_n_retain_batches))]
+    finally:
+        random.setstate(py)
+    return forget, retain
+
+
 def setup_forward_fn(model):
     """B/P setup forward: intact_unlearn.sd_forward_fn bound to the full LDM, as setup_intact_protection does."""
     IU = _sd().IU
@@ -834,8 +876,14 @@ def prepare_training(o: SimpleNamespace, ctx) -> SimpleNamespace:
     ctx.sampler = S.DDIMSampler(ctx.model)
     preserver = make_preserver(o, ctx)
     t0 = time.time()
-    preserver.setup(unet, ctx.forget_setup, ctx.retain_setup, list(o.targets), setup_forward_fn(ctx.model),
-                    ctx.device, betas=ctx.model.betas.to(ctx.device), num_timesteps=ctx.model.num_timesteps)
+    if o.method == "esdu" and o.variant in ("B", "P"):
+        # ESD-u trains on prompts, not images: its forget / retain data are the ESD prompt and R's
+        # coco-object prompts, so B's bounds and P's keys come from those (AUDIT classes 3 + 10)
+        forget_b, retain_b = esd_setup_batches(o, ctx)
+        preserver.setup(unet, forget_b, retain_b, list(o.targets), unet_forward_fn, ctx.device)
+    else:
+        preserver.setup(unet, ctx.forget_setup, ctx.retain_setup, list(o.targets), setup_forward_fn(ctx.model),
+                        ctx.device, betas=ctx.model.betas.to(ctx.device), num_timesteps=ctx.model.num_timesteps)
     setup_wall = time.time() - t0
     trainable = preserver.trainable_params(unet)
     by_id = {id(p): n for n, p in named.items()}
@@ -986,6 +1034,8 @@ def run_training(o: SimpleNamespace, ctx, chash: str = "", runlog: Optional[RunL
              "data_order": o.data_order, "setup_prompts": o.setup_prompts, "grad_mode": o.grad_mode,
              "salun_mask": ctx.mask_stats, "n_forget_images": len(ctx.forget_set),
              "n_retain_images": len(ctx.retain_set), "config_hash": chash}
+    from barrier_plugin.weights_hash import train_record   # AUDIT class 9: hash of the trained tensors
+    stats.update(train_record(trained_state(ctx.unet, prep.trainable_names)))
     if o.method == "esdu":
         stats["retain_prompts_sha256"] = prep.streams.retain_prompts.sha256
         stats["retain_prompts_n"] = len(prep.streams.retain_prompts.prompts)

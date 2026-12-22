@@ -70,6 +70,7 @@ from barrier_plugin.preservers import (  # noqa: E402
     calibrate_mu,
 )
 from barrier_plugin.runlog import RunLogger  # noqa: E402
+from barrier_plugin import weights_hash as WH  # noqa: E402
 
 log = logging.getLogger("settings.ddpm")
 
@@ -279,6 +280,8 @@ def _opts_from_job_config(resolved: dict) -> dict:
         if k in ev:
             out[dest] = ev[k]
     d = c.get("data") or {}
+    if d.get("dataset", "cifar10") != "cifar10":   # read (and enforced), not silently ignored
+        raise SystemExit(f"ddpm: data.dataset must be cifar10 (CIFAR-10 class forgetting), got {d.get('dataset')!r}")
     if "forget_label" in d:
         out["label_to_forget"] = int(d["forget_label"])
     if "data_path" in d:
@@ -962,12 +965,14 @@ def run_training(o: SimpleNamespace, ctx, runlog=None, save: bool = True) -> dic
         stats["semu"] = {**S.describe(prep.semu_deltas), "explained_variance_ratio": o.semu_gamma,
                          "explained_variance_ratio_attention": o.semu_gamma_attn,
                          "use_projection_grad": bool(o.semu_projection_grad)}
+    state = ctx.model.state_dict()
+    if prep.semu_deltas is not None:  # plain Conditional_Model keys, effective weights
+        from settings.ddpm import semu as S
+        state = S.materialized_state_dict(ctx.model)
+    # AUDIT class 9: hash of the target-module tensors written to the checkpoint
+    stats.update(WH.train_record(WH.module_tensors(state, target_module_names(ctx.model, o.targets))))
     if save:
         os.makedirs(ctx.runner_config.ckpt_dir, exist_ok=True)
-        state = ctx.model.state_dict()
-        if prep.semu_deltas is not None:  # plain Conditional_Model keys, effective weights
-            from settings.ddpm import semu as S
-            state = S.materialized_state_dict(ctx.model)
         torch.save([state, prep.optimizer.state_dict(), o.n_iters - 1],
                    os.path.join(ctx.runner_config.ckpt_dir, "ckpt.pth"))
     ctx.prep = prep
@@ -1067,6 +1072,29 @@ def stage_train(o: SimpleNamespace, chash: str, runlog: RunLogger) -> None:
     runlog.summary(**{f"train/{k}": v for k, v in stats.items() if not isinstance(v, dict)})
 
 
+def target_module_names(model, targets) -> List[str]:
+    from barrier_plugin.hooks import resolve_target_modules
+    return sorted(resolve_target_modules(model, list(targets)))
+
+
+EVAL_WEIGHTS_JSON = "eval_weights.json"
+
+
+def eval_weights_record(o: SimpleNamespace, runner_config) -> dict:
+    """AUDIT class 9: hash of the target-module tensors of the checkpoint the sampler loads
+    (``runner_config.ckpt_dir/ckpt.pth``, states[0]), loaded into a model with strict=True."""
+    D = _ddpm()
+    path = os.path.join(runner_config.ckpt_dir, "ckpt.pth")
+    if os.path.realpath(path) != os.path.realpath(os.path.join(o.run_dir, CKPT_REL)):
+        raise SystemExit(f"sampler would load {path}, not this run's {os.path.join(o.run_dir, CKPT_REL)}")
+    model = torch.nn.DataParallel(D.Conditional_Model(runner_config))
+    states = torch.load(path, map_location="cpu")
+    model.load_state_dict(states[0], strict=True)
+    rec = WH.eval_record(WH.module_tensors(model.state_dict(), target_module_names(model, o.targets)))
+    rec["ckpt"] = os.path.realpath(path)
+    return rec
+
+
 def link_base_ckpt(o: SimpleNamespace) -> None:
     """method base: the sampler loads <run_dir>/ckpts/ckpt.pth -> link the pre-trained file."""
     dst = os.path.join(o.run_dir, CKPT_REL)
@@ -1141,6 +1169,11 @@ def stage_eval(o: SimpleNamespace, shard: int, n_shards: int) -> dict:
     t0 = time.time()
     cfg, runner_config, runner_args = eval_runner(o)
     n_classes = int(runner_config.data.n_classes)
+    wrec = eval_weights_record(o, runner_config)
+    have = _read_json(os.path.join(o.run_dir, EVAL_WEIGHTS_JSON))
+    if have and have.get("model_weights_sha256") != wrec["model_weights_sha256"]:
+        raise SystemExit("eval shards sampled from different checkpoints; remove eval outputs and rerun")
+    _write_json(os.path.join(o.run_dir, EVAL_WEIGHTS_JSON), wrec)
     done = []
     for kind, c, seed in shard_items(eval_items(o, n_classes), shard, n_shards):
         n = o.eval_n_clf if kind == "clf" else o.eval_n_fid
@@ -1252,6 +1285,17 @@ def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
                if not item_done(o, k, c, s, o.eval_n_clf if k == "clf" else o.eval_n_fid)]
     if missing:
         raise SystemExit(f"eval items missing (run the eval shards first): {missing}")
+    ew = _read_json(os.path.join(o.run_dir, EVAL_WEIGHTS_JSON))
+    try:
+        if o.method == "base":
+            WH.check_match(None, ew, base_expected=WH.eval_record(WH.module_tensors(
+                torch.load(base_ckpt_path(o.ckpt_folder), map_location="cpu")[0],
+                target_module_names(torch.nn.DataParallel(_ddpm().Conditional_Model(runner_config)),
+                                    o.targets)))["model_weights_sha256"])
+        else:
+            WH.check_match(_read_json(os.path.join(o.run_dir, TRAIN_JSON)), ew)
+    except WH.WeightsMismatch as exc:
+        raise SystemExit(f"{o.run_dir}: {exc}")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     cache = compute_metrics(o, n_classes, device)
     try:
@@ -1272,7 +1316,8 @@ def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
             raise SystemExit("train.json missing")
         train = {k: tj.get(k) for k in ("steps", "wall_s", "s_per_step", "peak_mem_gb", "trainable_params",
                                         "trainable_param_names_sha")}
-        train.update({"setup_wall_s": tj.get("setup_wall_s"), "preserver": tj.get("preserver"),
+        train.update({"final_ckpt_sha256": tj.get("final_ckpt_sha256"),
+                      "setup_wall_s": tj.get("setup_wall_s"), "preserver": tj.get("preserver"),
                       "draw_retain": tj.get("draw_retain"), "grad_mode": tj.get("grad_mode"),
                       "salun_mask": tj.get("salun_mask"), "reused_from": tj.get("reused_from"),
                       "mu_cal": tj.get("mu_cal"), "mu_scale": tj.get("mu_scale"),
@@ -1297,7 +1342,11 @@ def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
                                "ra": int(o.eval_n_clf) * (n_classes - 1)},
                  "prompt_list_sha": None, "eval_seed": int(o.eval_seed),
                  "seeding": "seed_everything(eval_seed + offset + class) before each per-class sampling call",
-                 "fid_backend": "tf-inception", "profile": o.eval_profile},
+                 "fid_backend": "tf-inception", "profile": o.eval_profile,
+                 "model_weights_sha256": ew["model_weights_sha256"],
+                 "classes": {"forget": int(o.label_to_forget),
+                             "forget_name": CIFAR10_CLASSES[o.label_to_forget] if n_classes == 10 else None,
+                             "fid_classes": [c for c in range(n_classes) if c != o.label_to_forget]}},
         "metrics": metrics, "status": "complete", "kind": ident["kind"], "row": ident["row"],
     }
     rec["resolved_config"] = json.loads(json.dumps(rec["resolved_config"], default=str))

@@ -86,27 +86,32 @@ METHODS: Dict[str, Dict[str, Any]] = {
         param="lora", objective="ea", schedule="alternate", retain_data=False, prompt_aug=True,
         shuffle=True, optimizer="adamw", lr=1e-3, weight_decay=1e-5, steps=1000, epochs=None,
         grad_accum=1, batch_size=1, lamb_esd=1.0, lamb_attn=0.001, lamb_fm=0.1, lamb_nce=0.1,
-        alpha=1.0, frozen_teacher=True, variants=("R", "B", "none")),
+        alpha=1.0, frozen_teacher=True, setup_prompts="matching", variants=("R", "B", "none")),
     "esd": dict(
         param="lora", objective="esd", schedule="every", retain_data=True, prompt_aug=False,
         shuffle=True, optimizer="adamw", lr=1e-3, weight_decay=1e-5, steps=1000, epochs=None,
         grad_accum=1, batch_size=1, lamb_esd=1.0, lamb_attn=0.0, lamb_fm=0.0, lamb_nce=0.0,
-        alpha=0.1, frozen_teacher=True, variants=("R", "B", "none")),
+        alpha=0.1, frozen_teacher=True, setup_prompts="matching", variants=("R", "B", "none")),
     "nsfw_port": dict(
         param="full", objective="nsfw", schedule="every", retain_data=True, prompt_aug=False,
-        shuffle=False, optimizer="adam", lr=1e-3, weight_decay=0.0, steps=None, epochs=5,
+        shuffle=True, optimizer="adam", lr=1e-3, weight_decay=0.0, steps=None, epochs=5,
         grad_accum=8, batch_size=1, lamb_esd=0.0, lamb_attn=0.0, lamb_fm=0.0, lamb_nce=0.0,
-        alpha=0.5, frozen_teacher=False, variants=("R", "B", "none")),
+        alpha=0.5, frozen_teacher=False, setup_prompts="matching", variants=("R", "B", "none")),
     "repro": dict(
         param="full", objective="nsfw", schedule="every", retain_data=True, prompt_aug=False,
         shuffle=False, optimizer="adam", lr=1e-3, weight_decay=0.0, steps=None, epochs=5,
         grad_accum=8, batch_size=1, lamb_esd=1.0, lamb_attn=0.001, lamb_fm=0.0, lamb_nce=0.0,
-        alpha=0.0, frozen_teacher=False, variants=("B", "none")),
+        alpha=0.0, frozen_teacher=False, setup_prompts="paper", variants=("B", "none")),
 }
 METHOD_ALIASES = {"salun_nsfw_port": "nsfw_port", "nsfw": "nsfw_port", "ea": "eraseanything",
                   "esd_retain": "esd", "paper": "repro"}
 RECIPE_KEYS = ("optimizer", "lr", "weight_decay", "steps", "epochs", "grad_accum", "batch_size",
-               "lamb_esd", "lamb_attn", "lamb_fm", "lamb_nce", "alpha", "frozen_teacher", "shuffle")
+               "lamb_esd", "lamb_attn", "lamb_fm", "lamb_nce", "alpha", "frozen_teacher", "shuffle",
+               "setup_prompts")
+# B setup conditioning (AUDIT class 3 / D22): "matching" = forget images with ``instance_prompt``, retain
+# images with ``retain_prompt`` (each set its own conditioning); "paper" = the empty prompt for both sets, as
+# Flux/intact_train.flux_forward_fn did (repro job only, set explicitly in exp/plan.yaml).
+SETUP_PROMPTS = ("matching", "paper")
 
 # dest -> default; None = "from the method recipe" (RECIPE_KEYS) or unused.
 DEFAULTS: Dict[str, Any] = {
@@ -235,6 +240,7 @@ def _opts_from_resolved(resolved: dict) -> dict:
     tr = c.get("train") or {}
     for k, dest in {"steps": "steps", "max_train_steps": "steps", "epochs": "epochs", "lr": "lr",
                     "grad_accum": "grad_accum", "batch_size": "batch_size", "optimizer": "optimizer",
+                    "shuffle": "shuffle", "setup_prompts": "setup_prompts",
                     "weight_decay": "weight_decay", "mixed_precision": "mixed_precision",
                     "grad_mode": "grad_mode", "gradient_checkpointing": "gradient_checkpointing",
                     "lora_rank": "lora_rank", "lora_alpha": "lora_alpha", "log_freq": "log_freq"}.items():
@@ -253,6 +259,11 @@ def finalize_options(opts: dict) -> SimpleNamespace:
     o = SimpleNamespace(**opts)
     o.method = canonical_method(o.method)
     recipe = METHODS[o.method]
+    # steps vs epochs (AUDIT class 7): whichever is given explicitly wins, both explicit is an error
+    # (the old code silently ignored max_train_steps on the nsfw path, D24).
+    explicit = {k for k in ("steps", "epochs") if getattr(o, k, None) is not None}
+    if explicit == {"steps", "epochs"}:
+        raise SystemExit("set exactly one of train.steps / train.epochs (both given)")
     for k in RECIPE_KEYS:
         if getattr(o, k, None) is None:
             setattr(o, k, recipe.get(k))
@@ -264,10 +275,14 @@ def finalize_options(opts: dict) -> SimpleNamespace:
         raise SystemExit("campaign Flux jobs are fp32 (mixed_precision: \"no\")")
     if o.grad_mode != "clean":
         raise SystemExit("only grad_mode clean exists for Flux (no clipping in any Flux base method)")
+    if explicit == {"steps"}:
+        o.epochs = None
+    elif explicit == {"epochs"}:
+        o.steps = None
     if o.steps is None and o.epochs is None:
         raise SystemExit("set train.steps or train.epochs")
-    if o.epochs is not None and o.steps is not None and o.method in ("nsfw_port", "repro"):
-        o.steps = None  # the nsfw path is epoch-driven (intact_train ignores max_train_steps there)
+    if o.setup_prompts not in SETUP_PROMPTS:
+        raise SystemExit(f"setup_prompts must be one of {SETUP_PROMPTS}")
     o.nsfw_data = _expand(o.nsfw_data)
     o.not_nsfw_data = _expand(o.not_nsfw_data)
     o.target_blocks = [int(b) for b in o.target_blocks]
@@ -460,6 +475,19 @@ def make_retain_fn(o: SimpleNamespace, ctx, state: SimpleNamespace):
 
 
 # =========================================================================== data
+class WithPrompt(torch.utils.data.Dataset):
+    """Adds ``prompts`` to dict items, so ``barrier_forward_fn`` conditions the set on its own prompt."""
+
+    def __init__(self, ds, prompt: str):
+        self.ds, self.prompt = ds, prompt
+
+    def __len__(self):
+        return len(self.ds)
+
+    def __getitem__(self, i):
+        return {**self.ds[i], "prompts": self.prompt}
+
+
 def _cycle(loader) -> Iterator:
     while True:
         for b in loader:
@@ -528,8 +556,11 @@ def prepare_training(o: SimpleNamespace, ctx) -> SimpleNamespace:
     setup_wall = 0.0
     if o.variant == "B":
         preserver = FluxBarrierLoss(**core_kwargs(o))
-        setup_fl = _loader(ctx.forget_setup, o.batch_size, False, o.seed)
-        setup_rl = _loader(ctx.retain_setup, o.batch_size, False, o.seed) if o.use_actual_bounds else None
+        fs, rs = ctx.forget_setup, ctx.retain_setup
+        if o.setup_prompts == "matching":   # each set with its own conditioning (AUDIT class 3)
+            fs, rs = WithPrompt(fs, o.instance_prompt), WithPrompt(rs, o.retain_prompt)
+        setup_fl = _loader(fs, o.batch_size, False, o.seed)
+        setup_rl = _loader(rs, o.batch_size, False, o.seed) if o.use_actual_bounds else None
         t0 = time.time()
         preserver.setup(model, setup_fl, setup_rl, list(o.targets), L.barrier_forward_fn(ctx), ctx.device)
         setup_wall = time.time() - t0
@@ -560,8 +591,9 @@ def prepare_training(o: SimpleNamespace, ctx) -> SimpleNamespace:
     else:
         raise SystemExit(f"unknown optimizer {o.optimizer}")
     seed_everything(o.seed)  # RE-SEED: setup consumed RNG differently per variant
+    # shuffled, seeded epochs for both sets (D22); repro keeps intact_train's unshuffled loaders (shuffle: false)
     forget_loader = _loader(ctx.forget_train, o.batch_size, bool(o.shuffle), o.seed)
-    retain_loader = _loader(ctx.retain_train, o.batch_size, False, o.seed + 1)
+    retain_loader = _loader(ctx.retain_train, o.batch_size, bool(o.shuffle), o.seed + 1)
     teacher = (lambda: lora_disabled(model)) if (loras and o.frozen_teacher) else None
     return SimpleNamespace(
         preserver=preserver, modules=modules, loras=loras, trainable=trainable, optimizer=optimizer,
@@ -688,6 +720,8 @@ def run_training(o: SimpleNamespace, ctx, runlog: Optional[RunLogger] = None, tr
         "started_at": started, "finished_at": now_iso(), "method": o.method, "variant": o.variant,
         "seed": int(o.seed),
     }
+    from barrier_plugin.weights_hash import train_record   # AUDIT class 9: the tensors the eval will load
+    stats.update(train_record(merged_state_dict(prep.modules)))
     ctx.prep = prep
     return stats
 

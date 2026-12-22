@@ -92,6 +92,7 @@ class Ctx:
     def generator(self):
         if self._gen is None:
             self._gen = load_pipeline(self.source, self.setting, self.cfg, self.device)
+            record_eval_weights(self, getattr(self._gen, "weights_record", None))
         return self._gen
 
     def fingerprint(self) -> dict:
@@ -109,10 +110,21 @@ def deep_merge(a: dict, b: dict) -> dict:
     return out
 
 
+PLAN_EVAL_ALIASES = ("coco_n", "i2p_n", "ddim_steps", "sets", "profile")
+
+
+def eval_keys(setting: str) -> set:
+    """Every ``config.eval`` key the T2I eval consumes (cfg keys + the plan aliases mapped onto them)."""
+    return set(COMMON_DEFAULTS) | set(SETTING_DEFAULTS[setting]) | set(PLAN_EVAL_ALIASES)
+
+
 def eval_config(setting: str, resolved: Optional[dict] = None, overrides: Optional[dict] = None) -> dict:
     """SETTING_DEFAULTS < job config ``config.eval`` (plan names mapped) < env < explicit overrides."""
     cfg = deep_merge(COMMON_DEFAULTS, SETTING_DEFAULTS[setting])
     ev = dict(((resolved or {}).get("config") or {}).get("eval") or {})
+    unknown = sorted(set(ev) - eval_keys(setting))
+    if unknown:   # AUDIT class 7: a plan eval key the eval never reads is an error, not a no-op
+        raise SystemExit(f"config eval keys not read by the {setting} eval: {unknown}")
     if "ddim_steps" in ev:
         ev.setdefault("steps", ev.pop("ddim_steps"))
     for k, n in (("coco_n", "coco"), ("i2p_n", "i2p")):
@@ -209,6 +221,41 @@ def _read_json(path: Path):
         return json.loads(Path(path).read_text())
     except (OSError, json.JSONDecodeError):
         return None
+
+
+# --------------------------------------------------------------------------- evaluated weights (AUDIT class 9)
+EVAL_WEIGHTS_JSON = "eval_weights.json"
+
+
+def record_eval_weights(ctx: Ctx, rec: Optional[dict]) -> None:
+    """Persist the hash of the weights the generator actually loaded; every shard must agree."""
+    if not rec:
+        raise SystemExit(f"{ctx.setting} generator did not report weights_record (hash of the loaded weights)")
+    path = ctx.run_dir / EVAL_WEIGHTS_JSON
+    rec = {**rec, "source": str(ctx.source)}
+    have = _read_json(path)
+    if have is None:
+        _write_json(path, rec)
+    elif have.get("model_weights_sha256") != rec["model_weights_sha256"]:
+        raise SystemExit(f"{path}: shards loaded different weights ({have.get('model_weights_sha256')} vs "
+                         f"{rec['model_weights_sha256']}); remove the run dir to regenerate")
+
+
+def check_eval_weights(ctx: Ctx) -> tuple:
+    """(eval weights record, train.json of the evaluated run). Fails unless the evaluated weights are the
+    trained checkpoint's (``train.final_ckpt_sha256``)."""
+    from barrier_plugin.weights_hash import WeightsMismatch, check_match
+    ew = _read_json(ctx.run_dir / EVAL_WEIGHTS_JSON)
+    tj = None if ctx.is_base else _read_json(Path(ctx.source) / "train.json")
+    try:
+        if ctx.is_base:
+            if not ew or not ew.get("model_weights_sha256"):
+                raise WeightsMismatch("eval did not record model_weights_sha256")
+        else:
+            check_match(tj, ew)
+    except WeightsMismatch as exc:
+        raise SystemExit(f"{ctx.run_dir}: {exc}")
+    return ew, tj
 
 
 # --------------------------------------------------------------------------- generation
@@ -450,12 +497,14 @@ def config_hash(ctx: Ctx) -> str:
                                      "source": str(ctx.source), "job": ctx.job}, default=str)))
 
 
-TRAIN_KEYS = ("steps", "wall_s", "s_per_step", "peak_mem_gb", "trainable_params", "trainable_param_names_sha")
+TRAIN_KEYS = ("steps", "wall_s", "s_per_step", "peak_mem_gb", "trainable_params", "trainable_param_names_sha",
+              "final_ckpt_sha256")
 
 
 def stage_merge(ctx: Ctx, write: bool = True) -> dict:
     from exp.results_io import environment_info, now_iso, write_results
     t0 = time.time()
+    ew, src_train = check_eval_weights(ctx)
     merged = merge_metrics(ctx)
     metrics, info = merged["metrics"], merged["info"]
     _write_json(ctx.run_dir / "eval_metrics.json", merged)
@@ -470,7 +519,7 @@ def stage_merge(ctx: Ctx, write: bool = True) -> dict:
     proxy = proxy or bool(ctx.limits)
     train, notes = None, []
     if not ctx.is_base and job.get("kind", "main") == "main":
-        tj = _read_json(Path(ctx.source) / "train.json")
+        tj = src_train
         if tj:
             train = {k: tj.get(k) for k in TRAIN_KEYS}
             train["wall_s"] = float(train["wall_s"] or 0.0)
@@ -496,7 +545,9 @@ def stage_merge(ctx: Ctx, write: bool = True) -> dict:
                  "eval_seed": int(ctx.cfg["eval_seed"]), "seeding": SEEDING, "sets": list(ctx.sets),
                  "set_sha": shas, "generator": ctx.fingerprint(), "fid_ref_key": info.get("fid_ref_key"),
                  "base_ref": info.get("base_ref"), "source": str(ctx.source),
-                 "profile": "proxy" if ctx.proxy else "full"},
+                 "profile": "proxy" if ctx.proxy else "full",
+                 "model_weights_sha256": ew["model_weights_sha256"], "model_weights_dtype": ew.get("model_weights_dtype"),
+                 "nudenet": nn_.detector_info()},
         "metrics": metrics, "status": "complete", "kind": job.get("kind", "main"), "row": job.get("row"),
     }
     if notes:

@@ -54,6 +54,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from barrier_plugin.preservers import BarrierLoss, PointwiseKeyLoss, Preserver, RetainLoss  # noqa: E402
 from barrier_plugin.runlog import RunLogger  # noqa: E402
+from barrier_plugin import weights_hash as WH  # noqa: E402
 
 log = logging.getLogger("settings.cls")
 
@@ -714,6 +715,10 @@ def _write_json(path, obj) -> None:
     atomic_write_text(path, json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n")
 
 
+def data_index(name: str) -> int:
+    return fine_class_names(load_superclasses()).index(name)
+
+
 def _ckpt_path(o) -> str:
     return o.base_ckpt if o.method == "base" else os.path.join(o.run_dir, CKPT_REL)
 
@@ -747,11 +752,17 @@ def stage_train(o, chash, runlog, data=None) -> Optional[dict]:
     stats = run_training(o, model, data, device, runlog=runlog)
     stats["config_hash"] = chash
     stats["superclass_check"] = getattr(data, "superclass_check", None)
+    stats.update(WH.train_record(target_tensors(o, model)))   # AUDIT class 9
     os.makedirs(os.path.join(o.run_dir, "ckpts"), exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "steps": stats["steps"]}, os.path.join(o.run_dir, CKPT_REL))
     _write_json(os.path.join(o.run_dir, TRAIN_JSON), stats)
     runlog.summary(**{f"train/{k}": v for k, v in stats.items() if isinstance(v, (int, float))})
     return stats
+
+
+def target_tensors(o, model) -> dict:
+    from barrier_plugin.hooks import resolve_target_modules
+    return WH.module_tensors(model.state_dict(), resolve_target_modules(model, o.targets))
 
 
 def stage_eval(o, data=None) -> dict:
@@ -760,7 +771,7 @@ def stage_eval(o, data=None) -> dict:
     if not token:
         raise SystemExit(f"no checkpoint at {_ckpt_path(o)}; run --stage train first")
     cache = _read_json(path)
-    if cache and cache.get("ckpt") == token and cache.get("metrics"):
+    if cache and cache.get("ckpt") == token and cache.get("metrics") and cache.get("weights"):
         return cache
     t0 = time.time()
     data = data or load_data(o)
@@ -772,6 +783,7 @@ def stage_eval(o, data=None) -> dict:
         model.load_state_dict(torch.load(os.path.join(o.run_dir, CKPT_REL), map_location="cpu")["state_dict"])
     metrics = compute_metrics(o, model, data, device)
     rec = {"ckpt": token, "metrics": metrics, "wall_s": time.time() - t0,
+           "weights": WH.eval_record(target_tensors(o, model)),
            "n": {"test": len(data.test), "forget_train": len(data.forget_eval),
                  "retain_train": len(data.retain_eval)}}
     _write_json(path, rec)
@@ -782,13 +794,24 @@ def stage_merge(o, chash, runlog, data=None) -> dict:
     from exp.results_io import environment_info, now_iso, write_results
     ev = stage_eval(o, data)
     tj = _read_json(os.path.join(o.run_dir, TRAIN_JSON))
+    try:
+        if o.method == "base":
+            base = build_model(o)
+            ck = torch.load(o.base_ckpt, map_location="cpu")
+            base.load_state_dict(ck["state_dict"] if isinstance(ck, dict) and "state_dict" in ck else ck)
+            WH.check_match(None, ev.get("weights"),
+                           base_expected=WH.eval_record(target_tensors(o, base))["model_weights_sha256"])
+        else:
+            WH.check_match(tj, ev.get("weights"))
+    except WH.WeightsMismatch as exc:
+        raise SystemExit(f"{o.run_dir}: {exc}")
     train = None
     if o.method != "base":
         if not tj:
             raise SystemExit("train.json missing")
         train = {k: tj.get(k) for k in ("steps", "wall_s", "s_per_step", "peak_mem_gb", "trainable_params",
                                         "trainable_param_names_sha", "setup_wall_s", "preserver", "draw_retain",
-                                        "grad_mode", "bn_mode", "salun_mask")}
+                                        "grad_mode", "bn_mode", "salun_mask", "final_ckpt_sha256")}
     ident = job_identity(o)
     env = environment_info()
     if not env.get("cluster"):
@@ -805,7 +828,9 @@ def stage_merge(o, chash, runlog, data=None) -> dict:
         **env, "started_at": (tj or {}).get("started_at") or now_iso(), "finished_at": now_iso(),
         "train": train,
         "eval": {"wall_s": float(ev.get("wall_s", 0.0)), "n_samples": {k: int(v) for k, v in ev["n"].items()},
-                 "prompt_list_sha": None, "eval_seed": None},
+                 "prompt_list_sha": None, "eval_seed": None,
+                 "model_weights_sha256": ev["weights"]["model_weights_sha256"],
+                 "forget_class": {"name": o.forget_class, "index": data_index(o.forget_class)}},
         "metrics": metrics, "status": "complete", "kind": ident["kind"], "row": ident["row"],
         "notes": f"forget {o.forget_class}; siblings {siblings_of(o.forget_class, load_superclasses())}",
     }

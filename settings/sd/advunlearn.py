@@ -169,10 +169,13 @@ def _opts_from_job_config(resolved: dict) -> dict:
         scale = 100.0 if max(lo, hi) > 1 else 1.0
         out["lower_percentile"], out["upper_percentile"] = lo / scale, hi / scale
     for sec in ("train", "advunlearn"):
-        for k, v in (c.get(sec) or {}).items():
-            dest = {"steps": "iterations"}.get(k, k)
-            if dest in DEFAULTS:
-                out[dest] = v
+        s = c.get(sec) or {}
+        unknown = sorted(k for k in list(dict.keys(s)) if k != "steps" and k not in DEFAULTS)
+        if unknown:   # AUDIT class 7: never drop a plan key silently
+            raise SystemExit(f"settings.sd.advunlearn: unknown {sec} keys {unknown}")
+        for k in ["steps", *DEFAULTS]:
+            if k in s:
+                out[{"steps": "iterations"}.get(k, k)] = s[k]
     paths = c.get("paths") or {}
     for k in ("sd_config", "sd_ckpt", "diffusers_config", "base_model"):
         if paths.get(k):
@@ -677,6 +680,8 @@ def stage_train(o, chash: str) -> dict:
     wall = time.time() - t0
     manifest = save_checkpoint(o, ctx, prep)
     desc = prep.preserver.describe(ctx.unet)
+    from barrier_plugin.weights_hash import train_record   # AUDIT class 9
+    wrec = train_record(qkv_state_dict(ctx.unet, prep.trainable))
     stats = {
         "config_hash": chash, "steps": int(o.iterations), "wall_s": wall, "s_per_step": wall / max(o.iterations, 1),
         "peak_mem_gb": torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else None,
@@ -685,6 +690,7 @@ def stage_train(o, chash: str) -> dict:
         "last_log": last, "grad_mode": o.grad_mode, "upstream": f"OPTML-Group/AdvUnlearn@{UPSTREAM_SHA}",
         "checkpoint": manifest, "started_at": started, "finished_at": now_iso(),
         "method": "advunlearn", "variant": o.variant, "seed": int(o.seed), "options": training_options(o),
+        **wrec,
     }
     (Path(o.run_dir) / TRAIN_JSON).write_text(json.dumps(stats, indent=2, default=str))
     runlog.summary(**{k: v for k, v in last.items()})

@@ -20,10 +20,17 @@ def world(tmp_path, monkeypatch):
     from settings.eval import loader
     from safetensors.torch import save_file
 
+    from barrier_plugin.weights_hash import eval_record, train_record
+    from settings.eval.loader import find_checkpoint, load_state_dict_file
+
     gens = []
+    base_tensors = {"down_blocks.0.attn2.to_k.weight": torch.zeros(2, 2)}
 
     def fake_load(source, cfg, device):
         g = FakeGenerator(tag="base" if str(source) == "base" else f"model:{Path(source).name}")
+        # the stand-in "loads" the checkpoint: hash of the tensors it read (base: the base tensors)
+        g.weights_record = eval_record(base_tensors if str(source) == "base"
+                                       else load_state_dict_file(find_checkpoint(source, "sd")[0]))
         gens.append(g)
         return g
 
@@ -37,7 +44,8 @@ def world(tmp_path, monkeypatch):
         {"format": "barrier-modules-v1", "setting": "sd", "component": "unet", "file": "trained_modules.safetensors",
          "base_model": "CompVis/stable-diffusion-v1-4"}))
     (model / "train.json").write_text(json.dumps({"steps": 10, "wall_s": 5.0, "s_per_step": 0.5, "peak_mem_gb": 1.0,
-                                                  "trainable_params": 4, "trainable_param_names_sha": "x"}))
+                                                  "trainable_params": 4, "trainable_param_names_sha": "x",
+                                                  **train_record({"k": torch.ones(2, 2)})}))
     real = tmp_path / "coco_real"
     real.mkdir()
     rng = np.random.default_rng(1)

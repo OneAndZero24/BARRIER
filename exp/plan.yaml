@@ -8,7 +8,7 @@
 #   R6 all P rows (seed spiral, ddpm->sd->flux within a seed), then P2 items | R7 explicit only
 # Ordering key: (ring, priority, spiral tie-break, cost_gpu_h, job_id).
 #
-# Entrypoints are PLACEHOLDERS (exp.stub) except the DDPM ones (settings/ddpm/run.py); wire the rest before launching.
+# Entrypoints: every setting overrides default_entrypoint (exp.stub is only the fallback for an unwired setting).
 # Template placeholders: {run_dir} {seed} {config} {job_id} {config_hash} {stage} and, for eval,
 # {shard} {n_shards}. Costs are A100 GPU-h estimates (TODO: replace with R1 measurements).
 
@@ -84,7 +84,7 @@ settings:
 
   sd:
     cluster: athena
-    base_config: SD/configs/pipeline_nsfw_fulleval.yaml   # inlined; train.py reads only paths + intact.targets
+    base_config: SD/configs/pipeline_nsfw_fulleval.yaml   # inlined; settings/sd/train.py reads only its paths
     entrypoint:
       train: "python -m settings.sd.train --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
       eval: "python -m settings.sd.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage eval --shard {shard} --n_shards {n_shards}"
@@ -150,8 +150,10 @@ settings:
     overrides:
       eval: {coco_n: 10000, i2p_n: 4703, steps: 28, guidance: 3.5, eval_seed: 42, nudenet_threshold: 0.6}
       train: {mixed_precision: "no", grad_mode: clean, gradient_checkpointing: true}
+      # D4 target modules: the trainable set of EVERY variant (R / B / none), hence setting-level, not B-only
+      preserver: {blocks: [15, 16, 17, 18], targets: [ff.net.0.proj, ff_context.net.0.proj]}
     variant_overrides:
-      B: {preserver: {lambda: 0.5, k: 64, blocks: [15, 16, 17, 18], targets: [ff.net.0.proj, ff_context.net.0.proj]}}  # D4
+      B: {preserver: {lambda: 0.5, k: 64}}  # D4
     methods:
       # ESD inside the EA trainer (lamb_attn = lamb_fm = lamb_nce = 0), frozen teacher, LoRA r8 on the 8 targets,
       # EA optimizer (AdamW 1e-3, wd 1e-5), 1000 steps, no accumulation. R = alpha * flow matching on clothed images.
@@ -565,7 +567,10 @@ secondary:
     table_tags: [repro]
     overrides:
       method: {name: repro}
-      train: {epochs: 5, lr: 1.0e-3, optimizer: adam, grad_accum: 8, batch_size: 1}
+      # paper-code semantics, flagged explicitly (D22 / AUDIT class 2-3): unshuffled loaders, empty prompt
+      # for both B setup sets (Flux/intact_train.flux_forward_fn); main rows use shuffled epochs + own prompts
+      train: {epochs: 5, lr: 1.0e-3, optimizer: adam, grad_accum: 8, batch_size: 1, shuffle: false,
+              setup_prompts: paper}
 
   # D11: SD paper-recipe reproduction (R1 gate): nsfw objective, alpha 0, lambda 0.5, 3 epochs, lr 5e-6, batch 8,
   # paper-code data semantics (first batch only; nude prompt for both B setup sets; settings/sd/README.md).

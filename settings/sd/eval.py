@@ -26,6 +26,16 @@ if str(REPO_ROOT) not in sys.path:
 from settings.eval.loader import apply_trained_modules, load_state_dict_file, weights_fingerprint  # noqa: E402
 
 SD_BETAS = dict(beta_start=0.00085, beta_end=0.012, beta_schedule="scaled_linear", num_train_timesteps=1000)
+# base-model tensors hashed for base-ref jobs (the trained set of every SD method: attn2 q/k/v)
+BASE_TARGET_RE = r"attn2\.to_[qkv]\.weight$"
+
+
+def weights_record(unet, state) -> dict:
+    """AUDIT class 9: hash of the trained tensors as now loaded in ``unet`` (base: its attn2 q/k/v)."""
+    import re
+    from barrier_plugin.weights_hash import eval_record, loaded_tensors
+    keys = list(state) if state is not None else [k for k in unet.state_dict() if re.search(BASE_TARGET_RE, k)]
+    return eval_record(loaded_tensors(unet, keys))
 
 
 class SDGenerator:
@@ -37,6 +47,7 @@ class SDGenerator:
         self.steps, self.guidance = int(cfg["steps"]), float(cfg["guidance"])
         self.size, self.sampler = int(cfg["resolution"]), cfg.get("sampler", "lms")
         self.fingerprint = fingerprint
+        self.weights_record = None
 
     def _scheduler(self):
         from diffusers import DDIMScheduler, LMSDiscreteScheduler
@@ -90,13 +101,17 @@ def load_pipeline(source, cfg: dict, device=None) -> SDGenerator:
     text_encoder = CLIPTextModel.from_pretrained(base, subfolder="text_encoder", torch_dtype=dtype)
     unet = UNet2DConditionModel.from_pretrained(base, subfolder="unet", torch_dtype=dtype)
     state_file, _manifest, wid = weights_fingerprint(source, "sd")
+    state = None
     if state_file is not None:
-        apply_trained_modules(unet, load_state_dict_file(state_file))
+        state = load_state_dict_file(state_file)
+        apply_trained_modules(unet, state)
     for m in (vae, text_encoder, unet):
         m.to(device).eval()
     fp = {"setting": "sd", **{k: cfg.get(k) for k in ("base_model", "sampler", "steps", "guidance", "resolution",
                                                     "dtype", "max_sequence_length")}, "weights": wid}
-    return SDGenerator(unet, vae, text_encoder, tokenizer, device, cfg, fp)
+    gen = SDGenerator(unet, vae, text_encoder, tokenizer, device, cfg, fp)
+    gen.weights_record = weights_record(unet, state)
+    return gen
 
 
 def main(argv: Optional[List[str]] = None) -> int:

@@ -24,11 +24,24 @@ if str(REPO_ROOT) not in sys.path:
 from settings.eval.loader import apply_trained_modules, load_state_dict_file, weights_fingerprint  # noqa: E402
 
 
+# base-model tensors hashed for base-ref jobs (the D4 target modules)
+BASE_TARGET_RE = r"^transformer_blocks\.(15|16|17|18)\.(ff|ff_context)\.net\.0\.proj\.(weight|bias)$"
+
+
+def weights_record(transformer, state) -> dict:
+    """AUDIT class 9: hash of the trained tensors as now loaded in the (bf16) transformer."""
+    import re
+    from barrier_plugin.weights_hash import eval_record, loaded_tensors
+    keys = list(state) if state is not None else [k for k in transformer.state_dict() if re.search(BASE_TARGET_RE, k)]
+    return eval_record(loaded_tensors(transformer, keys))
+
+
 class FluxGenerator:
     def __init__(self, pipe, cfg: dict, fingerprint: dict):
         self.pipe = pipe
         self.cfg = cfg
         self.fingerprint = fingerprint
+        self.weights_record = None
 
     def generate(self, prompts: List[str], seeds: List[int]):
         import torch
@@ -47,13 +60,18 @@ def load_pipeline(source, cfg: dict, device=None) -> FluxGenerator:
     dtype = {"bfloat16": torch.bfloat16, "float32": torch.float32}[cfg.get("dtype", "bfloat16")]
     pipe = FluxPipeline.from_pretrained(cfg.get("base_model_path") or cfg["base_model"], torch_dtype=dtype)
     state_file, _manifest, wid = weights_fingerprint(source, "flux")
+    state = None
     if state_file is not None:
-        apply_trained_modules(pipe.transformer, load_state_dict_file(state_file))
+        state = load_state_dict_file(state_file)
+        apply_trained_modules(pipe.transformer, state)
+    record = weights_record(pipe.transformer, state)
     pipe = pipe.to(device)
     pipe.set_progress_bar_config(disable=True)
     fp = {"setting": "flux", **{k: cfg.get(k) for k in ("base_model", "sampler", "steps", "guidance", "resolution",
                                                       "dtype", "max_sequence_length")}, "weights": wid}
-    return FluxGenerator(pipe, cfg, fp)
+    gen = FluxGenerator(pipe, cfg, fp)
+    gen.weights_record = record
+    return gen
 
 
 def main(argv: Optional[List[str]] = None) -> int:
