@@ -42,8 +42,11 @@ def test_job_ids_unique_and_deps_exist(jobs, by_id):
 
 def test_spiral_rings(jobs, by_id):
     r1 = {j.job_id for j in jobs if j.ring == "R1"}
-    assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"}
+    explicit_r1 = {"ddpm.repro.B.s0"}  # D11 paper-recipe reproduction: explicit `ring: R1`
+    assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"} | explicit_r1
     for j in jobs:
+        if j.job_id in explicit_r1:
+            continue
         if j.kind == "main" and j.variant == "P":
             assert j.ring == "R6"
         elif j.priority == "P2":

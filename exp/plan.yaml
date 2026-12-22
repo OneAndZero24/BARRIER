@@ -8,7 +8,7 @@
 #   R6 all P rows (seed spiral, ddpm->sd->flux within a seed), then P2 items | R7 explicit only
 # Ordering key: (ring, priority, spiral tie-break, cost_gpu_h, job_id).
 #
-# Entrypoints are PLACEHOLDERS (exp.stub); wire them before launching for real.
+# Entrypoints are PLACEHOLDERS (exp.stub) except the DDPM ones (settings/ddpm/run.py); wire the rest before launching.
 # Template placeholders: {run_dir} {seed} {config} {job_id} {config_hash} {stage} and, for eval,
 # {shard} {n_shards}. Costs are A100 GPU-h estimates (TODO: replace with R1 measurements).
 
@@ -16,7 +16,7 @@ version: 1
 seeds: [0, 1, 2]
 variants: [R, P, B]
 setting_order: [ddpm, sd, flux, cls]
-kind_order: [main, ref, attack, neighbour, ablation, analysis]
+kind_order: [main, repro, ref, attack, neighbour, ablation, analysis]
 r1_methods: [ddpm.rl, sd.esdu, flux.eraseanything]
 priority:
   main_RB: P0
@@ -36,21 +36,37 @@ variant_overrides:
 settings:
   ddpm:
     cluster: athena
-    base_config: null            # TODO wire, e.g. DDPM/configs/pipeline_fulleval.yaml (inlined into the hash when set)
+    base_config: DDPM/configs/pipeline_fulleval.yaml   # inlined into the hash
+    # settings/ddpm/run.py; paths: DDPM.pth (repo root, LFS) by default, classifier / FID reference via
+    # BARRIER_DDPM_CLASSIFIER / BARRIER_DDPM_REF_DIR / BARRIER_DDPM_DATA (env, not hashed) -- see settings/ddpm/README.md
+    entrypoint:
+      train: "python -m settings.ddpm.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
+      eval: "python -m settings.ddpm.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.ddpm.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
     cost_gpu_h: {train: 1.0, eval: 10.0, merge: 0.5}   # FID 45k = 5000/class (DECISIONS D1)
-    eval_shards: 9               # one per retained class
+    eval_shards: 9               # one FID class (+ ~1 classifier class) per shard
     time: {train: "06:00:00", eval: "16:00:00", merge: "04:00:00"}
     table_tags: [main_preservation, overhead]
     overrides:
       data: {dataset: cifar10, forget_label: 0}
+      paths: {pretrained_ckpt_folder: DDPM.pth}
       eval: {fid_n_per_class: 5000, ua_n: 500, ra_n_per_class: 500, cond_scale: 2.0, eval_seed: 1234}
-      train: {steps: 3000, lr: 1.0e-4, batch_size: 128}
+      # D10: RL / SalUn with the SalUn codebase recipe (DDPM/configs/cifar10_saliency_unlearn.yml:
+      # n_iters 1000, Adam lr 1e-4, batch 128, grad_clip 1.0; README --alpha 1e-3). Retain batch drawn in every variant.
+      train: {steps: 1000, lr: 1.0e-4, batch_size: 128, draw_retain: true}
     variant_overrides:
+      R: {preserver: {alpha: 1.0e-3}}                                                   # D10
+      P: {preserver: {mu: 1.0}}   # PLACEHOLDER: replace by `--calibrate_mu` output (mu_calibration.json, brief 3.1)
       B: {preserver: {lambda: 2.0, k: 32, percentiles: [5, 95], infinity_scale: 20}}   # DECISIONS D6
     methods:
       rl: {overrides: {method: {name: rl}}, extra_tags: {B: [ablation_ddpm]}}
       salun: {overrides: {method: {name: salun}}}
-      semu: {overrides: {method: {name: semu}}}
+      semu:
+        overrides: {method: {name: semu}}
+        entrypoint:   # not wired yet (settings/ddpm/run.py METHODS["semu"])
+          train: "python -m exp.stub train --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
+          eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"
+          merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
 
   sd:
     cluster: athena
@@ -168,6 +184,10 @@ secondary:
     eval_shards: 2
     table_tags: [neighbour]
     overrides: {neighbour: {enabled: true}}   # TODO: neighbour concepts/classes per setting
+    entrypoint:   # not wired for ddpm yet; sd/flux use their default stubs anyway
+      train: "python -m exp.stub train --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
+      eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"
+      merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
 
   - name: ddpm_ablation
     kind: ablation
@@ -181,14 +201,14 @@ secondary:
     priority: P1
     stages: [train, eval, merge]
     table_tags: [ablation_ddpm]
-    row_overrides:                # TODO: align keys with the DDPM plugin once wired
+    row_overrides:                # keys = settings/ddpm/run.py preserver options
       "abl:lam0": {preserver: {lambda: 0.0}}
       "abl:restricted": {preserver: {lambda: 0.0, restrict_to_forget_subspace: true}}
-      "abl:ia_only": {preserver: {use_projection: false}}
-      "abl:cemb_only": {preserver: {targets: [cemb.dense.1]}}
-      "abl:svd_only": {preserver: {use_interval: false, lambda: 10.0}}
-      "abl:centre_only": {preserver: {terms: [centre]}}
-      "abl:width_only": {preserver: {terms: [width]}}
+      "abl:ia_only": {preserver: {skip_svd: true}}                   # intervals on raw activations, no SVD
+      "abl:cemb_only": {preserver: {targets: [cemb.dense.1]}}       # protected AND trained: cemb.dense.1 only
+      "abl:svd_only": {preserver: {skip_interval: true, lambda: 10.0}}
+      "abl:centre_only": {preserver: {interval_mode: centre_only}}
+      "abl:width_only": {preserver: {interval_mode: width_only}}
 
   - name: ddpm_ablation_p2
     kind: ablation
@@ -203,7 +223,23 @@ secondary:
     stages: [train, eval, merge]
     table_tags: [ablation_ddpm]
     row_overrides:
-      "abl:uniform": {preserver: {adaptive: false}}
+      "abl:uniform": {preserver: {uniform_margin: true}}
+
+  # DECISIONS D11: paper-recipe reproduction (R1 gate, Table 1/2 compatibility). Exactly the
+  # DDPM/ablation_regions.py recipe: RL, 3000 steps, lr 1e-4, alpha 0, B lambda 2, no retain draws.
+  - name: ddpm_repro
+    kind: repro
+    settings: [ddpm]
+    methods: [rl]
+    variants: [B]
+    base_variant: B
+    seeds: [0]
+    job_id: "{setting}.repro.{variant}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: []
+    overrides: {train: {steps: 3000, lr: 1.0e-4, batch_size: 128, draw_retain: false}, preserver: {lambda: 2.0}}
 
   - name: analyses
     kind: analysis
@@ -231,3 +267,7 @@ secondary:
     cost_gpu_h: 2.0
     table_tags: []
     overrides: {analysis: {name: lambda_sweep_drift}}
+    entrypoint:   # not wired for ddpm yet; sd/flux use their default stubs anyway
+      train: "python -m exp.stub train --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
+      eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"
+      merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
