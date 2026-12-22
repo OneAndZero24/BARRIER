@@ -9,26 +9,25 @@ _Last update: 2026-12-22 12:30 CET_
 
 **Deadlines (D17):** most results by **Jan 12** → snapshots Jan 14 (abstract) → Jan 18 → **hard: Jan 22 paper submission** (fallback). Milestone A = all seed-0 R/B + DDPM grids, ASAP.
 
-## Done
-- Read the brief, cookbook, post-rebuttal tex, OpenReview thread, the human's ICML plan, and all branch diffs.
-- Archive: bundle + LFS tar on the Mac (`~/barrier-archive/`) and Athena (`/net/pr2/projects/plgrid/plggtriplane/miksa/archive/`, sha256 OK). 6 `archive/*` tags + `archive/main-pre-icml` pushed.
-- `main` (only branch on GitHub; old branches archived as tags, D20): salvage merged; core sha256 test; `barrier_plugin/` (R/P/B preservers, μ calibration, on-disk RunLogger replacing wandb); `exp/` tooling (registry 202 jobs, launch/status/collect/tables, empty tables). 49 tests pass.
-- Method choices D10 (survey in BASELINES_SURVEY.md).
+## Done (2026-12-22)
+- Archive + repo cleanup (D7, D20). `main` is the only branch.
+- All adapters merged and wired into exp/plan.yaml (no stub entrypoints left; 183 tests pass): DDPM RL/SalUn/SEMU (+grids, calibration, ablations), SD ESD/SalUn/AdvUnlearn/repro, SD+Flux sharded eval, Flux EA/ESD/SalUn-port/repro, attacks (STEREO UD/CCE/RAB + Flux transfer), CIFAR-100 neighbour, angles, drift, overhead.
+- Envs: Athena ddpm (TF-GPU ok) + sd; Helios flux. FLUX.1-dev downloaded. DDPM assets staged on Athena: CIFAR-10/100, FID ref (4500), RN34 (95% test acc), SD v1.4 ckpt.
+- Findings → D21 (paper Table 3 CCE attacked base SD), D22 (SD first-batch quirk), D23 (LMS-100, per-prompt seeds, NudeNet mapping, old FID feature=64), D24 (Flux recipe = nsfw objective, 500 steps).
 
-## Cluster facts
-- Athena: login01, $SCRATCH=/net/tscratch/people/plgmiksa, account plgunhype-gpu-a100; grant 50k h, 30.2k used → **~19.8k A100-h left** (ends 2027-02-28). 24/48 nodes in `fail` state on 2026-12-22.
-- Helios: login01, $SCRATCH=/net/scratch/hscra/plgrid/plgmiksa, account plgunhype-gpu-gh200; grant 100k h, 89.8k used → **~10.2k GH200-h left** (group-shared).
-
-## Blockers
-None. HF token installed on both clusters 2026-12-22 (token files only, chmod 600; FLUX.1-dev access verified).
+## Capacity (D25)
+Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
 
 ## Running
-- Env build Helios (flux, aarch64): subagent.
-- Env build Athena (ddpm + TF-GPU evaluator, sd): subagent.
-- SD near/far prompt-list drafting (opencode/glm) → needs review before pre-registration.
+- Athena plgrid-now 3653625: DDPM nearest-class measurement (pre-registration) + sampling throughput benchmark. Next in the plgrid-now feeder: SD 800+800 nsfw sets (2 shards).
+- Helios 28531251/28531255: Flux nsfw / not-nsfw 800+800 regeneration (starts ~02:20).
+- Agents: Helios DDPM/SD envs + FID equivalence; checkpoint-contract unification (train → eval e2e tests).
+
+## Blockers
+None from the human. Capacity is the constraint (above).
 
 ## Budget
-~0 GPU-h used (env smoke tests only).
+~3 GPU-h used (env smoke tests, assets). Grants: Athena ~19.8k, Helios ~10.2k (group-shared). Planned core: ~1,490 GPU-h (exp/registry.py).
 
 ## Next actions
 0. (after all adapters merge) Rewrite README.md: short and simple, same style/authors as the old one, only what's needed (what BARRIER is, repo layout, env setup per cluster, reproduce a table: launch → collect → tables, where results live). Old long README stays reachable via the archive tags.
