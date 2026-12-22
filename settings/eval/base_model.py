@@ -32,7 +32,9 @@ _SHA_MEMO: dict = {}
 
 
 def _sha_cache_dir() -> Path:
-    return Path(os.environ.get("BARRIER_EVAL_CACHE") or Path.home() / ".cache" / "barrier") / "sha256"
+    base = os.environ.get("BARRIER_EVAL_CACHE") or (
+        Path(os.environ["SCRATCH"]) / ".cache" / "barrier" if os.environ.get("SCRATCH") else Path.home() / ".cache" / "barrier")
+    return Path(base) / "sha256"
 
 
 def file_sha256(path) -> str:
