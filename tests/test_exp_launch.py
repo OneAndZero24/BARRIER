@@ -164,7 +164,12 @@ def test_dependency_waits_when_missing(tmp_path, by_id, fake_sbatch):
 
 
 def test_stub_entrypoints_not_submitted(tmp_path, by_id, fake_sbatch):
-    job = by_id["sd.esdu.B.s1"]
+    import dataclasses
+    base = by_id["sd.esdu.B.s1"]   # every plan job is wired now: build a synthetic stub job from a real one
+    stub = {k: v.replace("python -m settings.sd.train", "python -m exp.stub train")
+                 .replace("python -m settings.sd.eval", "python -m exp.stub eval") for k, v in base.entrypoint.items()}
+    job = dataclasses.replace(base, entrypoint=stub)
+    assert all("exp.stub" in v for v in job.entrypoint.values())
     L = _launcher(tmp_path)
     L.allow_stub = False
     rep = L.launch([job], [job])

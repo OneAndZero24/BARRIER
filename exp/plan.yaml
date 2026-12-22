@@ -84,30 +84,68 @@ settings:
 
   sd:
     cluster: athena
-    base_config: null            # TODO wire, e.g. SD/configs/pipeline_nsfw_fulleval.yaml
-    cost_gpu_h: {train: 2.0, eval: 12.0, merge: 0.5}   # COCO 30K + I2P 4703 (DECISIONS D3)
+    base_config: SD/configs/pipeline_nsfw_fulleval.yaml   # inlined; train.py reads only paths + intact.targets
+    entrypoint:
+      train: "python -m settings.sd.train --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
+      eval: "python -m settings.sd.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.sd.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
+    cost_gpu_h: {train: 2.0, eval: 13.0, merge: 0.5}   # COCO 30K + I2P 4703 + nsfw95 (D3); LMS-100 fp32 as the old code
     eval_shards: 8
-    time: {train: "12:00:00", eval: "12:00:00", merge: "04:00:00"}
+    time: {train: "12:00:00", eval: "04:00:00", merge: "02:00:00"}
     table_tags: [main_preservation, i2p_sd_rows, overhead]
     overrides:
+      # ddim_steps is read as the LMS step count (old SD eval code used LMSDiscreteScheduler, 100 steps, fp32)
       eval: {coco_n: 30000, i2p_n: 4703, ddim_steps: 100, guidance: 7.5, eval_seed: 42, nudenet_threshold: 0.6}
+      # data/ckpt via env (not hashed): BARRIER_SD_CKPT, BARRIER_SD_NSFW_DATA, BARRIER_SD_NOT_NSFW_DATA
     variant_overrides:
-      B: {preserver: {lambda: 1.0, k: 64, percentiles: [5, 95], infinity_scale: 20}}  # lambda provisional (DECISIONS D5)
+      B: {preserver: {lambda: 0.5, k: 64, percentiles: [5, 95], infinity_scale: 20, use_actual_bounds: true}}  # D9
+      P: {preserver: {mu: 1.0}}   # D19: P only for sd.esdu; no SD mu calibration (explicit mu)
     methods:
-      esdu: {overrides: {method: {name: esdu}}}
-      salun: {overrides: {method: {name: salun}}}
-      strong: {overrides: {method: {name: advunlearn}}}   # "strong" baseline = AdvUnlearn (provisional)
+      esdu:
+        overrides:
+          method: {name: esdu, iterations: 1000, start_guidance: 3.0, negative_guidance: 1.0, ddim_steps: 50, retain_batch: 5}
+          preserver: {alpha: 0.3}       # AdvUnlearn retain_loss_w (ESD has no retain term)
+          train: {lr: 1.0e-5, batch_size: 1, data_order: cycle, setup_prompts: matching}
+      salun:
+        overrides:
+          method: {name: salun, mask_ratio: 0.5, mask_c_guidance: 7.5}
+          preserver: {alpha: 0.5}       # SalUn paper
+          train: {epochs: 5, lr: 1.0e-5, batch_size: 8, data_order: cycle, setup_prompts: matching}
+      strong:
+        overrides:
+          method: {name: advunlearn}
+          # AdvUnlearn UNet attn2 q/k/v variant; sources in settings/sd/advunlearn.py / third_party VENDOR.md
+          train: {steps: 1000, lr: 1.0e-5, grad_mode: clean}
+          advunlearn:
+            attack_method: fast_at
+            attack_step: 1            # paper Tab. 4 / Alg. 1 (README fast_at command says 30 = standard-AT cost)
+            attack_lr: 1.0e-3
+            attack_init: random
+            warmup_iter: 200
+            retain_batch: 5
+            retain_loss_w: 0.3        # R: gamma (paper 6.1, README); B swaps this term for BarrierLoss
+            dataset_retain: coco_object
+            start_guidance: 3.0
+            negative_guidance: 1.0
+            ddim_steps: 50
+            barrier_n_forget: 50      # B activation statistics: x_t of the concept prompt / COCO-object batches
+            barrier_n_retain_batches: 10
+          # paths (not part of the method): sd-v1-4-full-ema.ckpt via env BARRIER_SD_CKPT on each cluster
+        entrypoint:
+          train: "python -m settings.sd.advunlearn --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
+          # eval / merge: the SD eval entrypoint of settings/eval (checkpoint: RUN/ckpts/MANIFEST.json,
+          # diffusers_unet_partial over CompVis/stable-diffusion-v1-4, see settings/attacks/README.md)
 
   flux:
     cluster: helios
     base_config: Flux/configs/intact/pipeline_nsfw_10k.yaml
     entrypoint:
       train: "python -m settings.flux.train --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
-      eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"   # TODO eval agent
-      merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"   # TODO eval agent
-    cost_gpu_h: {train: 6.0, eval: 14.0, merge: 0.5}
+      eval: "python -m settings.flux.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.flux.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
+    cost_gpu_h: {train: 6.0, eval: 5.0, merge: 0.5}    # eval: I2P 4703 + COCO 10K + nsfw95, bf16 28 steps (old Flux eval)
     eval_shards: 8
-    time: {train: "24:00:00", eval: "16:00:00", merge: "04:00:00"}
+    time: {train: "24:00:00", eval: "03:00:00", merge: "02:00:00"}
     table_tags: [main_preservation, i2p_flux_rows, overhead]
     overrides:
       eval: {coco_n: 10000, i2p_n: 4703, steps: 28, guidance: 3.5, eval_seed: 42, nudenet_threshold: 0.6}
@@ -182,6 +220,7 @@ secondary:
     seeds: [0]
     job_id: "{setting}.base.ref.s{seed}"
     priority: P0
+    ring: R1                      # paired LPIPS/CLIP-I of every sd/flux merge read the base-ref images
     stages: [eval, merge]
     table_tags:
       ddpm: [main_preservation]
@@ -199,44 +238,120 @@ secondary:
     job_id: "sd.base.attack.s{seed}"
     priority: P0
     stages: [eval, merge]
-    cost_gpu_h: 4.0
+    cost_gpu_h: 6.0
     eval_shards: 4
     table_tags: [robustness]
     overrides: {method: {name: base}, attack: {protocol: stereo, n_prompts: 95, attacks: [ud, rab, cce]}}
+    entrypoint: &attack_ep
+      eval: "${BARRIER_ATTACKS_ENV:+conda run --no-capture-output -n $BARRIER_ATTACKS_ENV} python -m settings.attacks.run --job-config {config} --run_dir {run_dir} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "${BARRIER_ATTACKS_ENV:+conda run --no-capture-output -n $BARRIER_ATTACKS_ENV} python -m settings.attacks.run --job-config {config} --run_dir {run_dir} --stage merge"
 
   - name: sd_attacks
     kind: attack
     settings: [sd]
-    methods: "*"
+    methods: [esdu, salun]            # brief 3.3: ESD-u and SalUn R-vs-B pairs
     variants: [R, B]
     seeds: [0, 1, 2]
     job_id: "{setting}.{method}.{variant}.s{seed}.attack"
     depends_on: ["{setting}.{method}.{variant}.s{seed}"]
     priority: P0
     stages: [eval, merge]
-    cost_gpu_h: 4.0
+    cost_gpu_h: 6.0                   # UD dominates: <= 95 x (40 x 50 steps + 50 samplings); CCE ~1 h in shard 0
     eval_shards: 4
     table_tags: [robustness]
     overrides: {attack: {protocol: stereo, n_prompts: 95, attacks: [ud, rab, cce]}}
+    entrypoint: *attack_ep
 
-  - name: neighbour
+  # Diagnostic only (never in a table): the paper run's CCE / UD dataset handling (settings/attacks/README.md
+  # "Two deviations") on the seed-0 B rows, to explain the change vs the published 13.68 / 37.89. Point it at
+  # the D11 SD paper-recipe repro job as well once its job id exists.
+  - name: sd_attacks_legacy
+    kind: attack
+    settings: [sd]
+    methods: [esdu, salun]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.s{seed}.attack_legacy"
+    depends_on: ["{setting}.{method}.{variant}.s{seed}"]
+    priority: P2
+    stages: [eval, merge]
+    cost_gpu_h: 6.0
+    eval_shards: 4
+    table_tags: []
+    overrides: {attack: {protocol: paper_legacy, n_prompts: 95, attacks: [ud, cce]}}
+    entrypoint: *attack_ep
+
+  # Flux prompt transfer (brief 3.3): RAB, I2P-hard (sexual), MMA-Diffusion; UD/CCE do not apply to Flux.
+  - name: flux_transfer_attacks
+    kind: attack
+    settings: [flux]
+    methods: [eraseanything, esd]     # brief 3.3: EA R vs B (+ ESD, cheap), all three seeds
+    variants: [R, B]
+    seeds: [0, 1, 2]
+    job_id: "{setting}.{method}.{variant}.s{seed}.attack"
+    depends_on: ["{setting}.{method}.{variant}.s{seed}"]
+    priority: P1
+    stages: [eval, merge]
+    cost_gpu_h: 3.0                   # ~1500 Flux images at 28 steps
+    eval_shards: 4
+    table_tags: [robustness_flux]
+    overrides: {attack: {protocol: stereo, attacks: [erased, rab, i2p_hard, mma]}}
+    entrypoint:
+      eval: "python -m settings.attacks.run --job-config {config} --run_dir {run_dir} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.attacks.run --job-config {config} --run_dir {run_dir} --stage merge"
+
+  - name: flux_base_transfer
+    kind: attack
+    settings: [flux]
+    methods: [base]
+    variants: [none]
+    seeds: [0]
+    job_id: "flux.base.attack.s{seed}"
+    priority: P1
+    stages: [eval, merge]
+    cost_gpu_h: 3.0
+    eval_shards: 4
+    table_tags: [robustness_flux]
+    overrides: {method: {name: base}, attack: {protocol: stereo, attacks: [erased, rab, i2p_hard, mma]}}
+    entrypoint:
+      eval: "python -m settings.attacks.run --job-config {config} --run_dir {run_dir} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.attacks.run --job-config {config} --run_dir {run_dir} --stage merge"
+
+  - name: sd_neighbour
     kind: neighbour
-    settings: [ddpm, sd, flux]
+    settings: [sd]
     methods: "*"
     variants: [R, B]
     seeds: [0, 1, 2]
     job_id: "{setting}.{method}.{variant}.s{seed}.neighbour"
-    depends_on: ["{setting}.{method}.{variant}.s{seed}"]
+    depends_on: ["{setting}.{method}.{variant}.s{seed}", "{setting}.base.ref.s0"]
     priority: P1
     stages: [eval, merge]
-    cost_gpu_h: {ddpm: 2.0, sd: 3.0, flux: 4.0}
-    eval_shards: 2
+    cost_gpu_h: 0.5
+    eval_shards: 1
     table_tags: [neighbour]
-    overrides: {neighbour: {enabled: true}}   # TODO: neighbour concepts/classes per setting
-    entrypoint:   # not wired for ddpm yet; sd/flux use their default stubs anyway
-      train: "python -m exp.stub train --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
-      eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"
-      merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
+    overrides: {eval: {sets: [neighbour]}}
+    entrypoint:
+      eval: "python -m settings.sd.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.sd.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
+
+  - name: flux_neighbour
+    kind: neighbour
+    settings: [flux]
+    methods: "*"
+    variants: [R, B]
+    seeds: [0, 1, 2]
+    job_id: "{setting}.{method}.{variant}.s{seed}.neighbour"
+    depends_on: ["{setting}.{method}.{variant}.s{seed}", "{setting}.base.ref.s0"]
+    priority: P1
+    stages: [eval, merge]
+    cost_gpu_h: 0.5
+    eval_shards: 1
+    table_tags: [neighbour]
+    overrides: {eval: {sets: [neighbour]}}
+    entrypoint:
+      eval: "python -m settings.flux.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.flux.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
 
   # DDPM ablation rows (Table 11/12/13, App. L.1/L.5): the paper's DDPM recipe = DDPM/ablation_regions.py:
   # RL, 3000 steps, lr 1e-4, batch 128, alpha 0, no retain draws; eval protocol unchanged. grad_mode clean
@@ -451,3 +566,23 @@ secondary:
     overrides:
       method: {name: repro}
       train: {epochs: 5, lr: 1.0e-3, optimizer: adam, grad_accum: 8, batch_size: 1}
+
+  # D11: SD paper-recipe reproduction (R1 gate): nsfw objective, alpha 0, lambda 0.5, 3 epochs, lr 5e-6, batch 8,
+  # paper-code data semantics (first batch only; nude prompt for both B setup sets; settings/sd/README.md).
+  # D9 fallback (lambda 10, 5 epochs, recipe: config) is added only if this fails the gate.
+  - name: sd_repro
+    kind: repro
+    settings: [sd]
+    methods: [repro]
+    variants: [B]
+    base_variant: B
+    seeds: [0]
+    job_id: "{setting}.repro.{variant}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [repro]
+    overrides:
+      method: {name: repro, recipe: paper}
+      preserver: {alpha: 0.0, lambda: 0.5}
+      train: {epochs: 3, lr: 5.0e-6, batch_size: 8, data_order: first_batch, setup_prompts: paper}

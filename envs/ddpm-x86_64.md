@@ -60,3 +60,15 @@ Build scripts used: `envs/athena_build/` (mirrors `$SCRATCH/envbuild/`): `{commo
   `results/cifar10/forget/result.csv` relative to CWD; `compute_fid_full.py` does not.
 - Two parallel `conda create` runs sharing `CONDA_PKGS_DIRS` race (InvalidArchiveError); create sequentially.
 - `opencv-python-headless` instead of `opencv-python` (no libGL on compute nodes).
+
+## Assets staged on Athena (`$SCRATCH/assets/ddpm/`)
+- `data/cifar-10-batches-py`, `data/cifar-100-python` (torchvision layout; use `--data_path $SCRATCH/assets/ddpm/data`).
+- `cifar10_without_label_0/` — FID reference, 4500 PNGs (`save_base_dataset.py --dataset cifar10 --label_to_forget 0`, default 500/class).
+- `cifar10_resnet34.pth` — `train_classifier.py --dataset cifar10 --img_size 224` (repo defaults: 10 ep, Adam lr 1e-5, bs 128);
+  test acc 95 % (script prints integer %), job 3653593, 16.6 min on 1 A100.
+- `$SCRATCH/assets/tf_fid/classify_image_graph_def.pb` — Inception graph cached for `evaluator.py`.
+
+## Smoke test (job 3653593 / 3653541)
+DDPM.pth (list of 4, `states[0]` DataParallel keys) loads strict into `Conditional_Model` (cifar10_intact.yml);
+16 samples with 20-step generalized sampler in 1.2 s; TF sees `/physical_device:GPU:0`; `compute_fid_full.py` on
+64 vs 64 random PNGs: FID 21.36 (matches in-process); `tests/test_core_untouched.py tests/test_preservers.py`: 5 passed.
