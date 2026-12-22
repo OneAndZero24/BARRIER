@@ -46,3 +46,6 @@ if [ -n "${HF_TOKEN:-}" ]; then
 else
     echo "[activate_flux_helios] HF token: not found (gated FLUX.1-dev downloads will fail)" >&2
 fi
+
+# D26: FLUX.1-dev snapshot used for training, eval and base references (checked at merge)
+export BARRIER_FLUX_REVISION="${BARRIER_FLUX_REVISION:-45d95c497444bbaebe766e1528792fc9158c0c3a}"
