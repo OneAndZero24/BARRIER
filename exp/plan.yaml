@@ -16,7 +16,7 @@ version: 1
 seeds: [0, 1, 2]
 variants: [R, P, B]
 setting_order: [ddpm, sd, flux, cls]
-kind_order: [main, repro, ref, attack, neighbour, ablation, analysis]
+kind_order: [main, ref, attack, neighbour, ablation, analysis]
 r1_methods: [ddpm.rl, sd.esdu, flux.eraseanything]
 priority:
   main_RB: P0
@@ -53,13 +53,14 @@ settings:
       eval: {fid_n_per_class: 5000, ua_n: 500, ra_n_per_class: 500, cond_scale: 2.0, eval_seed: 1234}
       # D10: RL / SalUn with the SalUn codebase recipe (DDPM/configs/cifar10_saliency_unlearn.yml:
       # n_iters 1000, Adam lr 1e-4, batch 128, grad_clip 1.0; README --alpha 1e-3). Retain batch drawn in every variant.
-      train: {steps: 1000, lr: 1.0e-4, batch_size: 128, draw_retain: true}
+      # grad_mode clean (every campaign job): all grads cleared each step, clip over the trained set
+      train: {steps: 1000, lr: 1.0e-4, batch_size: 128, draw_retain: true, grad_mode: clean}
     variant_overrides:
       R: {preserver: {alpha: 1.0e-3}}                                                   # D10
       P: {preserver: {mu: 1.0}}   # PLACEHOLDER: replace by `--calibrate_mu` output (mu_calibration.json, brief 3.1)
       B: {preserver: {lambda: 2.0, k: 32, percentiles: [5, 95], infinity_scale: 20}}   # DECISIONS D6
     methods:
-      rl: {overrides: {method: {name: rl}}, extra_tags: {B: [ablation_ddpm]}}
+      rl: {overrides: {method: {name: rl}}}
       salun: {overrides: {method: {name: salun}}}
       semu:
         overrides: {method: {name: semu}}
@@ -189,26 +190,84 @@ secondary:
       eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"
       merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"
 
+  # DDPM ablation rows (Table 11/12/13, App. L.1/L.5): the paper's DDPM recipe = DDPM/ablation_regions.py:
+  # RL, 3000 steps, lr 1e-4, batch 128, alpha 0, no retain draws; eval protocol unchanged. grad_mode clean
+  # (the published grad-accumulation quirk is measured only by ddpm.repro_legacy.B.s0).
+  # Row keys = settings/ddpm/run.py options. lambda=2 seed 0 IS the D11 reproduction job (ddpm.repro.B.s0).
   - name: ddpm_ablation
     kind: ablation
     settings: [ddpm]
     methods: [rl]
     variants: [B]
     base_variant: B
-    rows: ["abl:lam0", "abl:restricted", "abl:ia_only", "abl:cemb_only", "abl:svd_only", "abl:centre_only", "abl:width_only"]
+    rows: ["abl:lam1", "abl:lam0", "abl:restricted", "abl:ia_only", "abl:svd_only", "abl:cemb_only", "abl:centre_only", "abl:width_only"]
     seeds: [0, 1, 2]
     job_id: "{setting}.{method}.{row_slug}.s{seed}"
     priority: P1
     stages: [train, eval, merge]
     table_tags: [ablation_ddpm]
-    row_overrides:                # keys = settings/ddpm/run.py preserver options
-      "abl:lam0": {preserver: {lambda: 0.0}}
+    overrides: &ddpm_paper_recipe
+      method: {name: rl}
+      train: {steps: 3000, lr: 1.0e-4, batch_size: 128, draw_retain: false, grad_mode: clean}
+      preserver: {alpha: 0.0, lambda: 2.0}
+    row_overrides:
+      "abl:lam1": {preserver: {lambda: 1.0}}
+      "abl:lam0": {preserver: {lambda: 0.0}}                         # no protection, all 17 modules trained
       "abl:restricted": {preserver: {lambda: 0.0, restrict_to_forget_subspace: true}}
-      "abl:ia_only": {preserver: {skip_svd: true}}                   # intervals on raw activations, no SVD
-      "abl:cemb_only": {preserver: {targets: [cemb.dense.1]}}       # protected AND trained: cemb.dense.1 only
-      "abl:svd_only": {preserver: {skip_interval: true, lambda: 10.0}}
-      "abl:centre_only": {preserver: {interval_mode: centre_only}}
+      "abl:ia_only": {preserver: {skip_svd: true}}                   # intervals on raw activations (no projection), lambda 2
+      "abl:svd_only": {preserver: {skip_interval: true, lambda: 10.0}}   # L_mean + L_res only, lambda 10 (App. L.5)
+      "abl:cemb_only": {preserver: {variant: none, targets: [cemb.dense.1]}}   # train cemb.dense.1 only, no protection
+      "abl:centre_only": {preserver: {interval_mode: centre_only}}   # core INTERVAL_MODES
       "abl:width_only": {preserver: {interval_mode: width_only}}
+
+  - name: ddpm_ablation_lam2
+    kind: ablation
+    settings: [ddpm]
+    methods: [rl]
+    variants: [B]
+    base_variant: B
+    rows: ["abl:lam2"]
+    seeds: [1, 2]                 # seed 0 = ddpm.repro.B.s0 below (one run, both tags)
+    job_id: "{setting}.{method}.{row_slug}.s{seed}"
+    priority: P1
+    stages: [train, eval, merge]
+    table_tags: [ablation_ddpm, repro]
+    overrides: *ddpm_paper_recipe
+
+  # DECISIONS D11: paper-recipe reproduction (R1 gate, Table 1/2 compatibility) == ablation row abl:lam2, seed 0.
+  - name: ddpm_repro
+    kind: ablation
+    settings: [ddpm]
+    methods: [rl]
+    variants: [B]
+    base_variant: B
+    rows: ["abl:lam2"]
+    seeds: [0]
+    job_id: "{setting}.repro.{variant}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [ablation_ddpm, repro]
+    overrides: *ddpm_paper_recipe
+
+  # Diagnostic: ddpm.repro.B.s0 with the published gradient semantics (grad_mode paper: clip over
+  # model.parameters(), frozen grads accumulate). Compares against the published numbers; no table.
+  - name: ddpm_repro_legacy
+    kind: repro
+    settings: [ddpm]
+    methods: [rl]
+    variants: [B]
+    base_variant: B
+    seeds: [0]
+    job_id: "{setting}.repro_legacy.{variant}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [repro]
+    overrides:
+      method: {name: rl}
+      train: {steps: 3000, lr: 1.0e-4, batch_size: 128, draw_retain: false, grad_mode: paper}
+      preserver: {alpha: 0.0, lambda: 2.0}
 
   - name: ddpm_ablation_p2
     kind: ablation
@@ -222,24 +281,9 @@ secondary:
     priority: P2
     stages: [train, eval, merge]
     table_tags: [ablation_ddpm]
+    overrides: *ddpm_paper_recipe
     row_overrides:
       "abl:uniform": {preserver: {uniform_margin: true}}
-
-  # DECISIONS D11: paper-recipe reproduction (R1 gate, Table 1/2 compatibility). Exactly the
-  # DDPM/ablation_regions.py recipe: RL, 3000 steps, lr 1e-4, alpha 0, B lambda 2, no retain draws.
-  - name: ddpm_repro
-    kind: repro
-    settings: [ddpm]
-    methods: [rl]
-    variants: [B]
-    base_variant: B
-    seeds: [0]
-    job_id: "{setting}.repro.{variant}.s{seed}"
-    priority: P0
-    ring: R1
-    stages: [train, eval, merge]
-    table_tags: []
-    overrides: {train: {steps: 3000, lr: 1.0e-4, batch_size: 128, draw_retain: false}, preserver: {lambda: 2.0}}
 
   - name: analyses
     kind: analysis

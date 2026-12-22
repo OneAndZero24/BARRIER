@@ -76,6 +76,7 @@ DEFAULT_BASE_CONFIG = "DDPM/configs/pipeline_fulleval.yaml"
 CIFAR10_CLASSES = ("airplane", "automobile", "bird", "cat", "deer",
                    "dog", "frog", "horse", "ship", "truck")
 VARIANTS = ("R", "P", "B", "none")
+GRAD_MODES = ("clean", "paper")
 # Method registry. ``semu`` is reserved: add its forget step / grad hook here
 # (e.g. {"mask": False, "forget": "semu", ...}) when the SEMU port lands.
 METHODS = {
@@ -111,7 +112,7 @@ DEFAULTS: Dict[str, Any] = {
     "include_mean": True, "include_res": True, "include_db": False,
     "skip_svd": False, "skip_interval": False, "uniform_margin": False,
     "restrict_to_forget_subspace": False, "restrict_keep_bias": False,
-    "draw_retain": True, "mask_ratio": 0.5, "log_freq": 100,
+    "draw_retain": True, "grad_mode": "clean", "mask_ratio": 0.5, "log_freq": 100,
     "eval_seed": 1234, "eval_n_clf": 500, "eval_n_fid": 5000, "cond_scale": None,
     "per_class_fid": False, "per_class_ref_root": None,
 }
@@ -168,6 +169,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="with --restrict_to_forget_subspace: let biases train (default: frozen)")
     ap.add_argument("--no_draw_retain", dest="draw_retain", action="store_false",
                     help="do not draw the retain batch/noise/t (exact DDPM/ablation_regions.py RNG stream; only valid with variant != R)")
+    ap.add_argument("--grad_mode", choices=GRAD_MODES,
+                    help="paper: rl_unlearn_steps semantics (clip over model.parameters(), frozen grads accumulate); "
+                         "clean: clear all grads each step, clip over the trainable set only")
     ap.add_argument("--mask_ratio", type=float)
     ap.add_argument("--log_freq", type=int)
     ap.add_argument("--eval_seed", type=int)
@@ -234,7 +238,8 @@ def _opts_from_job_config(resolved: dict) -> dict:
         out["lower_percentile"], out["upper_percentile"] = lo / scale, hi / scale
     tr = c.get("train") or {}
     for k, dest in {"steps": "n_iters", "n_iters": "n_iters", "lr": "lr", "batch_size": "batch_size",
-                    "draw_retain": "draw_retain", "log_freq": "log_freq", "mask_ratio": "mask_ratio"}.items():
+                    "draw_retain": "draw_retain", "grad_mode": "grad_mode", "log_freq": "log_freq",
+                    "mask_ratio": "mask_ratio"}.items():
         if k in tr:
             out[dest] = tr[k]
     ev = c.get("eval") or {}
@@ -305,6 +310,8 @@ def resolve_options(argv: Optional[List[str]] = None) -> SimpleNamespace:
         if o.variant != "B":
             raise SystemExit("--restrict_to_forget_subspace needs the B setup (U_forget); use --variant B")
         o.lam = 0.0
+    if o.grad_mode not in GRAD_MODES:
+        raise SystemExit(f"grad_mode must be one of {GRAD_MODES}, got {o.grad_mode!r}")
     if o.variant == "R" and not o.draw_retain:
         raise SystemExit("variant R needs the retain batch (draw_retain must be true)")
     o.cond_scale = float(pipeline_cfg.get("cond_scale", 2.0) if o.cond_scale is None else o.cond_scale)
@@ -678,7 +685,8 @@ def saliency_mask_for_run(o, ctx, trainable_names: List[str]) -> Dict[str, torch
 def unlearn_steps(model, preserver: Preserver, optimizer, criteria, forget_iter, retain_iter,
                   label_to_forget: int, n_iters: int, num_timesteps: int, betas, device, config,
                   grad_clip, *, draw_retain: bool = True, grad_mask=None, projector=None,
-                  log_freq: int = 100, runlog=None, step_offset: int = 0) -> dict:
+                  log_freq: int = 100, runlog=None, step_offset: int = 0,
+                  grad_mode: str = "clean") -> dict:
     """RL forget step + preserver term, one optimizer step per iteration.
 
     With ``draw_retain=False``, ``grad_mask=None``, ``projector=None`` and a
@@ -688,14 +696,19 @@ def unlearn_steps(model, preserver: Preserver, optimizer, criteria, forget_iter,
     in saliency_unlearn's order (remain stage, then forget stage), so the
     global RNG stream is the same for R, P, B and none.
 
-    Clipping / zero_grad follow rl_unlearn_steps exactly: ``optimizer.zero_grad()``
-    clears only the trainable params, and ``clip_grad_norm_`` runs over
-    ``model.parameters()`` (all of them hold grads: nothing is set to
-    requires_grad=False), so the global norm includes the grads that keep
-    accumulating on the frozen params. The SalUn mask (then the subspace
-    projection) is applied after clipping, as in saliency_unlearn.
+    ``grad_mode="paper"``: clipping / zero_grad follow rl_unlearn_steps exactly:
+    ``optimizer.zero_grad()`` clears only the trainable params, and
+    ``clip_grad_norm_`` runs over ``model.parameters()`` (all of them hold
+    grads: nothing is set to requires_grad=False), so the global norm includes
+    the grads that keep accumulating on the frozen params.
+    ``grad_mode="clean"``: every grad is cleared before backward
+    (``model.zero_grad(set_to_none=True)``) and the norm is clipped over
+    the optimizer's (= trainable) params only -- the natural port of SalUn/RL, where the clipped set is
+    the trained set. The SalUn mask (then the subspace projection) is applied
+    after clipping, as in saliency_unlearn.
     """
     D = _ddpm()
+    clip_params = D.ar.grad_clip_params(model, optimizer, grad_mode)  # None = model.parameters()
     model.train()
     t_window = time.time()
     n_classes = config.data.n_classes
@@ -740,9 +753,12 @@ def unlearn_steps(model, preserver: Preserver, optimizer, criteria, forget_iter,
         loss = forget_loss if preserve_loss is None else forget_loss + preserve_loss
 
         optimizer.zero_grad()
+        if clip_params is not None:
+            model.zero_grad(set_to_none=True)
         loss.backward()
         try:
-            gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+            gnorm = torch.nn.utils.clip_grad_norm_(
+                model.parameters() if clip_params is None else clip_params, grad_clip)
         except Exception:
             pass
         if grad_mask is not None:
@@ -754,6 +770,8 @@ def unlearn_steps(model, preserver: Preserver, optimizer, criteria, forget_iter,
         optimizer.step()
         if projector is not None:
             projector.project_params()
+        if clip_params is not None:  # clean: no frozen grad survives the step
+            model.zero_grad(set_to_none=True)
 
         if (step + 1) % log_freq == 0:
             fl, tl = forget_loss.item(), loss.item()
@@ -815,7 +833,8 @@ def run_training(o: SimpleNamespace, ctx, runlog=None, save: bool = True) -> dic
         ctx.model, prep.preserver, prep.optimizer, prep.criteria, prep.forget_iter, prep.retain_iter,
         o.label_to_forget, o.n_iters, ctx.num_timesteps, ctx.betas, ctx.device, ctx.runner_config,
         ctx.runner_config.optim.grad_clip, draw_retain=o.draw_retain, grad_mask=prep.grad_mask,
-        projector=prep.projector, log_freq=o.log_freq, runlog=runlog)
+        projector=prep.projector, log_freq=o.log_freq, runlog=runlog,
+        grad_mode=o.grad_mode)
     wall = time.time() - t0
     peak = torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else None
     desc = prep.preserver.describe(ctx.model)
@@ -826,6 +845,7 @@ def run_training(o: SimpleNamespace, ctx, runlog=None, save: bool = True) -> dic
         "trainable_param_names_sha": desc["trainable_param_names_sha"],
         "setup_wall_s": float(prep.setup_wall), "preserver": desc, "last_log": last,
         "started_at": started, "finished_at": _now(), "draw_retain": bool(o.draw_retain),
+        "grad_mode": o.grad_mode,
         "salun_mask": prep.grad_mask is not None,
         "restrict_to_forget_subspace": bool(o.restrict_to_forget_subspace),
     }
@@ -1080,7 +1100,8 @@ def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
         train = {k: tj.get(k) for k in ("steps", "wall_s", "s_per_step", "peak_mem_gb", "trainable_params",
                                         "trainable_param_names_sha")}
         train.update({"setup_wall_s": tj.get("setup_wall_s"), "preserver": tj.get("preserver"),
-                      "draw_retain": tj.get("draw_retain"), "salun_mask": tj.get("salun_mask"),
+                      "draw_retain": tj.get("draw_retain"), "grad_mode": tj.get("grad_mode"),
+                      "salun_mask": tj.get("salun_mask"),
                       "restrict_to_forget_subspace": tj.get("restrict_to_forget_subspace")})
     ident = job_identity(o)
     env = environment_info()
@@ -1166,7 +1187,7 @@ def run_calibration(o: SimpleNamespace, ctx) -> dict:
         unlearn_steps(m, prep.preserver, prep.optimizer, prep.criteria, prep.forget_iter, prep.retain_iter,
                       o.label_to_forget, 1, ctx.num_timesteps, ctx.betas, ctx.device, ctx.runner_config,
                       ctx.runner_config.optim.grad_clip, draw_retain=True, grad_mask=prep.grad_mask,
-                      log_freq=10 ** 9)
+                      log_freq=10 ** 9, grad_mode=o.grad_mode)
 
     batches = draw_retain_batches(o, sctx, 10)
     res = calibrate_mu(scratch, p_unit, base_step, retain_fn, o.alpha, batches)

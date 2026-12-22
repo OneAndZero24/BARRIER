@@ -22,6 +22,9 @@ def synthetic(tmp_path, by_id):
     root = tmp_path / "results_root"
     for s, (ua, ra, fid) in enumerate(DDPM_RL_B):                       # n = 3
         write_run(root, by_id[f"ddpm.rl.B.s{s}"], {"ua": ua, "ra": ra, "fid": fid}, s_per_step=1.0 + s)
+        # ablation "Full BARRIER (lambda=2)" row = paper recipe; seed 0 is the D11 repro job
+        abl_id = "ddpm.repro.B.s0" if s == 0 else f"ddpm.rl.abl-lam2.s{s}"
+        write_run(root, by_id[abl_id], {"ua": ua, "ra": ra, "fid": fid})
     for s in (0, 1):                                                     # n = 2
         write_run(root, by_id[f"ddpm.salun.B.s{s}"], {"ua": 80.0 + s, "ra": 98.0, "fid": 20.0})
     write_run(root, by_id["ddpm.semu.B.s0"], {"ua": 70.0, "ra": 97.0, "fid": 25.0})   # n = 1
@@ -49,7 +52,7 @@ def test_collect(synthetic, tmp_path):
         df = collect.collect([synthetic])
     msgs = " ".join(str(w.message) for w in rec)
     assert "unreadable JSON" in msgs and "missing" in msgs and "proxy run" in msgs
-    assert len(df) == 3 + 2 + 1 + 3 + 1 + 3
+    assert len(df) == 3 + 3 + 2 + 1 + 3 + 1 + 3  # + 3 ablation lam2 rows
     proxy = df[df.proxy]
     assert len(proxy) == 1 and proxy.iloc[0].table_tags == ""
     assert "metric.fid" in df.columns and "train.s_per_step" in df.columns

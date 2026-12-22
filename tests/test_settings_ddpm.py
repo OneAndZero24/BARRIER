@@ -81,11 +81,12 @@ def _params(model):
 
 
 # --------------------------------------------------------------------------- equivalence
-def test_rl_B_alpha0_bit_identical_to_ablation_regions(env, tmp_path):
+@pytest.mark.parametrize("grad_mode", ["paper", "clean"])
+def test_rl_B_alpha0_bit_identical_to_ablation_regions(env, tmp_path, grad_mode):
     R, D = env["R"], env["D"]
     ar = D.ar
     o = _opts(env, tmp_path / "a", "--method", "rl", "--variant", "B", "--alpha", "0", "--lambda", "2",
-              "--n_iters", "5", "--no_draw_retain")
+              "--n_iters", "5", "--no_draw_retain", "--grad_mode", grad_mode)
     ctx = R.build_context(o)
     R.run_training(o, ctx, save=False)
     ours = _params(ctx.model)
@@ -118,7 +119,7 @@ def test_rl_B_alpha0_bit_identical_to_ablation_regions(env, tmp_path):
     opt = D.get_optimizer(ctx2.runner_config, trainable)
     ar.rl_unlearn_steps(ctx2.model, protection, opt, torch.nn.MSELoss(), forget_iter, 0, 5,
                         ctx2.num_timesteps, ctx2.betas, ctx2.device, ctx2.runner_config,
-                        ctx2.runner_config.optim.grad_clip, log_freq=100)
+                        ctx2.runner_config.optim.grad_clip, log_freq=100, grad_mode=grad_mode)
     ref = _params(ctx2.model)
     assert len(ours) == len(ref)
     assert all(torch.equal(a, b) for a, b in zip(ours, ref))
@@ -320,3 +321,44 @@ def test_calibrate_mu_writes_json(env, tmp_path):
     res = json.loads((rd / "mu_calibration.json").read_text())
     assert res["mu"] > 0 and res["n_batches"] == 10 and res["alpha"] == 1e-3
     assert not (rd / "ckpts" / "ckpt.pth").exists()  # calibration never trains the real run
+
+
+@pytest.mark.parametrize("impl", ["adapter", "ablation_regions"])
+def test_clean_grad_mode_clears_frozen_grads_and_clips_trainable_only(env, tmp_path, monkeypatch, impl):
+    R, D = env["R"], env["D"]
+    o = _opts(env, tmp_path, "--variant", "B", "--n_iters", "2", "--grad_mode", "clean", "--no_draw_retain")
+    ctx = R.build_context(o)
+    prep = R.prepare_training(o, ctx)
+    trainable = {id(p) for p in prep.trainable}
+    assert 0 < len(trainable) < len(list(ctx.model.parameters()))
+    seen = []
+    real = torch.nn.utils.clip_grad_norm_
+
+    def spy(params, max_norm, *a, **k):
+        params = list(params)
+        seen.append({id(p) for p in params})
+        return real(params, max_norm, *a, **k)
+
+    monkeypatch.setattr(torch.nn.utils, "clip_grad_norm_", spy)
+    # stale grads on frozen params (as left by the paper mode) must be cleared
+    for p in ctx.model.parameters():
+        if id(p) not in trainable:
+            p.grad = torch.ones_like(p)
+    if impl == "adapter":
+        R.unlearn_steps(ctx.model, prep.preserver, prep.optimizer, prep.criteria, prep.forget_iter,
+                        prep.retain_iter, 0, 2, ctx.num_timesteps, ctx.betas, ctx.device, ctx.runner_config,
+                        1.0, draw_retain=False, grad_mode="clean")
+    else:
+        D.ar.rl_unlearn_steps(ctx.model, prep.preserver.protection, prep.optimizer, prep.criteria,
+                              prep.forget_iter, 0, 2, ctx.num_timesteps, ctx.betas, ctx.device,
+                              ctx.runner_config, 1.0, grad_mode="clean")
+    assert seen and all(s == trainable for s in seen)
+    for p in ctx.model.parameters():  # frozen grads never survive a clean step
+        if id(p) not in trainable:
+            assert p.grad is None or not p.grad.any()
+    # paper mode: clip over model.parameters() and the frozen grads accumulate
+    seen.clear()
+    D.ar.rl_unlearn_steps(ctx.model, prep.preserver.protection, prep.optimizer, prep.criteria,
+                          prep.forget_iter, 0, 2, ctx.num_timesteps, ctx.betas, ctx.device,
+                          ctx.runner_config, 1.0, grad_mode="paper")
+    assert all(len(s) == len(list(ctx.model.parameters())) for s in seen)

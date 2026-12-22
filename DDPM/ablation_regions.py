@@ -184,6 +184,7 @@ def build_runner_args(cfg, runner_config, seed):
     args.sparse = False
     args.n_samples_per_class = cfg.get("evaluate", {}).get("n_samples_per_class", 500)
     args.classes_to_generate = None
+    args.grad_mode = uc.get("grad_mode", "clean")
     return args
 
 
@@ -398,10 +399,23 @@ def setup_protection(protection, runner, model, forget_loader, remain_loader):
     return time.time() - t0
 
 
+GRAD_MODES = ("clean", "paper")
+
+
+def grad_clip_params(model, optimizer, grad_mode):
+    """Params to clip over: None = model.parameters() ("paper"), else the
+    optimizer's params ("clean"). Shared with runners/diffusion.py."""
+    if grad_mode not in GRAD_MODES:
+        raise ValueError(f"grad_mode must be one of {GRAD_MODES}, got {grad_mode!r}")
+    if grad_mode == "paper":
+        return None
+    return [p for g in optimizer.param_groups for p in g["params"]]
+
+
 def rl_unlearn_steps(
     model, protection, optimizer, criteria, forget_iter, label_to_forget,
     n_iters, num_timesteps, betas, device, config, grad_clip, log_freq=100,
-    runlog=None,
+    runlog=None, grad_mode="clean",
 ):
     """RL forget loss + protection loss, no remain-set loss (paper config with
     alpha = 0).  Mirrors runners/diffusion.intact_unlearn's RL step with the
@@ -409,7 +423,18 @@ def rl_unlearn_steps(
 
     ``runlog`` (optional RunLogger): at the same log_freq points as the stdout
     log (no extra GPU syncs) appends losses, lr, mean step time over the
-    window and CUDA peak memory to <run_dir>/metrics.jsonl."""
+    window and CUDA peak memory to <run_dir>/metrics.jsonl.
+
+    ``grad_mode`` (see GRAD_MODES):
+      "clean"  every grad is cleared before backward and the norm is clipped
+               over the optimizer's (= trainable) params only.
+      "paper"  the published behaviour, bit-exact: optimizer.zero_grad() clears
+               only the trainable params and clip_grad_norm_ runs over
+               model.parameters(); since freeze_non_target_params does not set
+               requires_grad=False, the frozen params' grads accumulate across
+               steps and inflate the clip norm (an implicit, growing damping of
+               the trainable update)."""
+    clip_params = grad_clip_params(model, optimizer, grad_mode)
     model.train()
     t_window = time.time()
     n_classes = config.data.n_classes
@@ -435,12 +460,18 @@ def rl_unlearn_steps(
         loss = forget_loss + protection_loss
 
         optimizer.zero_grad()
+        if grad_mode == "clean":
+            model.zero_grad(set_to_none=True)
         loss.backward()
+        gnorm = None
         try:
-            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+            gnorm = torch.nn.utils.clip_grad_norm_(
+                model.parameters() if clip_params is None else clip_params, grad_clip)
         except Exception:
             pass
         optimizer.step()
+        if grad_mode == "clean":  # no frozen grad survives the step
+            model.zero_grad(set_to_none=True)
 
         if (step + 1) % log_freq == 0:
             fl, pl, tl = forget_loss.item(), protection_loss.item(), loss.item()
@@ -454,6 +485,7 @@ def rl_unlearn_steps(
                     step, (time.time() - t_window) / log_freq,
                     forget_loss=fl, protection_loss=pl, total_loss=tl,
                     lr=optimizer.param_groups[0]["lr"],
+                    grad_norm_preclip=float(gnorm) if gnorm is not None else None,
                 )
                 t_window = time.time()
 
@@ -767,6 +799,10 @@ def main():
              "row and the summarise table)")
     parser.add_argument("--lambda", dest="lam", type=float, default=5.0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--grad_mode", choices=GRAD_MODES, default="clean",
+                        help="clean: clear all grads, clip over the trainable set; "
+                             "paper: published behaviour (clip over model.parameters(), "
+                             "frozen grads accumulate)")
     parser.add_argument("--config", default="configs/pipeline_fulleval.yaml")
     parser.add_argument("--n_iters", type=int, default=3000)
     parser.add_argument("--label_to_forget", type=int, default=0)
@@ -991,7 +1027,7 @@ def main():
         model, protection, optimizer, criteria, forget_iter, label,
         args.n_iters, runner.num_timesteps, runner.betas, device,
         runner_config, runner_config.optim.grad_clip,
-        log_freq=args.log_freq, runlog=runlog,
+        log_freq=args.log_freq, runlog=runlog, grad_mode=args.grad_mode,
     )
     train_wall = time.time() - t0
     peak_mem = (
@@ -1029,6 +1065,7 @@ def main():
         "include_mean": not args.no_include_mean,
         "include_res": not args.no_include_res,
         "lambda": args.lam,
+        "grad_mode": args.grad_mode,
         "base_ckpt_folder": cfg["paths"]["pretrained_ckpt_folder"],
         "results_dir": results_dir,
         "k": k,

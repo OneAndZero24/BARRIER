@@ -158,6 +158,9 @@ def build_runner_args(cfg, runner_config):
     args.negative_guidance = uc.get("negative_guidance", 7.5)
     args.mask_ratio = 0.5
     args.sparse = False
+    # intact_unlearn gradient semantics: "clean" (default) or "paper" (published, see
+    # ablation_regions.rl_unlearn_steps)
+    args.grad_mode = uc.get("grad_mode", "clean")
 
     # Sampling args
     args.n_samples_per_class = cfg.get("evaluate", {}).get("n_samples_per_class", 500)

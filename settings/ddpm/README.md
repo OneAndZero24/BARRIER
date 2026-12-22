@@ -48,11 +48,17 @@ python -m settings.ddpm.run --method rl --variant P --alpha 1e-3 --run_dir /tmp/
 
 `train.draw_retain: false` skips the retain draws. That reproduces the `ablation_regions.py` stream (the D11 paper-recipe job `ddpm.repro.B.s0`).
 
-**Equivalence test** (`tests/test_settings_ddpm.py`): rl / B / alpha 0 / `draw_retain false`, 5 steps. The parameters come out bit-identical to `ablation_regions.rl_unlearn_steps` on an independently built `UnlearnIntervalProtection` with the same seed and data. Other tests check: R/P/B/none trainable sets are identical, `torch.rand` after the loop is identical across variants (rl and salun), fork_rng isolation holds, the mask matches `Diffusion.generate_mask` bitwise, the subspace restriction holds, sharded and unsharded eval samples are bit-identical, and an end-to-end train → eval → merge run is idempotent.
+**Equivalence test** (`tests/test_settings_ddpm.py`): rl / B / alpha 0 / `draw_retain false`, 5 steps, run in both `grad_mode` paper and clean, the same mode on both sides. The parameters come out bit-identical to `ablation_regions.rl_unlearn_steps` on an independently built `UnlearnIntervalProtection` with the same seed and data. Other tests check: R/P/B/none trainable sets are identical, `torch.rand` after the loop is identical across variants (rl and salun), fork_rng isolation holds, the mask matches `Diffusion.generate_mask` bitwise, the subspace restriction holds, sharded and unsharded eval samples are bit-identical, and an end-to-end train → eval → merge run is idempotent.
 
-### Gradient clipping and zero_grad (kept exactly as `rl_unlearn_steps`)
+### Gradient semantics: `train.grad_mode` (`clean` everywhere, `paper` only in `ddpm.repro_legacy.B.s0`)
 
-`freeze_non_target_params` does **not** set `requires_grad=False`, so every parameter receives a gradient. `optimizer.zero_grad()` zeroes only the trainable ones. `clip_grad_norm_(model.parameters(), 1.0)` therefore computes the global norm over all ~35.7M parameters, and that includes the frozen params' grads, which **accumulate across steps** (they're never zeroed). As a result, the clip factor applied to the trainable grads shrinks as training goes on. This acts like a decaying learning rate in the paper recipe. We keep it as is, identically for every variant. The pre-clip norm is logged as `grad_norm_preclip` in `metrics.jsonl`.
+**The published quirk.** `freeze_non_target_params` doesn't set `requires_grad=False`, and `optimizer.zero_grad()` clears only the 17 target modules, while `clip_grad_norm_` runs over all of `model.parameters()`. So the frozen params' grads accumulate across steps and keep inflating the global clip norm. That shrinks every trainable update more and more, an implicit decaying learning rate.
+
+**`clean` (default, all campaign jobs).** Every grad is cleared before backward and after the step, and clipping runs over the trainable set only.
+
+**`paper`.** Reproduces the old behaviour bit-exactly. The same switch exists in `DDPM/ablation_regions.py` (`--grad_mode`), `runners/diffusion.intact_unlearn` (`train.py --grad_mode`, pipeline `unlearn.grad_mode`), and here.
+
+The pre-clip norm is logged as `grad_norm_preclip`.
 
 ### SalUn mask semantics
 
@@ -101,10 +107,25 @@ In `results.json`, `train` carries the extras `preserver`, `setup_wall_s`, `draw
 
 ## Hyper-parameters (exp/plan.yaml, D10/D11)
 
-| | steps | lr | batch | alpha (R) | λ (B) | μ (P) | retain draws |
-|---|---|---|---|---|---|---|---|
-| main rl / salun | 1000 | 1e-4 | 128 | 1e-3 | 2 | 1.0 placeholder → `--calibrate_mu` | yes |
-| `ddpm.repro.B.s0` | 3000 | 1e-4 | 128 | 0 | 2 | – | no |
+| | steps | lr | batch | alpha (R) | λ (B) | μ (P) | retain draws | grad_mode |
+|---|---|---|---|---|---|---|---|---|
+| main rl / salun | 1000 | 1e-4 | 128 | 1e-3 | 2 | 1.0 placeholder → `--calibrate_mu` | yes | clean |
+| ablation rows, `ddpm.repro.B.s0` (= row `abl:lam2`, seed 0) | 3000 | 1e-4 | 128 | 0 | per row | – | no | clean |
+| `ddpm.repro_legacy.B.s0` (diagnostic, no table) | 3000 | 1e-4 | 128 | 0 | 2 | – | no | paper |
+
+**Ablation rows** (paper recipe):
+
+| row | variant / λ | change |
+|---|---|---|
+| `abl:lam2` | B, λ 2 | — |
+| `abl:lam1` | B, λ 1 | — |
+| `abl:lam0` | B, λ 0 | none |
+| `abl:restricted` | B, λ 0 | `--restrict_to_forget_subspace` |
+| `abl:ia_only` | B, λ 2 | `skip_svd` |
+| `abl:svd_only` | B, λ 10 | `skip_interval` |
+| `abl:cemb_only` | none | targets `cemb.dense.1` |
+| `abl:centre_only`, `abl:width_only` | B | core `interval_mode` |
+| `abl:uniform` | B | `uniform_margin` (P2) |
 
 Where the values come from:
 

@@ -23,7 +23,8 @@ def test_main_grid_expanded(jobs, by_id):
     assert (j.setting, j.method, j.variant, j.seed, j.cluster) == ("ddpm", "rl", "B", 0, "athena")
     assert j.stages == ("train", "eval", "merge") and j.eval_shards == 9
     assert j.config["preserver"]["lambda"] == 2.0
-    assert "ablation_ddpm" in j.table_tags
+    assert "ablation_ddpm" not in j.table_tags  # ablation rows use the paper recipe (own jobs)
+    assert j.config["train"]["grad_mode"] == "clean" and j.config["train"]["steps"] == 1000
     assert "{run_dir}" in j.entrypoint["train"] and "{config}" in j.entrypoint["train"] and "{seed}" in j.entrypoint["train"]
     assert by_id["flux.eraseanything.B.s0"].cluster == "helios"
     assert len(j.config_hash) == 12
@@ -42,7 +43,7 @@ def test_job_ids_unique_and_deps_exist(jobs, by_id):
 
 def test_spiral_rings(jobs, by_id):
     r1 = {j.job_id for j in jobs if j.ring == "R1"}
-    explicit_r1 = {"ddpm.repro.B.s0"}  # D11 paper-recipe reproduction: explicit `ring: R1`
+    explicit_r1 = {"ddpm.repro.B.s0", "ddpm.repro_legacy.B.s0"}  # D11 paper-recipe reproduction: explicit `ring: R1`
     assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"} | explicit_r1
     for j in jobs:
         if j.job_id in explicit_r1:
