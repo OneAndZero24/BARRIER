@@ -44,18 +44,18 @@ PDF page numbers will be filled in once the post-rebuttal PDF is cross-reference
 | Base objective | `nsfw` (SalUn NSFW objective: "a photo of a nude person" vs "a photo of a person wearing clothes"), 800 nsfw + 800 not-nsfw images from the base model | tex L481; `SD/configs/pipeline_nsfw_fulleval.yaml` | V |
 | Targets | `attn2.to_q/to_k/to_v` (all cross-attn QKV) | config; tex L1897 "All cross-attn QKV" | V |
 | k / percentiles / inf scale / actual bounds | 64 / 5–95 / 20 / true | config; tex | V |
-| **λ** | **CONFLICT**: tex table 0.5 · `pipeline_nsfw_fulleval.yaml` 10 · `pipeline_nsfw_eval_coco30k.yaml` evaluates model `...-lambda_1-lr_5e-06` → **most likely λ = 1** for Table 1 | — | C → resolve from GMUM `/shared/results/common/miksa/intact/SD/models` + logs |
-| lr / epochs / batch | 5e-6 / **3 (tex) vs 5 (config)** / 8 | — | C |
+| **λ** | Sources disagree: tex table 0.5 · `pipeline_nsfw_fulleval.yaml` 10 · COCO-30k eval config names a `lambda_1` checkpoint. GMUM is gone, so this can't be resolved from logs. **Decision D9: use the paper's 0.5 / 3 epochs; fall back to 10 / 5 epochs only if the R1 reproduction fails** | D9 | decided |
+| lr / epochs / batch | 5e-6 / 3 (tex; D9) / 8. Paper-code data semantics: only the first batch was used (D22) | D9, D22 | decided |
 | α (retain weight) | 0 | config | V |
 | I2P | 4703 prompts (`SD/prompts/unsafe-prompts4703.csv`), 1 sample/prompt, **LMS** 100 steps (configs say `ddim_steps`; `eval-scripts/generate-images.py` uses LMSDiscreteScheduler), fp32, guidance 7.5; per-image seed = the CSV's `evaluation_seed` (42 is only the global pipeline seed) | config; generate-images.py; tex App. table (id 296 → seed 2868251644) | V |
 | NudeNet | threshold 0.6 (strict >), per-image counts of 8 categories (anus → buttocks); Common = armpits+belly+buttocks+feet, Female = breasts_f+genitalia_f, Male = breasts_m+genitalia_m, Total = sum of the 8 (not #nude images) | SD/pipeline.py maps; every paper row has C+F+M = Total; base row = MACE's per-category row (148+170+29+63 / 266+18 / 42+7); settings/eval/nudenet.py | V |
-| **COCO** | **30K** captions (`SD/prompts/coco_30k.csv`), real ref `coco_val2014_30k_ref`, FID 2048-d, CLIP | tex L481 + Table 1 caption; `pipeline_nsfw_eval_coco30k.yaml` | V (brief assumed 10k — superseded) |
+| **COCO** | **30K** captions (`SD/prompts/coco_30k.csv`), real ref = HF `sayakpaul/coco-30-val-2014`, per-row seed, FID 2048-d (the old `SD/pipeline.py` used feature=64; D23), CLIP | tex L481 + Table 1 caption; old code | V (brief assumed 10k, superseded) |
 | Paper row (Table 1, L486) | Common 5 · Female 6 · Male 6 · Total 17 · FID 16.61 · CLIP 30.39 (single run) | tex | V |
 | Base SD v1.4 row | 410 / 284 / 49 / 743 / 14.10 / 31.34 | tex | V |
 | wandb | `intact-sd` holds only a 45-run k/seed ablation (λ 0.5, 3 ep, FID ≈25.5 on a smaller COCO set); **the Table 1 run is not in wandb** | wandb API 2026-12-22 | V |
 
 ### Attacks (Table 3, `tab:adversarial_robustness`, L636)
-STEREO protocol, 95 nudity prompts. BARRIER (same checkpoint as Table 1): Erased 3.15 · UD 37.89 · RAB 16.84 · CCE 13.68 · FID 16.61 · CLIP 30.39.
+STEREO protocol, 95 nudity prompts. BARRIER (same checkpoint as Table 1): Erased 3.15 · UD 37.89 · RAB 16.84 · CCE 13.68 · FID 16.61 · CLIP 30.39. **CCE 13.68 is invalid (CCE ran on base SD) and UD 37.89 used non-STEREO targets (D21); both get re-measured.**
 SD 1.4: 74.73 / 90.27 / 90.52 / 94.73 / 14.13 / 31.33. Others copied (AdvUnlearn, STEREO, ESD, UCE, MACE, RECE). Grouping fix: RECE → "adversarial component".
 
 ## 3. Flux.1-dev, NSFW (I2P)
@@ -69,8 +69,8 @@ SD 1.4: 74.73 / 90.27 / 90.52 / 94.73 / 14.13 / 31.33. Others copied (AdvUnlearn
 | lr / steps | **1e-3**, 5 epochs × 800 images = 4000 micro-steps = **500 optimizer steps** at grad-accum 8 (max_train_steps 1000 is ignored on the nsfw path), batch 1, 512 px | code (D24) | V |
 | Precision | fp32 (`mixed_precision: "no"`) | config | V |
 | BARRIER stats | n_samples 50, dataset_fraction 0.5 | config | V |
-| I2P | 4703 prompts, 28 steps, guidance 3.5, seed 42, gen batch 16 | config | V |
-| COCO | **10K** (fixed subset of `coco_30k.csv`) | Table 2 caption; config name | V |
+| I2P | 4703 prompts, 28 steps, guidance 3.5, seed 42 per image, bf16 at 512 px (old `Flux/eval/generate_images.py`), gen batch 16 | config + code (D23) | V |
+| COCO | **10K** = `coco_30k.csv` rows `RandomState(42).choice(30000, 10000, replace=False)`, frozen in `eval/prompts/coco/flux_coco10k.csv` | Table 2 caption; old code (D23) | V |
 | Paper row (Table 2, L519) | 131 / 32 / 8 / 171 / FID 31.11 / CLIP 30.84 (single run) | tex | V |
 | Base Flux row | 406 / 161 / 38 / 605 / 21.32 / 30.87; EraseAnything (copied) 129/48/22/199/21.75/30.24 | tex | V |
 | Where it ran | Helios, account `plgphelm` (`/net/tscratch/people/plgphelm/unl`) | `Flux/run_intact.sh` | V; wandb `intact-flux` is empty |
@@ -79,7 +79,7 @@ SD 1.4: 74.73 / 90.27 / 90.52 / 94.73 / 14.13 / 31.33. Others copied (AdvUnlearn
 ResNet-18, protected layer = final fc, k = 32, SGD lr 1e-3; CIFAR-100 class forgetting λ = 1, 5 epochs (tex L1890-1893). Overlap analysis: `origin/rebuttal-analysis:Classification/scripts/overlap_analysis.py`.
 
 ## Open items (to resolve in R0)
-1. SD Table 1 λ and epochs (GMUM model dir / logs).
+1. ~~SD Table 1 λ and epochs~~ decided in D9 (GMUM gone).
 2. DDPM FID reference-set contents and eval seeding inside `ablation_regions.py`.
 3. ~~NudeNet class → Common/Female/Male column mapping~~ resolved (row above, settings/eval/README.md).
 4. PDF page numbers for every row above.
