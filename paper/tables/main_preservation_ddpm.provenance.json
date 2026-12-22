@@ -1,0 +1,188 @@
+{
+ "cells": {
+  " | Base model | -- | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Base model | -- | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Base model | -- | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | B | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | B | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | B | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | P | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | P | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | P | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | R | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | R | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | RL | R | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | B | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | B | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | B | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | P | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | P | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | P | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | R | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | R | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SEMU | R | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | B | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | B | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | B | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | P | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | P | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | P | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | R | fid": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | R | ra": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SalUn | R | ua": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  }
+ },
+ "generated_by": "exp/tables.py",
+ "git_sha": "1f2f359df114",
+ "table": "main_preservation_ddpm",
+ "tag": "main_preservation"
+}
