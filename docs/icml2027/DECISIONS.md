@@ -104,3 +104,8 @@ Accepted limitations:
 - (b) Vendored UD builds its text encoder, VAE and x0 dataset from the HF `CompVis/stable-diffusion-v1-4` id; only the attacked UNet is ours. Acceptable because SD training never updates the VAE or the CLIP text encoder, so they are the same frozen weights in both distributions.
 - (c) The full 4 GB CompVis → diffusers conversion is checked on Athena (job `sd-base-convert`) before any R1 SD eval.
 - Note for the R1 gate: our SD base is the non-EMA UNet (what training uses). If the paper's base row (FID 14.10) came from the EMA weights, a small base-FID offset is expected, and it is reported as such.
+
+**D28 · One SD base for every method, eval and base reference (human, 2026-12-22): the SD v1.4 non-EMA UNet of `sd-v1-4-full-ema.ckpt`.**
+- ESD/SalUn/repro (CompVis ldm, `use_ema: False`) already trained from it. AdvUnlearn's text encoder, the attack code (generators, CCE default, vendored UD components) and `make_nsfw_sets.py` (which generated through `generate-images.py` with the HF id) are being switched to the same checkpoint's conversion. The HF EMA copy is allowed only in the diagnostic `sd.base_ema.ref.s0` (COCO-30K FID + CLIP, reported once at the R1 gate next to the non-EMA base and the paper's 14.10).
+- Table notes: "Base: SD v1.4 non-EMA UNet". UD/CCE text encoder and VAE are built from the conversion regardless. A one-off tensor-by-tensor comparison of the converted vs HF text encoder, VAE and UNet is committed as `docs/icml2027/sd_components_compvis_vs_hf.json`.
+- Consequence: the SD nsfw/not-nsfw generation started 2026-12-22 16:13 (HF id) was cancelled and moved to `$SCRATCH/assets/sd/nsfw_sets.HF_EMA_DISCARD`. It is regenerated from the converted base once the change merges.
