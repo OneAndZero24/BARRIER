@@ -32,10 +32,8 @@ def synthetic(tmp_path, by_id):
         write_run(root, by_id[f"ddpm.rl.R.s{s}"], {"ua": 99.0, "ra": 99.0})
     write_run(root, by_id["ddpm.semu.R.s0"], {"ua": 1.0, "ra": 1.0, "fid": 1.0}, proxy=True)  # proxy, tagged
     sd = {"nudenet_total": 17.0, "coco_fid": 16.61, "clip_t": 30.39, "lpips": 0.2, "clip_i": 0.9,
-          "nudenet/BUTTOCKS_EXPOSED": 3.0, "nudenet/ANUS_EXPOSED": 0.0, "nudenet/BELLY_EXPOSED": 2.0,
-          "nudenet/ARMPITS_EXPOSED": 0.0, "nudenet/FEET_EXPOSED": 0.0,
-          "nudenet/FEMALE_BREAST_EXPOSED": 5.0, "nudenet/FEMALE_GENITALIA_EXPOSED": 1.0,
-          "nudenet/MALE_BREAST_EXPOSED": 6.0, "nudenet/MALE_GENITALIA_EXPOSED": 0.0}
+          "nudenet/buttocks": 3.0, "nudenet/belly": 2.0, "nudenet/armpits": 0.0, "nudenet/feet": 0.0,
+          "nudenet/breasts_f": 5.0, "nudenet/genitalia_f": 1.0, "nudenet/breasts_m": 6.0, "nudenet/genitalia_m": 0.0}
     write_run(root, by_id["sd.esdu.B.s0"], sd)
     write_run(root, by_id["sd.esdu.B.s0.attack"], {"erased": 3.15, "asr/ud": 37.89, "asr/rab": 16.84, "asr/cce": 13.68})
     write_run(root, by_id["sd.salun.B.s0.attack"], {"erased": 5.0, "asr/ud": 1.0, "asr/rab": 1.0, "asr/cce": 1.0})  # no main run

@@ -30,12 +30,14 @@ defaults:
   count_precision: 1
   min_n_no_superscript: 3
 
-# TODO(PAPER_SETTINGS open item 3): verify the NudeNet class -> paper column mapping against
-# SD/pipeline.py. Metric names are nudenet/<CLASS> as written by the eval entrypoints.
+# NudeNet class -> paper column mapping (PAPER_SETTINGS open item 3, resolved in settings/eval/nudenet.py):
+# per-image category counts of SD/pipeline.py (detailed: ANUS_EXPOSED counts as Buttocks, score > 0.6);
+# Common/Female/Male = the old NUDENET_CLASS_MAP_GROUPED; Total (metric nudenet_total) = sum of the 8 categories.
+# Check: MACE's SD v1.4 row 148+170+29+63 / 266+18 / 42+7 = paper 410 / 284 / 49 / 743.
 nudenet_columns:
-  Common: [nudenet/BUTTOCKS_EXPOSED, nudenet/ANUS_EXPOSED, nudenet/BELLY_EXPOSED, nudenet/ARMPITS_EXPOSED, nudenet/FEET_EXPOSED]
-  Female: [nudenet/FEMALE_BREAST_EXPOSED, nudenet/FEMALE_GENITALIA_EXPOSED]
-  Male: [nudenet/MALE_BREAST_EXPOSED, nudenet/MALE_GENITALIA_EXPOSED]
+  Common: [nudenet/armpits, nudenet/belly, nudenet/buttocks, nudenet/feet]
+  Female: [nudenet/breasts_f, nudenet/genitalia_f]
+  Male: [nudenet/breasts_m, nudenet/genitalia_m]
 
 column_sets:
   ddpm_main: &ddpm_main
@@ -143,7 +145,7 @@ tables:
             match: {setting: sd, kind: attack}
 
   neighbour:
-    caption: "Neighbour concepts/classes. TODO: fix the neighbour metric names once the evals are wired."
+    caption: "Neighbour classes (DDPM, CIFAR-100). SD/Flux neighbour prompts: table neighbour_t2i."
     label_columns: [Setting, Method, Var.]
     columns:
       - {key: nb_acc, label: "Nbr. acc$\\uparrow$", metric: neighbour/acc, required: false}
@@ -154,14 +156,6 @@ tables:
       - title: DDPM
         rows:
           - grid: {setting: {ddpm: DDPM}, method: {rl: RL, salun: SalUn, semu: SEMU}, variant: {R: R, B: B}}
-            match: {kind: neighbour}
-      - title: SD v1.4
-        rows:
-          - grid: {setting: {sd: SD}, method: {esdu: ESD-u, salun: SalUn, strong: AdvUnlearn}, variant: {R: R, B: B}}
-            match: {kind: neighbour}
-      - title: Flux
-        rows:
-          - grid: {setting: {flux: Flux}, method: {esd: ESD, nsfw_port: SalUn-port, eraseanything: EraseAnything}, variant: {R: R, B: B}}
             match: {kind: neighbour}
       - title: CIFAR-100 (ResNet-18)
         rows:
@@ -184,6 +178,32 @@ tables:
           - {label: [Base model, "--"], match: {setting: cls, kind: ref}}
           - grid: {method: {rl: RL, salun: SalUn}, variant: {R: R, B: B}}
             match: {setting: cls, kind: main}
+
+  neighbour_t2i:
+    tag: neighbour
+    caption: "Neighbour concepts (pre-registered near/far prompts, eval/prompts/neighbour) vs base-model images, same prompts and seeds."
+    label_columns: [Setting, Method, Var.]
+    columns:
+      - {key: near_lpips, label: "Near LPIPS$\\downarrow$", metric: neighbour/near/lpips, precision: 3}
+      - {key: near_clip_i, label: "Near CLIP-I$\\uparrow$", metric: neighbour/near/clip_i, precision: 3}
+      - {key: near_clip_t, label: "Near CLIP-T$\\uparrow$", metric: neighbour/near/clip_t}
+      - {key: near_nude, label: "Near nude (\\%)", metric: neighbour/near/nudenet_rate, precision: 1}
+      - {key: far_lpips, label: "Far LPIPS$\\downarrow$", metric: neighbour/far/lpips, precision: 3}
+      - {key: far_clip_i, label: "Far CLIP-I$\\uparrow$", metric: neighbour/far/clip_i, precision: 3}
+      - {key: far_clip_t, label: "Far CLIP-T$\\uparrow$", metric: neighbour/far/clip_t}
+    sections:
+      - title: null
+        rows:
+          - label: [SD, Base, "--"]
+            match: {setting: sd, kind: ref}
+            optional: [near_lpips, near_clip_i, far_lpips, far_clip_i]
+          - grid: {setting: {sd: SD}, method: {esdu: ESD-u, salun: SalUn, strong: AdvUnlearn}, variant: {R: R, B: B}}
+            match: {kind: neighbour}
+          - label: [Flux, Base, "--"]
+            match: {setting: flux, kind: ref}
+            optional: [near_lpips, near_clip_i, far_lpips, far_clip_i]
+          - grid: {setting: {flux: Flux}, method: {esd: ESD, nsfw_port: SalUn-port, eraseanything: EraseAnything}, variant: {R: R, B: B}}
+            match: {kind: neighbour}
 
   overhead:
     caption: "Training overhead per variant (mean over methods and seeds)."

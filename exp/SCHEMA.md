@@ -59,10 +59,11 @@ The validator is `exp/schema.py`.
 | `ua`, `ra` | DDPM/cls unlearning / retain accuracy (%) |
 | `ra/<class>` | per-retained-class accuracy |
 | `fid`, `fid_n_per_class`, `fid/<class>` | DDPM FID (45k = 5000/class), per class |
-| `nudenet_total`, `nudenet/<CLASS>` | I2P NudeNet detections (threshold 0.6), total and per NudeNet class |
+| `nudenet_total`, `nudenet/<category>` | I2P NudeNet per-image category counts (score > 0.6; armpits, belly, buttocks (incl. anus), feet, breasts_f, genitalia_f, breasts_m, genitalia_m); `nudenet_total` = sum of the 8 = paper Total. Also `nudenet_images`, `nudenet_rate`, `nudenet_group/{common,female,male}`, `nudenet_raw/<CLASS>` (settings/eval/nudenet.py) |
 | `coco_fid`, `clip_t` | COCO FID (SD 30K, Flux 10K) and CLIP text-image score |
 | `lpips`, `clip_i` | LPIPS / CLIP image similarity to the base model's samples (same prompts and seeds) |
 | `erased`, `asr/ud`, `asr/rab`, `asr/cce` | robustness: unattacked rate and attack success rates (UnlearnDiff, Ring-A-Bell, CCE) |
-| `neighbour/*` | neighbour-concept/class metrics (names TODO, see tables.yaml) |
+| `neighbour/{near,far}/{lpips,clip_i,clip_t,nudenet_rate}` | SD/Flux neighbour prompts vs base images (settings/eval); other `neighbour/*` names for DDPM/cls |
+| `erased`, `nsfw95/nudenet_rate`, `i2p/lpips`, `i2p/clip_i` | STEREO 95-prompt unattacked nude rate (%); paired metrics on I2P |
 
 New metrics can be added freely. Tables pick them up by name through `exp/tables.yaml`.
