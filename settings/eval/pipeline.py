@@ -51,7 +51,9 @@ SETTING_DEFAULTS: Dict[str, dict] = {
 COMMON_DEFAULTS = dict(metric_batch_size=32, fid_batch_size=64, nudenet_threshold=0.6, lpips_size=512,
                        clip_model=CLIP_MODEL)
 GEN_KEYS = ("base_model", "sampler", "steps", "guidance", "resolution", "dtype", "max_sequence_length")
-SETS_BY_KIND = {"main": ["i2p", "coco", "nsfw95"], "ref": ["i2p", "coco", "neighbour", "nsfw95"],
+# kinds whose eval runs on the job's own training run (exp plan: repro jobs train + eval themselves)
+TRAINED_KINDS = ("main", "repro", "ablation", "grid")
+SETS_BY_KIND = {"main": ["i2p", "coco", "nsfw95"], "repro": ["i2p", "coco", "nsfw95"], "ref": ["i2p", "coco", "neighbour", "nsfw95"],
                 "neighbour": ["neighbour"], "attack": ["nsfw95"]}
 SET_METRICS = {"i2p": ["nudenet", "pair"], "coco": ["inception", "clip_t", "pair"],
                "neighbour": ["nudenet", "clip_t", "pair"], "nsfw95": ["nudenet"]}
@@ -172,7 +174,7 @@ def model_source(setting: str, run_dir: Path, job: dict, resolved: Optional[dict
     if job.get("method") == "base" or job.get("kind") == "ref":
         return "base"
     ups = _upstream_dirs(run_dir, resolved)
-    if job.get("kind", "main") == "main":
+    if job.get("kind", "main") in TRAINED_KINDS:
         reuse = ((resolved or {}).get("config") or {}).get("reuse_ckpt_from")
         reuse = reuse.get("job_id") if isinstance(reuse, dict) else reuse
         if reuse and not checkpoint_complete(run_dir, setting):
@@ -557,7 +559,7 @@ def stage_merge(ctx: Ctx, write: bool = True) -> dict:
     tags, proxy = _registry_tags(ctx, job["job_id"], chash)
     proxy = proxy or bool(ctx.limits)
     train, notes = None, []
-    if not ctx.is_base and job.get("kind", "main") == "main":
+    if not ctx.is_base and job.get("kind", "main") in TRAINED_KINDS:
         tj = src_train
         if tj:
             train = {k: tj.get(k) for k in TRAIN_KEYS}
