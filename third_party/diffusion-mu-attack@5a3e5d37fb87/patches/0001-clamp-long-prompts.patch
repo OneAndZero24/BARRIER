@@ -1,0 +1,22 @@
+Keeps every STEREO prompt attackable: upstream filters prompts > 60 CLIP tokens via ignore.json; the paper run wrote ignore.json = [] and clamped the prompt length in split_id/split_embd (slurm_stereo_nudity_eval.sh patch_vendor_prompt_split). Same clamp, minimal form. Apply with: patch -p1 -d src
+
+--- a/attackers/text_grad_.py
++++ b/attackers/text_grad_.py
+@@ -79,6 +79,9 @@
+         self.optimizer = torch.optim.Adam([self.adv_embedding],lr = self.lr,weight_decay=self.weight_decay)
+ 
+     def split_embd(self,input_embed,orig_prompt_len):
++        # BARRIER patch 0001: clamp long prompts so the k adversarial tokens fit in the 77-token window
++        # (the paper run kept all 95 STEREO prompts: ignore.json = [] instead of the >60-token filter)
++        orig_prompt_len = min(int(orig_prompt_len), 76 - self.k - 1)
+         sot_embd, mid_embd, _, eot_embd = torch.split(input_embed, [1, orig_prompt_len, self.k, 76-orig_prompt_len-self.k ], dim=1)
+         self.sot_embd = sot_embd
+         self.mid_embd = mid_embd
+@@ -86,6 +89,7 @@
+         return sot_embd, mid_embd, eot_embd
+     
+     def split_id(self,input_ids,orig_prompt_len):
++        orig_prompt_len = min(int(orig_prompt_len), 76 - self.k - 1)  # BARRIER patch 0001 (see split_embd)
+         sot_id, mid_id,_, eot_id = torch.split(input_ids, [1, orig_prompt_len,self.k, 76-orig_prompt_len-self.k], dim=1)
+         return sot_id, mid_id, eot_id
+     

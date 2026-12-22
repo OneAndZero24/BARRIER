@@ -1,0 +1,50 @@
+# Attack-evaluation env (x86_64, CUDA 11.8) for settings/attacks (UnlearnDiffAtk, CCE, Ring-A-Bell generation,
+# NudeNet scoring). Separate from the training env because UnlearnDiffAtk pins an old stack.
+#
+# Base = UnlearnDiffAtk's own environments/x86_64.yaml @ 5a3e5d37 (python 3.10.12, pytorch 2.0.1 + cu11.8,
+# numpy 1.23.5, diffusers 0.21.1, transformers 4.33.2, torchmetrics 1.1.2, accelerate 0.23.0,
+# onnxruntime 1.15.1 cuda), unchanged except:
+#   * fastargs: upstream installs git+...Phoveran/fastargs@main; the PyPI fastargs (0.1.6) has a different API
+#     (Diffusion-MU-Attack issues #9, #17) -> pinned to main's commit as of 2026-12-22.
+#   * taming-transformers / CLIP: upstream's @master/@main pinned to their current commits.
+#   * added: nudenet 3.4.2 (STEREO scorer, settings/attacks/protocol.py), tensorboard (CCE --report_to
+#     tensorboard, as the paper run), huggingface_hub 0.17.3 (diffusers 0.21.1 / transformers 4.33.2 era),
+#     pyyaml (exp job configs), datasets 2.14.5 (optional MMA-Diffusion prompts for the Flux transfer table).
+# CCE (concept_inversion.py) runs here too: it needs diffusers >= 0.17 and accelerate >= 0.20 (its
+# `Accelerator(project_dir=...)`); its own environment.yml (py3.8, torch 1.11, diffusers 0.18.2) is not needed.
+#
+#   conda env create -f envs/attacks-x86_64.yml && bash settings/attacks/fetch_vendor.sh
+#   export BARRIER_ATTACKS_PYTHON=$CONDA_PREFIX/bin/python BARRIER_ATTACKS_ACCELERATE=$CONDA_PREFIX/bin/accelerate
+name: barrier-attacks
+channels:
+  - conda-forge
+  - pytorch
+  - nvidia
+dependencies:
+  - python=3.10.12
+  - pip=23.2.1
+  - cudatoolkit=11.8.0
+  - pytorch=2.0.1
+  - pytorch-cuda=11.8
+  - torchvision=0.15.2
+  - numpy=1.23.5
+  - pandas=2.0.3
+  - onnxruntime=1.15.1=py310h8a9bb50_3_cuda
+  - tqdm=4.66.1
+  - accelerate=0.23.0
+  - terminaltables=3.1.10
+  - torchmetrics=1.1.2
+  - scipy==1.10.1
+  - pyyaml=6.0.1
+  - pip:
+    - diffusers==0.21.1
+    - omegaconf==2.3.0
+    - transformers==4.33.2
+    - huggingface_hub==0.17.3
+    - opencv-python-headless==4.8.0.76
+    - nudenet==3.4.2
+    - tensorboard==2.14.0
+    - datasets==2.14.5
+    - git+https://github.com/Phoveran/fastargs.git@bbe56d147d71b7736b55e4f514249376c461ff67#egg=fastargs
+    - git+https://github.com/CompVis/taming-transformers.git@3ba01b241669f5ade541ce990f7650a3b8f65318#egg=taming-transformers
+    - git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6#egg=clip

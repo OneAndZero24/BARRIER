@@ -1,0 +1,45 @@
+Campaign rule: no wandb. Drops the optional wandb import / validation logging in esd/concept_inversion.py and refuses --report_to wandb. Apply in the fetched checkout with: patch -p1 < patches/0001-remove-wandb.patch
+
+--- a/esd/concept_inversion.py
++++ b/esd/concept_inversion.py
+@@ -38,12 +38,9 @@
+     UNet2DConditionModel,
+ )
+ from diffusers.optimization import get_scheduler
+-from diffusers.utils import check_min_version, is_wandb_available
++from diffusers.utils import check_min_version
+ from diffusers.utils.import_utils import is_xformers_available
+ import torch.nn as nn
+-
+-if is_wandb_available():
+-    import wandb
+ 
+ if version.parse(version.parse(PIL.__version__).base_version) >= version.parse("9.1.0"):
+     PIL_INTERPOLATION = {
+@@ -130,14 +127,6 @@
+         if tracker.name == "tensorboard":
+             np_images = np.stack([np.asarray(img) for img in images])
+             tracker.writer.add_images("validation", np_images, epoch, dataformats="NHWC")
+-        if tracker.name == "wandb":
+-            tracker.log(
+-                {
+-                    "validation": [
+-                        wandb.Image(image, caption=f"{i}: {args.validation_prompt}") for i, image in enumerate(images)
+-                    ]
+-                }
+-            )
+ 
+     del pipeline
+     torch.cuda.empty_cache()
+@@ -676,9 +665,8 @@
+         project_config=accelerator_project_config,
+     )
+ 
+-    if args.report_to == "wandb":
+-        if not is_wandb_available():
+-            raise ImportError("Make sure to install wandb if you want to use it for logging during training.")
++    if args.report_to in ("wandb", "all"):
++        raise ValueError("wandb is not used in the BARRIER campaign (patch 0001); use --report_to tensorboard")
+ 
+     # Make one log on every process with the configuration for debugging.
+     logging.basicConfig(
