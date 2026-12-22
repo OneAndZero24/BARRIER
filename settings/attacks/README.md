@@ -55,14 +55,17 @@ STEREO's text gives η = 3 and length 16 for RAB (our file name matches).
 Both are recorded per run in `results.json` → `eval.protocol.protocol`. The rows copied into Table 3 (ESD,
 UCE, MACE, RECE, AdvUnlearn, STEREO) come from STEREO's evaluation, i.e. the `stereo` definition.
 
-## Checkpoint manifest (SD)
+## Checkpoints
 
-The attack job reads `<train run>/ckpts/MANIFEST.json`:
-`{"format": "diffusers_unet_partial" | "diffusers_unet_full", "file": "<name>.pt", "base_model": "CompVis/stable-diffusion-v1-4"}`.
-Partial = any subset of diffusers `UNet2DConditionModel` keys, loaded over the base UNet (settings/sd/advunlearn.py
-writes the 48 attn2.to_q/k/v tensors). Without a manifest, a single `ckpts/*.pt` diffusers state dict is used.
-CompVis-keyed checkpoints are rejected (export with `SD/checkpointing.py`). The shard materialises a full UNet
-state dict (needed by UD and CCE) and deletes it at the end unless `--keep_unet`.
+One contract for SD and Flux (`settings/common/ckpt.py`; settings/eval/README.md "Loader contract"): the target is
+the training run named in the job config's `upstream` (exp/registry.py; run dir
+`<results_root>/<setting>/<job_id>/<hash>`), which holds `ckpt/manifest.json` (`barrier-modules-v1`) +
+`ckpt/trained_modules.safetensors` (trained entries only, diffusers keys). Every trainer writes it
+(settings/sd/train.py, settings/sd/advunlearn.py, settings/flux/train.py). SD: the shard materialises a full
+diffusers UNet = base UNet + those entries (needed by UD, CCE and generate-images.py) and deletes it at the end
+unless `--keep_unet`. Flux: the transformer is the base + those entries. A run dir without the manifest is an
+error. `--target <file>` (a state dict with diffusers keys) is for manual runs only. The base weights come from
+`--base_model`, else `BARRIER_SD_BASE_MODEL` / `BARRIER_FLUX_BASE_MODEL` (as in settings/eval), else the HF id.
 
 ## Sharding
 

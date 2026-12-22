@@ -90,7 +90,8 @@ def resolve_options(argv=None) -> SimpleNamespace:
     o.attacks = [n for n in (["erased"] + [x for x in names if x != "erased"]) if n in default_attacks]
     if att.get("n_prompts", P.N_PROMPTS) != P.N_PROMPTS:
         raise SystemExit("the STEREO protocol has exactly 95 prompts")
-    o.base_model = a["base_model"] or (
+    # base weights location: --base_model, else BARRIER_{SD,FLUX}_BASE_MODEL (as settings/eval), else the HF id
+    o.base_model = a["base_model"] or os.environ.get(f"BARRIER_{o.setting.upper()}_BASE_MODEL") or (
         "CompVis/stable-diffusion-v1-4" if o.setting == "sd" else "black-forest-labs/FLUX.1-dev")
     o.run_dir = a["run_dir"] or os.environ.get("BARRIER_RUN_DIR")
     if not o.run_dir:
@@ -101,11 +102,14 @@ def resolve_options(argv=None) -> SimpleNamespace:
 
 
 def upstream_train_dir(o) -> Path:
-    up = (o.resolved or {}).get("upstream") or {}
-    trains = [j for j in up if not j.endswith((".attack", ".neighbour"))]
+    """The training run named in the job config's ``upstream`` (exp/registry.py), laid out as
+    <results_root>/<setting>/<job_id>/<hash> (settings/common/ckpt.py ``upstream_run_dirs``)."""
+    from settings.common.ckpt import upstream_run_dirs
+    ups = upstream_run_dirs(o.run_dir, o.resolved)
+    trains = [j for j in ups if ".base." not in j and not j.endswith((".attack", ".attack_legacy", ".neighbour"))]
     if len(trains) != 1:
-        raise SystemExit(f"cannot pick the trained model from upstream jobs {list(up)}; pass --target")
-    return Path(o.run_dir).resolve().parents[1] / trains[0] / up[trains[0]]
+        raise SystemExit(f"cannot pick the trained model from upstream jobs {list(ups)}; pass --target")
+    return ups[trains[0]]
 
 
 def config_hash(o) -> str:
@@ -170,9 +174,10 @@ class Shard:
         """SD: full diffusers UNet of the target (None for base unless a tool needs a file)."""
         if self._unet is None and self.unet_factory is not None:
             from settings.attacks.generators import find_manifest
-            man = find_manifest(Path(self.o.target)) if self.o.target else None
-            if self.o.target and man is None:
-                raise SystemExit(f"no checkpoint found under {self.o.target} (ckpts/MANIFEST.json)")
+            try:
+                man = find_manifest(Path(self.o.target), "sd") if self.o.target else None
+            except FileNotFoundError as exc:
+                raise SystemExit(str(exc))
             self._unet = self.unet_factory(man, self.root / f"_target_unet_s{self.k}.pt")
         return self._unet
 
@@ -184,13 +189,11 @@ class Shard:
     def _flux_weights(self) -> Optional[str]:
         if not self.o.target:
             return None
-        t = Path(self.o.target)
-        if t.is_file():
-            return str(t)
-        cands = sorted(t.rglob("*.safetensors"))
-        if len(cands) != 1:
-            raise SystemExit(f"expected exactly one .safetensors under {t}, found {len(cands)}")
-        return str(cands[0])
+        from settings.attacks.generators import find_manifest
+        try:
+            return find_manifest(Path(self.o.target), "flux")["path"]
+        except FileNotFoundError as exc:
+            raise SystemExit(str(exc))
 
     def score_generated(self, attack: str, rows: List[dict], gen_target, base_model=None) -> dict:
         out = self.root / attack / f"images_s{self.k}"

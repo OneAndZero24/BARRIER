@@ -21,7 +21,7 @@ def by_id(all_jobs):
 
 
 def _check_script(text: str, cfg: dict) -> None:
-    assert text.startswith("#!/bin/bash\n")
+    assert text.startswith("#!/bin/bash -l\n" if cfg.get("login_shell") else "#!/bin/bash\n")
     assert f"#SBATCH --partition={cfg['partition']}" in text
     assert re.search(r"^#SBATCH --account=\S+$", text, re.M)
     assert "set -euo pipefail" in text
@@ -64,6 +64,31 @@ def test_render_both_clusters(cluster, job_id, by_id):
     else:
         assert "ml ML-bundle/25.10" in athena_or_helios
         assert '$SCRATCH/envs/flux/bin/activate' in athena_or_helios  # exp/clusters.yaml helios.env.path (4d31cdd)
+
+
+def test_helios_env_by_setting(all_jobs):
+    """Helios: per-setting activation scripts (ddpm, sd), flux keeps the venv; login shell + --export=NONE."""
+    cfg = launch.load_cluster("helios")
+    first = {}
+    for j in all_jobs:
+        first.setdefault(j.setting, j)
+    for setting in ("ddpm", "sd", "flux"):
+        job = first[setting]
+        text = launch.render_sbatch(job, job.stages[0], cfg, run_dir="/r", repo_dir="/repo")
+        _check_script(text, cfg)
+        assert text.startswith("#!/bin/bash -l\n") and "#SBATCH --export=NONE" in text
+        env_lines = text[text.index("# ---- environment"):text.index("# ---- Hugging Face token")]
+        if setting == "flux":
+            assert '$SCRATCH/envs/flux/bin/activate' in env_lines and "activate_" not in env_lines
+        else:
+            assert f'source "/repo/envs/activate_{setting}_helios.sh"' in env_lines
+            assert 'export BARRIER_ROOT="/repo"' in env_lines and "envs/flux" not in env_lines
+            # the activation runs with nounset off, and before the stage command
+            assert env_lines.index("set +u") < env_lines.index("activate_") < env_lines.rindex("set -u")
+    assert launch.env_for(cfg, "cls") == cfg["env"]
+    athena = launch.load_cluster("athena")
+    assert launch.env_for(athena, "ddpm") == athena["env"]
+    assert launch.render_sbatch(first["ddpm"], "train", athena, run_dir="/r", repo_dir="/repo").startswith("#!/bin/bash\n")
 
 
 def test_time_capped_and_array_spec():

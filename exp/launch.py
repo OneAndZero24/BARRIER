@@ -92,8 +92,14 @@ def parse_job_name(cfg: dict, name: str) -> str | None:
     return name[len(prefix):].rsplit(".", 1)[0]
 
 
-def _env_block(cfg: dict) -> list[str]:
-    env = cfg.get("env") or {}
+def env_for(cfg: dict, setting: str | None = None) -> dict:
+    """The env spec for a job: clusters.yaml `env_by_setting[setting]` if present, else `env`."""
+    by = cfg.get("env_by_setting") or {}
+    return (by.get(setting) if setting else None) or cfg.get("env") or {}
+
+
+def _env_block(cfg: dict, setting: str | None = None, repo_dir: str = "") -> list[str]:
+    env = env_for(cfg, setting)
     lines = []
     for m in cfg.get("modules") or []:
         lines.append(f"ml {m}")
@@ -102,6 +108,11 @@ def _env_block(cfg: dict) -> list[str]:
                   f'conda activate "{env["name"]}"', "set -u"]
     elif env.get("type") == "venv":
         lines += [f'source "{env["path"]}/bin/activate"']
+    elif env.get("type") == "script":
+        # an envs/activate_<setting>_<cluster>.sh script (modules, venv, caches, asset paths, thread counts)
+        path = env["path"].replace("{repo_dir}", repo_dir)
+        lines += [f'export BARRIER_ROOT="{repo_dir}"' if repo_dir else ":",
+                  "set +u  # activation scripts reference unset vars", f'source "{path}"', "set -u"]
     elif env:
         raise ValueError(f"unknown env type {env.get('type')!r}")
     return lines
@@ -126,7 +137,7 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
     account = cfg.get("account") or "TODO_SET_ACCOUNT_IN_exp/clusters.yaml"
     log = f"{run_dir}/logs/{stage}-%A_%a.out" if stage == "eval" else f"{run_dir}/logs/{stage}-%j.out"
     hdr = [
-        "#!/bin/bash",
+        "#!/bin/bash -l" if cfg.get("login_shell") else "#!/bin/bash",
         f"#SBATCH --job-name={job_name(cfg, job.job_id, stage)}",
         f"#SBATCH --partition={cfg['partition']}",
         f"#SBATCH --account={account}",
@@ -158,7 +169,7 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
         "set -euo pipefail",
         "",
         "# ---- environment",
-        *_env_block(cfg),
+        *_env_block(cfg, job.setting, repo_dir),
         *([f'export SCRATCH="${{SCRATCH:-{fallback}}}"'] if fallback else []),
         ': "${SCRATCH:?SCRATCH is not set}"',
         "export SCRATCH",

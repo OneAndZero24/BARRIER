@@ -103,7 +103,7 @@ def stub_missing_ldm_deps() -> list:
     import sys
     import types
     stubbed = []
-    if importlib.util.find_spec("taming") is None and "taming" not in sys.modules:
+    if "taming" not in sys.modules and importlib.util.find_spec("taming") is None:
         names = ["taming", "taming.modules", "taming.modules.vqvae", "taming.modules.vqvae.quantize"]
         for n in names:
             sys.modules[n] = types.ModuleType(n)

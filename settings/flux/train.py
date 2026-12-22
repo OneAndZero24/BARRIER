@@ -842,6 +842,8 @@ def train_section(run_dir) -> Optional[dict]:
 
 def stage_train(o: SimpleNamespace, chash: str, runlog: RunLogger, ctx=None) -> dict:
     if train_done(o, chash):
+        if ckpt_io.ensure_eval_manifest(o.run_dir):
+            log.info("train: wrote the eval checkpoint manifest (ckpt/manifest.json)")
         log.info("train: checkpoint + train.json with matching config hash exist; skipping")
         return _read_json(Path(o.run_dir) / TRAIN_JSON)
     ctx = ctx if ctx is not None else build_flux_context(o)

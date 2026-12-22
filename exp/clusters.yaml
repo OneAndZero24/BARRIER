@@ -48,6 +48,14 @@ clusters:
     mem: 80G
     max_time: "48:00:00"
     modules: [ML-bundle/25.10]
+    # Helios compute nodes are aarch64, the login node x86_64: Lmod/ML-bundle needs a login shell and a clean env
+    # (envs/flux-aarch64.md pitfalls), so scripts start with '#!/bin/bash -l' and do not inherit the submit env.
+    login_shell: true
+    extra_sbatch: ["#SBATCH --export=NONE"]
     env:
       type: venv
       path: "$SCRATCH/envs/flux"  # built by the Helios env agent (envs/flux-aarch64.md)
+    env_by_setting:               # per-setting activation scripts ({repo_dir} = the checkout launch.py submits from)
+      ddpm: {type: script, path: "{repo_dir}/envs/activate_ddpm_helios.sh"}   # envs/ddpm-aarch64.md (torch + TF-CPU)
+      sd: {type: script, path: "{repo_dir}/envs/activate_sd_helios.sh"}       # envs/sd-aarch64.md
+      # flux (and anything else) keeps `env` above

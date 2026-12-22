@@ -97,11 +97,16 @@ Tests check that the BARRIER value and its gradients w.r.t. A and B equal those 
 
 | file | contents |
 |---|---|
+| `manifest.json` | **the eval contract** (`settings/common/ckpt.py`, settings/eval/README.md "Loader contract"): format `barrier-modules-v1`, setting `flux`, component `transformer`, file `trained_modules.safetensors`, base model, keys, sha256, method, variant, seed, parametrization, lora |
 | `trained_modules.safetensors` | fp32 **effective** weight and bias of the 8 trained modules, diffusers key names (`transformer_blocks.15.ff.net.0.proj.weight`, `.bias`, …). For LoRA methods, the weight is merged: W0 + (α/r)·B·A. |
 | `lora.safetensors` | LoRA methods only: `<module>.lora_A.weight` [r, 3072], `<module>.lora_B.weight` [12288, r] (PEFT layout). Informational. |
-| `checkpoint.json` | format `barrier-flux-trained-modules/v1`, base model + revision, method, variant, seed, parametrization, lora {rank, alpha, scaling}, keys, sha256 per file |
+| `checkpoint.json` | Flux provenance, kept for backward compatibility: format `barrier-flux-trained-modules/v1`, base model + revision, method, variant, seed, parametrization, lora {rank, alpha, scaling}, keys, sha256 per file |
 
-To load: build a base FLUX.1-dev transformer, then call `settings.flux.ckpt.load_trained_modules(transformer, run_dir)`. This works the same way for every method.
+settings/eval (`settings/flux/eval.py::load_transformer`) and settings/attacks read only `manifest.json` +
+`trained_modules.safetensors`: base FLUX.1-dev transformer + `settings.common.ckpt.load_into(transformer, run_dir,
+"flux")` (every key must exist with the same shape). `settings.flux.ckpt.load_trained_modules(transformer, run_dir)`
+still works from `checkpoint.json`. A finished run without `manifest.json` gets it on its next (skipped) train stage
+(`ensure_eval_manifest`; the tensor file is not rewritten, so its sha, the eval weights id, does not change).
 
 `train.json` holds:
 
@@ -119,4 +124,5 @@ To load: build a base FLUX.1-dev transformer, then call `settings.flux.ckpt.load
 - RNG and data-stream identity across R / B / none
 - alternating schedule and grad-accum pattern
 - a 2-step `stage_train` smoke per method × variant (train.json schema, metrics.jsonl, checkpoint reload, idempotence)
+- `tests/test_ckpt_contract.py`: train 2 steps -> contract -> `load_transformer` on a tiny diffusers `FluxTransformer2DModel`: trained entries exact, everything else base
 - `PLAN_SNIPPET.yaml` resolves to the recipes above

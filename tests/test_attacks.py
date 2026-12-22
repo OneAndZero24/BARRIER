@@ -119,11 +119,13 @@ def components(world, protocol="stereo"):
 
 
 def make_target(tmp_path):
+    """A training run dir with the checkpoint contract (settings/common/ckpt.py); contents faked."""
     t = tmp_path / "train_run"
-    (t / "ckpts").mkdir(parents=True)
-    (t / "ckpts" / "unet_attn2_qkv.pt").write_text("x")
-    (t / "ckpts" / "MANIFEST.json").write_text(json.dumps({"format": "diffusers_unet_partial",
-                                                           "file": "unet_attn2_qkv.pt"}))
+    (t / "ckpt").mkdir(parents=True)
+    (t / "ckpt" / "trained_modules.safetensors").write_text("x")
+    (t / "ckpt" / "manifest.json").write_text(json.dumps({"format": "barrier-modules-v1", "setting": "sd",
+                                                          "component": "unet",
+                                                          "file": "trained_modules.safetensors"}))
     return t
 
 

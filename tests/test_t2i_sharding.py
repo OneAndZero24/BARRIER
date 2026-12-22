@@ -236,5 +236,11 @@ def test_loader_contract(tmp_path):
         find_checkpoint(tmp_path, "sd")
     (tmp_path / "ckpt").mkdir()
     (tmp_path / "ckpt" / "trained_modules.safetensors").write_bytes(b"")
+    with pytest.raises(FileNotFoundError, match="manifest"):     # single contract: no manifest-less fallback
+        find_checkpoint(tmp_path, "flux")
+    from settings.common.ckpt import write_modules
+    write_modules(tmp_path, "flux", {"0.weight": torch.ones(2, 3)})
     path, man = find_checkpoint(tmp_path, "flux")
     assert path.name == "trained_modules.safetensors" and man["component"] == "transformer"
+    with pytest.raises(ValueError, match="setting"):
+        find_checkpoint(tmp_path, "sd")

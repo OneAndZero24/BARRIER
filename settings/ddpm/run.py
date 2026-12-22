@@ -407,6 +407,16 @@ def _ddpm() -> SimpleNamespace:
     """Import the DDPM code base once (setup_cache must run before torch hub use)."""
     global _D
     if _D is None:
+        # DDPM/ has a top-level `datasets` package that collides with Hugging Face `datasets`
+        # (imported by the SD/eval code in the same process, e.g. in pytest). Evict a foreign one
+        # and make sure DDPM/ is first on sys.path before importing the DDPM code base.
+        mod = sys.modules.get("datasets")
+        if mod is not None and not hasattr(mod, "get_forget_dataset"):
+            for k in [k for k in sys.modules if k == "datasets" or k.startswith("datasets.")]:
+                del sys.modules[k]
+        ddpm_dir = str(Path(__file__).resolve().parents[2] / "DDPM")
+        if sys.path[:1] != [ddpm_dir]:
+            sys.path[:] = [ddpm_dir] + [p for p in sys.path if p != ddpm_dir]
         import ablation_regions as ar
         from datasets import data_transform, get_forget_dataset
         from functions import cycle, dict2namespace, get_optimizer
