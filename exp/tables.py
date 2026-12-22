@@ -99,6 +99,40 @@ def expand_rows(section: dict) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- overhead figure data
+OVERHEAD_FIELDS = ("train.s_per_step", "train.peak_mem_gb", "train.setup_wall_s", "train.wall_s")
+
+
+def overhead_summary(df: pd.DataFrame, kinds: tuple[str, ...] = ("main",),
+                     fields: tuple[str, ...] = OVERHEAD_FIELDS) -> pd.DataFrame:
+    """Per (setting, variant): mean / std (ddof 1) / n over non-proxy runs (all methods and seeds) of the
+    train-time fields, plus ``<field>_vs_R`` = mean / mean of variant R of the same setting.
+    Same run selection as the ``overhead`` table (dedupe, proxy excluded); feeds analysis/overhead.py."""
+    cols = ["setting", "variant", "n_runs"]
+    if df.empty:
+        return pd.DataFrame(columns=cols)
+    runs = dedupe(df[(df["proxy"] != True) & df["kind"].isin(kinds)])  # noqa: E712
+    rows = []
+    for (setting, variant), g in runs.groupby(["setting", "variant"], sort=True):
+        row: dict[str, Any] = {"setting": setting, "variant": variant, "n_runs": len(g),
+                               "methods": ",".join(sorted(g["method"].astype(str).unique()))}
+        for f in fields:
+            vals = [float(v) for v in g[f]] if f in g.columns else []
+            vals = [v for v in vals if not _is_missing(v)]
+            key = f.split(".", 1)[-1]
+            row[f"{key}_mean"] = statistics.fmean(vals) if vals else math.nan
+            row[f"{key}_std"] = statistics.stdev(vals) if len(vals) > 1 else math.nan
+            row[f"{key}_n"] = len(vals)
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    for f in fields:
+        key = f.split(".", 1)[-1]
+        ref = out[out["variant"] == "R"].set_index("setting")[f"{key}_mean"]
+        out[f"{key}_vs_R"] = [r[f"{key}_mean"] / ref[r["setting"]] if r["setting"] in ref.index and ref[r["setting"]]
+                              else math.nan for _, r in out.iterrows()]
+    return out
+
+
 # ---------------------------------------------------------------- values & formatting
 def column_value(run: pd.Series | None, col: dict, groups: dict) -> float | None:
     if run is None:

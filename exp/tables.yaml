@@ -165,8 +165,25 @@ tables:
             match: {kind: neighbour}
       - title: CIFAR-100 (ResNet-18)
         rows:
-          - grid: {setting: {cls: CLS}, method: {rl: RL, salun: SalUn}, variant: {R: R, P: P, B: B}}
+          - grid: {setting: {cls: CLS}, method: {rl: RL, salun: SalUn}, variant: {R: R, B: B}}
             match: {kind: main}
+
+  neighbour_cls:
+    tag: neighbour
+    caption: "CIFAR-100 ResNet-18, forget maple_tree; siblings = oak/palm/pine/willow_tree (settings/cls/PREREGISTERED.md). Test-set accuracies (%)."
+    label_columns: [Method, Var.]
+    columns:
+      - {key: forget, label: "Forget$\\downarrow$", metric: forget_acc}
+      - {key: sibling, label: "Siblings$\\uparrow$", metric: sibling_acc}
+      - {key: other, label: "Other$\\uparrow$", metric: other_acc}
+      - {key: test, label: "Test$\\uparrow$", metric: test_acc}
+      - {key: retain, label: "Retain$\\uparrow$", metric: retain_acc}
+    sections:
+      - title: null
+        rows:
+          - {label: [Base model, "--"], match: {setting: cls, kind: ref}}
+          - grid: {method: {rl: RL, salun: SalUn}, variant: {R: R, B: B}}
+            match: {setting: cls, kind: main}
 
   overhead:
     caption: "Training overhead per variant (mean over methods and seeds)."
@@ -177,7 +194,7 @@ tables:
     sections:
       - title: null
         rows:
-          - grid: {setting: {ddpm: DDPM, sd: SD, flux: Flux}, variant: {R: R, P: P, B: B}}
+          - grid: {setting: {ddpm: DDPM, sd: SD, flux: Flux, cls: CLS}, variant: {R: R, P: P, B: B}}
             match: {kind: main}
 
   ablation_ddpm:
