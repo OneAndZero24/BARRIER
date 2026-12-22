@@ -63,3 +63,8 @@ Decision (revised the same day on the human's instruction, "fix this issue"): **
 - P (point-wise key loss) runs only for DDPM rl, salun and semu, plus SD esdu. Priority P2, ring R6 (after every R/B and secondary job), tag `pointwise_ablation` (its own small table, not `main_preservation`).
 - The DDPM P grid (D15) stays and also sits in R6. No P on Flux. The μ calibration jobs stay (cheap).
 - Removes ~15 jobs (~150 GPU-h) from the main path.
+
+**D20 · Repository cleanup done (human, 2026-12-22): "delete old branches if they are archived and just keep current one".**
+- Verified first that each remote branch head equals its `archive/<branch>-2026-12-22` tag on GitHub.
+- Then `main` was fast-forwarded to the R0 work (no force push) and pushed. Remote branches clean, ddpm-fid-repro, rebuttal-analysis, t11-svd-only, v2 and archive/main-pre-icml were deleted, along with the matching local branches and the agent worktrees. GitHub now has only `main`; the history stays reachable through the tags, the bundle (Mac + Athena) and the LFS tar.
+- Commit attribution trailers were stripped from the unpushed history before pushing (human: no AI authorship anywhere).

@@ -12,7 +12,7 @@ _Last update: 2026-12-22 12:30 CET_
 ## Done
 - Read the brief, cookbook, post-rebuttal tex, OpenReview thread, the human's ICML plan, and all branch diffs.
 - Archive: bundle + LFS tar on the Mac (`~/barrier-archive/`) and Athena (`/net/pr2/projects/plgrid/plggtriplane/miksa/archive/`, sha256 OK). 6 `archive/*` tags + `archive/main-pre-icml` pushed.
-- Branch `icml2027/r0-foundations`: salvage merged; core sha256 test; `barrier_plugin/` (R/P/B preservers, μ calibration, on-disk RunLogger replacing wandb); `exp/` tooling (registry 202 jobs, launch/status/collect/tables, empty tables). 49 tests pass.
+- `main` (only branch on GitHub; old branches archived as tags, D20): salvage merged; core sha256 test; `barrier_plugin/` (R/P/B preservers, μ calibration, on-disk RunLogger replacing wandb); `exp/` tooling (registry 202 jobs, launch/status/collect/tables, empty tables). 49 tests pass.
 - Method choices D10 (survey in BASELINES_SURVEY.md).
 
 ## Cluster facts
