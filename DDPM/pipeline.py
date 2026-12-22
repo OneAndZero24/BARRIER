@@ -2,7 +2,12 @@
 Unified Pipeline for DDPM Unlearning Experiments.
 
 Handles class-conditional DDPM on CIFAR-10 / STL-10.
-Steps: unlearn → sample → evaluate (FID + classifier) → log to wandb.
+Steps: unlearn → sample → evaluate (FID + classifier) → log.
+
+Logging: everything is written to the run dir (<output_dir>/<run_id>/) via
+barrier_plugin.runlog (metrics.jsonl, summary.json, samples/*.png; see
+docs/icml2027/LOGGING.md).  wandb is optional: it is used only when installed
+and WANDB_MODE != disabled; otherwise an on-disk shim stands in for it.
 
 Usage:
     cd DDPM
@@ -38,6 +43,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 from functions import dict2namespace, create_class_labels
 from runners.diffusion import Diffusion
+from barrier_plugin.runlog import bind_run_dir, get_wandb, is_shim, wandb_shim
+
+# main() rebinds this to get_wandb(): the real wandb module, or the on-disk
+# shim when wandb is missing / WANDB_MODE=disabled (default: the shim).
+wandb = wandb_shim()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -56,7 +66,6 @@ def load_config(path):
 
 
 def merge_wandb_config(cfg):
-    import wandb
     wc = dict(wandb.config)
     # Pass 1: plain (non-dotted) keys — full nested dicts from the base config
     for key, val in wc.items():
@@ -325,7 +334,8 @@ def classifier_eval_remaining(class_samples_dir, label_to_forget, n_classes, cla
 # =============================================================================
 
 def main():
-    import wandb
+    global wandb
+    wandb = get_wandb()
 
     parser = argparse.ArgumentParser(description="DDPM Unlearning Pipeline")
     parser.add_argument("--config", type=str, required=True, help="Path to pipeline YAML config")
@@ -351,6 +361,9 @@ def main():
 
     runner_config = build_runner_config(cfg)
     runner_args = build_runner_args(cfg, runner_config)
+    # On-disk run log in the run dir (also the shim's target when no wandb).
+    runlog = bind_run_dir(wandb, runner_config.exp_root_dir, cfg,
+                          group=(cfg.get("wandb") or {}).get("group"))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     label_to_forget = cfg["unlearn"].get("label_to_forget", 0)
@@ -534,9 +547,11 @@ def main():
     # =========================================================================
     # Step 4: Log to wandb
     # =========================================================================
-    log.info("Step 4: Logging to wandb")
+    log.info("Step 4: Logging" + (" (on-disk shim; wandb disabled/missing)" if is_shim(wandb) else " to wandb"))
     wandb.log(metrics)
     wandb.summary.update(metrics)
+    if not is_shim(wandb):
+        runlog.summary(**metrics)  # shim already wrote summary.json
 
     # Local metrics dump (added on ddpm-fid-repro): lets headless sweeps
     # aggregate UA / TA / FID per run without relying on wandb.
@@ -563,6 +578,9 @@ def main():
                         wandb.Image(str(p), caption=label) for p in imgs
                     ]
                 })
+                if not is_shim(wandb):
+                    runlog.save_image_grid(f"samples/{cls_idx}_{cls_name}",
+                                           [str(p) for p in imgs])
 
     # Log model checkpoint as artifact
     ckpt_file = os.path.join(runner_config.ckpt_dir, "ckpt.pth")
@@ -592,6 +610,7 @@ def main():
     log.info(f"Metrics saved to {metrics_file}")
 
     wandb.finish()
+    runlog.finish()
     log.info(f"Pipeline complete. Results: {metrics}")
 
 

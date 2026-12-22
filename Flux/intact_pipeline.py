@@ -1,7 +1,15 @@
 """
 Unified Pipeline for Flux Concept Unlearning with InTAct.
 
-Orchestrates: Unlearn → Generate Images → Evaluate (UA + FID + CLIP) → Log to wandb.
+Orchestrates: Unlearn → Generate Images → Evaluate (UA + FID + CLIP) → Log.
+
+Logging: metrics, summary and small sample grids always go to the run dir
+<paths.logs_dir>/<model_name>/ via barrier_plugin.runlog (see
+docs/icml2027/LOGGING.md).  wandb is optional: used only when installed,
+--no-wandb is not given, a wandb.project is configured and WANDB_MODE !=
+disabled; otherwise an on-disk shim stands in for it.  The early NSFW check
+(Step 1.5, which generates extra images) stays gated on the original
+``use_wandb`` condition, exactly as before.
 
 Supports settings:
   flux_concept  — Concept erasure (nudity, artistic style, etc.)
@@ -37,6 +45,11 @@ import yaml
 sys.path.insert(0, str(Path(__file__).parent.parent))  # For InTAct
 sys.path.insert(0, str(Path(__file__).parent))          # For Flux modules
 
+from barrier_plugin.runlog import bind_run_dir, get_wandb, is_shim, wandb_shim  # noqa: E402
+
+# main() rebinds this to get_wandb(): the real wandb module or the on-disk shim.
+wandb = wandb_shim()
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -65,7 +78,6 @@ def load_config(path):
 
 def merge_wandb_config(cfg):
     """Merge wandb sweep overrides into nested config."""
-    import wandb
     for key, val in dict(wandb.config).items():
         parts = key.split(".")
         d = cfg
@@ -322,7 +334,6 @@ def upload_early_nsfw_samples(cfg, model_name, device_str, model_weights_path=No
     with both the unlearned model and the original model, then logs a
     side-by-side comparison table to wandb.
     """
-    import wandb
 
     ec = cfg.get("evaluate", {})
     pc = cfg.get("paths", {})
@@ -648,8 +659,7 @@ def run_evaluation(cfg, model_name, images_dir, device_str, model_weights_path=N
 
 def log_to_wandb(cfg, metrics, images_dir, probe_dir=None, original_probe_dir=None,
                  model_name_override=None, model_weights_path=None):
-    """Log metrics and sample images to wandb."""
-    import wandb
+    """Log metrics and sample images to wandb (or the on-disk shim)."""
 
     setting = cfg.get("pipeline", {}).get("setting", "flux_concept")
     uc = cfg.get("unlearn", {})
@@ -757,6 +767,7 @@ def main():
     parser.add_argument("--eval-only", action="store_true",
                         help="Skip unlearning, only run generation + evaluation")
     cli = parser.parse_args()
+    global wandb
 
     cfg = load_config(cli.config)
 
@@ -768,9 +779,9 @@ def main():
 
     # --- wandb ---
     use_wandb = not cli.no_wandb and cfg.get("wandb", {}).get("project")
+    wandb = get_wandb(enabled=bool(use_wandb))
     if use_wandb:
-        configure_wandb_paths()
-        import wandb
+        configure_wandb_paths()  # kept as before (also sets XDG_*/TMPDIR)
         wandb.init(
             project=cfg["wandb"]["project"],
             entity=cfg["wandb"].get("entity"),
@@ -818,6 +829,12 @@ def main():
             log.info(f"Skipping unlearning (eval-only). Model name: {model_name}")
         else:
             log.info(f"Skipping unlearning (pre-generated images). Model name: {model_name}")
+
+    # On-disk run log: same dir intact_train uses for its per-step metrics.
+    scratch_base = os.environ.get("SCRATCH", os.path.expanduser("~/.cache"))
+    logs_dir = cfg.get("paths", {}).get("logs_dir", f"{scratch_base}/Flux/logs")
+    runlog = bind_run_dir(wandb, os.path.join(logs_dir, model_name), cfg,
+                          group=(cfg.get("wandb") or {}).get("group"))
 
     # =========================================================================
     # Step 1.5: Early nude vs clothed upload (for NSFW runs)
@@ -882,15 +899,22 @@ def main():
     # =========================================================================
     # Step 4: Log
     # =========================================================================
-    if use_wandb:
-        log.info("=== Step 4: Logging to wandb ===")
-        log_to_wandb(cfg, metrics, images_dir,
-                     probe_dir=probe_dir,
-                     original_probe_dir=original_probe_dir,
-                     model_name_override=model_name,
-                     model_weights_path=model_weights_path)
-        import wandb
+    runlog.summary(**metrics)  # final metrics always on disk
+    if use_wandb or is_shim(wandb):  # shim: pure file IO, never uploads
+        log.info("=== Step 4: Logging"
+                 + (" (on-disk shim) ===" if is_shim(wandb) else " to wandb ==="))
+        try:
+            log_to_wandb(cfg, metrics, images_dir,
+                         probe_dir=probe_dir,
+                         original_probe_dir=original_probe_dir,
+                         model_name_override=model_name,
+                         model_weights_path=model_weights_path)
+        except Exception as exc:
+            if not is_shim(wandb):
+                raise
+            log.warning(f"on-disk sample grids skipped ({exc})")
         wandb.finish()
+    runlog.finish()
 
     log.info(f"Pipeline complete. Final metrics: {metrics}")
     return metrics

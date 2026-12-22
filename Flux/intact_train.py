@@ -44,6 +44,7 @@ import yaml
 from tqdm.auto import tqdm
 
 from InTAct.intact import UnlearnIntervalProtection
+from barrier_plugin.runlog import get_run_logger
 
 import transformers
 import diffusers
@@ -1040,6 +1041,25 @@ def intact_unlearn(args):
     log.info(f"  Model name: {name}")
     saved_path = None
 
+    # Per-step on-disk log at <logs_dir>/<name>/metrics.jsonl.  Only values the
+    # loop already pulled to the host are written; no extra syncs / RNG use.
+    try:
+        runlog = get_run_logger(
+            os.path.join(getattr(args, "logs_dir", args.output_dir), name),
+            {k: v for k, v in vars(args).items()})
+    except Exception as exc:  # logging must never break training
+        log.warning(f"runlog disabled ({exc})")
+        runlog = None
+
+    def _runlog_step(step, step_time_s, **vals):
+        if runlog is None:
+            return
+        try:
+            runlog.log_step_stats(step, step_time_s,
+                                  lr=optimizer.param_groups[0]["lr"], **vals)
+        except Exception as exc:
+            log.warning(f"runlog write failed ({exc})")
+
     if base_method == "nsfw":
         if not (hasattr(args, "nsfw_data_path") and args.nsfw_data_path and
                 hasattr(args, "not_nsfw_data_path") and args.not_nsfw_data_path):
@@ -1071,6 +1091,7 @@ def intact_unlearn(args):
         for _epoch in range(epochs):
             remain_iter = itertools.cycle(remain_train_dl)
             for forget_batch in forget_train_dl:
+                t_step = time.time()
                 remain_batch = next(remain_iter)
 
                 alpha_val = getattr(args, "alpha", 0.0)
@@ -1107,6 +1128,12 @@ def intact_unlearn(args):
                     total=f"{total_loss.item():.4f}",
                 )
                 pbar.update(1)
+                _runlog_step(step_idx, time.time() - t_step, epoch=_epoch,
+                             base_loss=base_loss.item(), forget_loss=forget_val,
+                             remain_loss=remain_val,
+                             protection_loss=intact_loss.item(),
+                             total_loss=total_loss.item(),
+                             optimizer_stepped=bool(should_step))
 
                 step_idx += 1
                 if step_idx % args.checkpointing_steps == 0 and step_idx < total_train_steps:
@@ -1119,6 +1146,7 @@ def intact_unlearn(args):
 
         pbar = tqdm(range(args.max_train_steps), desc="Training")
         for step in pbar:
+            t_step = time.time()
             optimizer.zero_grad()
 
             # Compute base method loss
@@ -1167,6 +1195,10 @@ def intact_unlearn(args):
             losses_history.append(total_loss.item())
 
             pbar.set_postfix(**{k: f"{v:.4f}" for k, v in log_dict.items()})
+            _runlog_step(step, time.time() - t_step,
+                         **{("protection_loss" if k == "intact" else
+                             "total_loss" if k == "total" else f"{k}_loss"): v
+                            for k, v in log_dict.items()})
 
             # Periodic checkpoint
             if (step + 1) % args.checkpointing_steps == 0 and (step + 1) < args.max_train_steps:
@@ -1190,6 +1222,9 @@ def intact_unlearn(args):
 
     logs_dir = getattr(args, "logs_dir", args.output_dir)
     save_history(losses_history, logs_dir, name)
+    if runlog is not None:
+        runlog.summary(final_total_loss=losses_history[-1] if losses_history else None,
+                       n_steps=len(losses_history), weights_path=saved_path)
 
     log.info(f"Training complete! Final weights: {saved_path}")
     return name, saved_path

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Select the best SD class-forgetting run per class from two W&B sweeps.
+"""Select the best SD class-forgetting run per class from two local sweeps.
+
+Reads local results directories instead of the W&B API (wandb is not needed).
+A "sweep" is a directory (e.g. a run_class_fulleval_sweep.py ``paths.output_dir``);
+every directory below it holding a barrier_plugin.runlog ``summary.json`` is a
+run (``run_info.json`` gives id/name/state, ``runlog_config.json`` the config).
 
 The script reads per-class metrics logged by the full-eval sweep runner:
   - class_<id>/ACC_FORGET
@@ -10,8 +15,7 @@ the run with the lowest forgotten-class accuracy. Ties are broken by the
 highest average accuracy on the remaining classes.
 
 Example:
-  python scripts/select_best_class_runs_from_sweeps.py
-  python scripts/select_best_class_runs_from_sweeps.py lc1u39el kxi0f1xu
+  python scripts/select_best_class_runs_from_sweeps.py results/sweepA results/sweepB
 """
 
 from __future__ import annotations
@@ -21,7 +25,11 @@ import math
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-import wandb
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root
+from barrier_plugin.runlog import iter_local_runs  # noqa: E402
 
 
 IMAGENETTE_CLASSES = [
@@ -40,16 +48,13 @@ IMAGENETTE_CLASSES = [
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Select the best run per forgotten class from two SD W&B sweeps"
+        description="Select the best run per forgotten class from two local SD sweep dirs"
     )
     parser.add_argument(
-        "sweep_ids",
-        nargs="*",
-        default=["lc1u39el", "kxi0f1xu"],
-        help="Two W&B sweep IDs to compare (default: lc1u39el kxi0f1xu)",
+        "sweep_dirs",
+        nargs=2,
+        help="Two local sweep results directories to compare (searched recursively)",
     )
-    parser.add_argument("--entity", default="oneandzero24", help="W&B entity")
-    parser.add_argument("--project", default="intact-sd", help="W&B project")
     parser.add_argument(
         "--all-states",
         action="store_true",
@@ -105,18 +110,14 @@ def markdown_table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> str
 
 
 def collect_rows(
-    api: "wandb.Api",
-    entity: str,
-    project: str,
-    sweep_ids: Sequence[str],
+    sweep_dirs: Sequence[str],
     allowed_states: Sequence[str],
 ) -> List[Dict[str, Any]]:
-    path = f"{entity}/{project}"
     rows: List[Dict[str, Any]] = []
 
-    for sweep_id in sweep_ids:
-        sweep = api.sweep(f"{path}/{sweep_id}")
-        for run in sweep.runs:
+    for sweep_dir in sweep_dirs:
+        sweep_id = Path(sweep_dir).name
+        for run in iter_local_runs(sweep_dir):
             if allowed_states and run.state not in allowed_states:
                 continue
 
@@ -176,12 +177,8 @@ def pick_best_per_class(rows: Iterable[Dict[str, Any]]) -> Dict[int, Dict[str, A
 
 def main() -> None:
     args = parse_args()
-    if len(args.sweep_ids) != 2:
-        raise SystemExit("Provide exactly two sweep IDs, or omit them to use the defaults.")
-
-    api = wandb.Api()
     allowed_states = [] if args.all_states else (args.state or ["finished"])
-    rows = collect_rows(api, args.entity, args.project, args.sweep_ids, allowed_states)
+    rows = collect_rows(args.sweep_dirs, allowed_states)
     if not rows:
         print("No candidate runs found with the requested filters.")
         return

@@ -2,7 +2,13 @@
 Unified Pipeline for Stable Diffusion Unlearning Experiments.
 
 Handles both class-wise forgetting (Imagenette) and NSFW concept removal.
-Steps: unlearn → generate images → evaluate (UA + FID + CLIP) → log to wandb.
+Steps: unlearn → generate images → evaluate (UA + FID + CLIP) → log.
+
+Logging: metrics, summary and small sample grids always go to the run dir
+<paths.logs_dir>/<model_name>/ via barrier_plugin.runlog (see
+docs/icml2027/LOGGING.md).  wandb is optional: used only when installed,
+--no-wandb is not given, a wandb.project is configured and WANDB_MODE !=
+disabled; otherwise an on-disk shim stands in for it.
 
 Metrics per setting:
   SD Imagenette Class Forgetting: UA, FID
@@ -60,11 +66,16 @@ sys.path.insert(0, str(Path(__file__).parent))           # SD root
 sys.path.insert(0, str(Path(__file__).parent / "eval-scripts"))
 sys.path.insert(0, str(Path(__file__).parent / "train-scripts"))
 
+from barrier_plugin.runlog import bind_run_dir, get_wandb, is_shim, wandb_shim  # noqa: E402
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
 log = logging.getLogger(__name__)
+
+# main() rebinds this to get_wandb(): the real wandb module or the on-disk shim.
+wandb = wandb_shim()
 
 
 # =============================================================================
@@ -77,7 +88,6 @@ def load_config(path):
 
 
 def merge_wandb_config(cfg):
-    import wandb
     for key, val in dict(wandb.config).items():
         parts = key.split(".")
         d = cfg
@@ -1200,14 +1210,13 @@ def log_sample_images_per_class(images_dir, setting, class_to_forget=None,
                                 n_per_class=4, probe_dir=None,
                                 original_probe_dir=None):
     """
-    Upload sample images to wandb, grouped by class.
+    Upload sample images to wandb (or, via the shim, write small grids to
+    <run_dir>/samples/), grouped by class.
 
     For SD class forgetting: one panel per Imagenette class (including forgotten).
     For SD NSFW: side-by-side panels for unlearned vs original model,
                  both for nude and clothed prompts.  ALL generated images are uploaded.
     """
-    import wandb
-
     if not images_dir:
         log.info("log_sample_images_per_class: no images_dir provided, skipping upload")
         return
@@ -1284,7 +1293,7 @@ def log_sample_images_per_class(images_dir, setting, class_to_forget=None,
 # =============================================================================
 
 def main():
-    import wandb
+    global wandb
 
     parser = argparse.ArgumentParser(description="SD Unlearning Pipeline")
     parser.add_argument("--config", type=str, required=True)
@@ -1316,8 +1325,9 @@ def main():
         cfg.setdefault("pipeline", {})["eval_only"] = True
     cfg["_fid_batch_size"] = cli.fid_batch_size
 
-    # --- wandb ---
+    # --- wandb (real module, or the on-disk shim) ---
     use_wandb = not cli.no_wandb and cfg.get("wandb", {}).get("project")
+    wandb = get_wandb(enabled=bool(use_wandb))
     if use_wandb:
         wandb_tags = sanitize_wandb_tags(cfg["wandb"].get("tags", []), cfg.get("intact", {}))
         wandb.init(
@@ -1351,6 +1361,11 @@ def main():
     # =========================================================================
     model_name = cfg.get("pipeline", {}).get("model_name") or get_model_name(cfg)
     log.info(f"Model name: {model_name}")
+    # On-disk run log; same dir that intact_unlearn's per-step log and
+    # loss.txt use (<logs_dir>/<model_name>).
+    run_dir = os.path.join(cfg["paths"].get("logs_dir", "models"), model_name)
+    runlog = bind_run_dir(wandb, run_dir, cfg,
+                          group=(cfg.get("wandb") or {}).get("group"))
 
     # ---- Skip/resume logic: check for existing checkpoint & images ----
     model_save_dir = cfg["paths"].get("model_save_dir", "models")
@@ -1552,18 +1567,28 @@ def main():
     # =========================================================================
     # Step 4: Log to wandb
     # =========================================================================
-    if use_wandb:
-        log.info("=== Step 4: Logging ===")
+    # Final metrics always land in <run_dir>/summary.json.
+    runlog.summary(**metrics)
+    # With --no-wandb / WANDB_MODE=disabled / no wandb installed, `wandb` is
+    # the on-disk shim, so this block always runs (pure file IO).
+    if use_wandb or is_shim(wandb):
+        log.info("=== Step 4: Logging"
+                 + (" (on-disk shim) ===" if is_shim(wandb) else " ==="))
         wandb.log(metrics)
         wandb.summary.update(metrics)
 
         # Sample images
         n_sample_imgs = eval_cfg.get("n_sample_images_per_class", 4)
-        log_sample_images_per_class(images_dir, setting,
-                                    class_to_forget=class_to_forget,
-                                    n_per_class=n_sample_imgs,
-                                    probe_dir=probe_dir,
-                                    original_probe_dir=original_probe_dir)
+        try:
+            log_sample_images_per_class(images_dir, setting,
+                                        class_to_forget=class_to_forget,
+                                        n_per_class=n_sample_imgs,
+                                        probe_dir=probe_dir,
+                                        original_probe_dir=original_probe_dir)
+        except Exception as exc:
+            if not is_shim(wandb):
+                raise
+            log.warning(f"on-disk sample grids skipped ({exc})")
 
         # Model artifact
         model_save_dir = cfg["paths"].get("model_save_dir", "models")
@@ -1585,6 +1610,7 @@ def main():
         wandb.finish()
     else:
         log.info("wandb disabled, skipping logging")
+    runlog.finish()
 
     if cli.metrics_out:
         import json

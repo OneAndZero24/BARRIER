@@ -27,6 +27,7 @@ from torch.utils.data import DataLoader
 from torchvision.datasets import ImageFolder
 
 from InTAct.intact import UnlearnIntervalProtection, ddpm_forward_fn
+from barrier_plugin.runlog import get_run_logger
 
 
 def save_image_retry(tensor, fp, **kwargs):
@@ -205,6 +206,30 @@ class Diffusion(object):
             pickle.dump(fisher_dict, f)
 
 
+    # ---- on-disk per-step logging (barrier_plugin.runlog) -------------------
+    # Called only at the existing log_freq points, with values that the stdout
+    # log already materialised; it never touches tensors/RNG used for training.
+    def _runlog(self):
+        if not hasattr(self, "_runlog_obj"):
+            self._runlog_obj = None
+            run_dir = getattr(self.config, "exp_root_dir", None)
+            if run_dir:
+                try:
+                    self._runlog_obj = get_run_logger(run_dir)
+                except Exception as exc:  # logging must never break training
+                    logging.warning(f"runlog disabled ({exc})")
+        return self._runlog_obj
+
+    def _log_train_step(self, step, step_time_s, optimizer, **losses):
+        lg = self._runlog()
+        if lg is None:
+            return
+        try:
+            lg.log_step_stats(step, step_time_s,
+                              lr=optimizer.param_groups[0]["lr"], **losses)
+        except Exception as exc:
+            logging.warning(f"runlog write failed ({exc})")
+
     def train(self):
             args, config = self.args, self.config
             D_train_loader = get_dataset(args, config)
@@ -247,6 +272,9 @@ class Diffusion(object):
                     logging.info(
                         f"step: {step}, loss: {loss.item()}, time: {end-start}"
                     )
+                    self._log_train_step(
+                        step, (end - start) / self.config.training.log_freq,
+                        optimizer, loss=loss.item())
                     start = time.time()
                     
                 optimizer.zero_grad()
@@ -325,6 +353,7 @@ class Diffusion(object):
         label_choices = list(range(config.data.n_classes))
         label_choices.remove(args.label_to_forget)
 
+        t_window = time.time()
         for step in range(0, config.training.n_iters):
             model.train()
             x_remember, c_remember = next(D_train_iter)
@@ -369,6 +398,11 @@ class Diffusion(object):
                 logging.info(
                     f"step: {step}, loss: {loss.item()}, forgetting loss: {forgetting_loss}, ewc loss: {ewc_loss}"
                 )
+                self._log_train_step(
+                    step, (time.time() - t_window) / config.training.log_freq,
+                    optimizer, loss=loss.item(), forgetting_loss=forgetting_loss,
+                    ewc_loss=float(ewc_loss))
+                t_window = time.time()
 
             optimizer.zero_grad()
             loss.backward()
@@ -454,6 +488,9 @@ class Diffusion(object):
             if (step + 1) % self.config.training.log_freq == 0:
                 end = time.time()
                 logging.info(f"step: {step}, loss: {loss.item()}, time: {end-start}")
+                self._log_train_step(
+                    step, (end - start) / self.config.training.log_freq,
+                    optimizer, loss=loss.item())
                 start = time.time()
 
             optimizer.zero_grad()
@@ -596,6 +633,9 @@ class Diffusion(object):
             if (step + 1) % self.config.training.log_freq == 0:
                 end = time.time()
                 logging.info(f"step: {step}, loss: {loss.item()}, time: {end-start}")
+                self._log_train_step(
+                    step, (end - start) / self.config.training.log_freq,
+                    optimizer, loss=loss.item())
                 start = time.time()
 
             optimizer.zero_grad()
@@ -831,6 +871,12 @@ class Diffusion(object):
                     f"protection_loss: {protection_loss.item():.4f}, "
                     f"total_loss: {loss.item():.4f}, time: {end-start:.2f}s"
                 )
+                self._log_train_step(
+                    step, (end - start) / self.config.training.log_freq,
+                    optimizer, forget_loss=forget_loss.item(),
+                    remain_loss=remain_loss.item(),
+                    protection_loss=protection_loss.item(),
+                    total_loss=loss.item())
                 start = time.time()
             
             # === BACKPROPAGATION ===
