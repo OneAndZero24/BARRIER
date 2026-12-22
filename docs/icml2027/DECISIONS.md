@@ -49,3 +49,8 @@ Decision (revised the same day on the human's instruction, "fix this issue"): **
 - **Proxy numbers never appear in paper tables.** The grid curves go to `paper/figdata/ddpm_grids.csv` (UA–FID frontier per variant, which also answers UbmN's Pareto request) and are reported as tuning evidence.
 - Ablation rows are not gridded; they keep their table λ values.
 - Cost: 3 × 17 runs × ~0.5 GPU-h (1000-step training plus proxy eval) ≈ 25 GPU-h on Athena, to be re-estimated after the first measured run.
+
+**D16 · Deadline relaxed by the human (2026-12-22):** "it can be till 14.01 or 18.01 after we have preliminary and know we win; things like seeds can continue till then".
+- Milestone A (preliminary): all main-table R/B rows at seed 0 plus the DDPM grids, with a markdown table snapshot sent to the human. Target 2026-12-31, hard by 2027-01-12.
+- Milestone B (freeze): seeds 1–2, P rows, attacks, neighbour, ablation and analyses continue until **2027-01-18 23:59 CET**, then tag `icml2027-results-freeze`. Jan 14 is an intermediate snapshot for the abstract.
+- Consequence: the cut order (§5.3) only applies if the projection misses Jan 18, not Jan 12. Seeds stay strictly in spiral order (no seed 2 while a seed-1 R/B main job is missing).
