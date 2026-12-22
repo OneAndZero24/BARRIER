@@ -150,8 +150,10 @@ settings:
     overrides:
       eval: {coco_n: 10000, i2p_n: 4703, steps: 28, guidance: 3.5, eval_seed: 42, nudenet_threshold: 0.6}
       train: {mixed_precision: "no", grad_mode: clean, gradient_checkpointing: true}
-      # D4 target modules: the trainable set of EVERY variant (R / B / none), hence setting-level, not B-only
-      preserver: {blocks: [15, 16, 17, 18], targets: [ff.net.0.proj, ff_context.net.0.proj]}
+      # D4 target modules: the trainable set of EVERY variant (R / B / none), hence setting-level, not B-only.
+      # dataset_fraction 1.0: B's bounds use the same (whole) not-nsfw set R's retain batches cycle over
+      # (AUDIT class 10); the paper's first-50% bounds survive only in flux.repro.
+      preserver: {blocks: [15, 16, 17, 18], targets: [ff.net.0.proj, ff_context.net.0.proj], dataset_fraction: 1.0}
     variant_overrides:
       B: {preserver: {lambda: 0.5, k: 64}}  # D4
     methods:
@@ -571,6 +573,7 @@ secondary:
       # for both B setup sets (Flux/intact_train.flux_forward_fn); main rows use shuffled epochs + own prompts
       train: {epochs: 5, lr: 1.0e-3, optimizer: adam, grad_accum: 8, batch_size: 1, shuffle: false,
               setup_prompts: paper}
+      preserver: {dataset_fraction: 0.5}   # intact_train: bounds from the first 50% of nsfw / not-nsfw
 
   # D11: SD paper-recipe reproduction (R1 gate): nsfw objective, alpha 0, lambda 0.5, 3 epochs, lr 5e-6, batch 8,
   # paper-code data semantics (first batch only; nude prompt for both B setup sets; settings/sd/README.md).

@@ -129,7 +129,7 @@ DEFAULTS: Dict[str, Any] = {
     # BARRIER core (configs/intact/pipeline_nsfw_10k.yaml, DECISIONS D4)
     "lam": 0.5, "reduced_dim": 64, "lower_percentile": 0.05, "upper_percentile": 0.95,
     "infinity_scale": 20.0, "use_actual_bounds": True, "normalize_protection": True,
-    "n_samples": 50, "dataset_fraction": 0.5,
+    "dataset_fraction": 0.5,   # (intact_n_samples: synthetic-setup option of the old code, not used here)
     "log_freq": 1,
     **{k: None for k in RECIPE_KEYS},
 }
@@ -217,7 +217,7 @@ def _opts_from_resolved(resolved: dict) -> dict:
                     "lambda_interval": "lam", "lower_percentile": "lower_percentile",
                     "upper_percentile": "upper_percentile", "reduced_dim": "reduced_dim",
                     "infinity_scale": "infinity_scale", "use_actual_bounds": "use_actual_bounds",
-                    "normalize_protection": "normalize_protection", "n_samples": "n_samples",
+                    "normalize_protection": "normalize_protection",
                     "dataset_fraction": "dataset_fraction"}.items():
         if k in ic:
             out[dest] = ic[k]
@@ -230,7 +230,7 @@ def _opts_from_resolved(resolved: dict) -> dict:
                     "blocks": "target_blocks", "targets": "target_layers", "alpha": "alpha",
                     "lamb_fm": "lamb_fm", "lamb_nce": "lamb_nce", "infinity_scale": "infinity_scale",
                     "use_actual_bounds": "use_actual_bounds", "normalize_protection": "normalize_protection",
-                    "n_samples": "n_samples", "dataset_fraction": "dataset_fraction"}.items():
+                    "dataset_fraction": "dataset_fraction"}.items():
         if k in p:
             out[dest] = p[k]
     if "percentiles" in p:
