@@ -37,11 +37,11 @@ clusters:
     env:
       type: conda
       conda_sh: /net/pr2/projects/plgrid/plggtriplane/miksa/miniconda3/etc/profile.d/conda.sh
-      name: barrier              # TODO: conda env name used for the campaign
+      name: barrier              # TODO: per-setting env (ddpm / sd) once the Athena env build lands
 
   helios:
     partition: plgrid-gpu-gh200
-    account:                     # TODO: set the Helios GPU grant account (launch refuses to submit while empty)
+    account: plgunhype-gpu-gh200   # verified with sacctmgr 2026-12-22
     qos: null
     gres: "gpu:1"
     cpus_per_task: 8
@@ -50,4 +50,4 @@ clusters:
     modules: [ML-bundle/25.10]
     env:
       type: venv
-      path: "$SCRATCH/sd_venv"   # venv in $SCRATCH/<env>
+      path: "$SCRATCH/envs/flux"  # built by the Helios env agent (envs/flux-aarch64.md)
