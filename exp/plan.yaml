@@ -317,7 +317,7 @@ secondary:
     seeds: [0]
     job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
     priority: P0
-    ring: R2
+    ring: R1
     stages: [train, eval, merge]
     eval_shards: 2
     cost_gpu_h: 1.5
@@ -333,7 +333,7 @@ secondary:
     seeds: [0]
     job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
     priority: P0
-    ring: R2
+    ring: R1
     stages: [train, eval, merge]
     eval_shards: 2
     cost_gpu_h: 1.5
@@ -349,7 +349,7 @@ secondary:
     seeds: [0]
     job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
     priority: P0
-    ring: R2
+    ring: R6
     stages: [train, eval, merge]
     eval_shards: 2
     cost_gpu_h: 1.5

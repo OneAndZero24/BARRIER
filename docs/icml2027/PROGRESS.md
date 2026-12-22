@@ -7,7 +7,7 @@ _Last update: 2026-12-22 12:30 CET_
 | R0 Foundations | **in progress** | reading done; archive done; settings extracted; restructure next |
 | R1–R7 | not started | envs + smoke tests in progress |
 
-**Deadlines (D16):** Milestone A, preliminary seed-0 R/B + DDPM grids: target Dec 31, hard Jan 12. Milestone B, freeze of all seeds/P/secondary: **Jan 18 23:59 CET**.
+**Deadlines (D17):** most results by **Jan 12** → snapshots Jan 14 (abstract) → Jan 18 → **hard: Jan 22 paper submission** (fallback). Milestone A = all seed-0 R/B + DDPM grids, ASAP.
 
 ## Done
 - Read the brief, cookbook, post-rebuttal tex, OpenReview thread, the human's ICML plan, and all branch diffs.
