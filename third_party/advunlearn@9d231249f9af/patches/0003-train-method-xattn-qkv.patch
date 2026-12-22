@@ -1,0 +1,29 @@
+Adds train_method 'xattn_qkv' = UNet attn2.to_q/to_k/to_v only (the BARRIER target set; survey 2.3: 2-line filter in param_choices). settings/sd/advunlearn.py asserts that this set equals the BARRIER/preserver trainable set. Apply with: patch -p1 -d train-scripts
+
+--- a/AdvUnlearn.py
++++ b/AdvUnlearn.py
+@@ -239,7 +239,7 @@
+     parser.add_argument('--retain_step', help='number of steps for retaining prompts', type=int, required=False, default=1)
+     parser.add_argument('--retain_loss_w', help='retaining loss weight', type=float, required=False, default=1.0)
+     
+-    parser.add_argument('--train_method', help='method of training', type=str, choices=['text_encoder_full', 'text_encoder_layer0', 'text_encoder_layer01', 'text_encoder_layer012', 'text_encoder_layer0123', 'text_encoder_layer01234', 'text_encoder_layer012345', 'text_encoder_layer0123456', 'text_encoder_layer01234567', 'text_encoder_layer012345678', 'text_encoder_layer0123456789', 'text_encoder_layer012345678910', 'text_encoder_layer01234567891011', 'text_encoder_layer0_11','text_encoder_layer01_1011', 'text_encoder_layer012_91011', 'noxattn', 'selfattn', 'xattn', 'full', 'notime', 'xlayer', 'selflayer'], default='text_encoder_full', required=False)
++    parser.add_argument('--train_method', help='method of training', type=str, choices=['text_encoder_full', 'text_encoder_layer0', 'text_encoder_layer01', 'text_encoder_layer012', 'text_encoder_layer0123', 'text_encoder_layer01234', 'text_encoder_layer012345', 'text_encoder_layer0123456', 'text_encoder_layer01234567', 'text_encoder_layer012345678', 'text_encoder_layer0123456789', 'text_encoder_layer012345678910', 'text_encoder_layer01234567891011', 'text_encoder_layer0_11','text_encoder_layer01_1011', 'text_encoder_layer012_91011', 'noxattn', 'selfattn', 'xattn', 'xattn_qkv', 'full', 'notime', 'xlayer', 'selflayer'], default='text_encoder_full', required=False)
+     parser.add_argument('--norm_layer', help='During training, norm layer to be updated or not', action='store_true', default=False, required=False)
+     parser.add_argument('--attack_method', help='method of training', type=str, choices=['pgd', 'multi_pgd', 'fast_at', 'free_at'], default='pgd', required=False)
+     parser.add_argument('--component', help='component', type=str, choices=['all', 'ffn', 'attn'], default='all', required=False)
+--- a/utils/util.py
++++ b/utils/util.py
+@@ -431,6 +431,13 @@
+             # train only x attention layers
+             if train_method == 'xattn':
+                 if 'attn2' in name:
++                    print(name)
++                    parameters.append(param)
++
++            # BARRIER campaign: only the cross-attention query/key/value projections
++            # (attn2.to_q / to_k / to_v); to_out, norms and everything else stay frozen
++            if train_method == 'xattn_qkv':
++                if 'attn2.to_q' in name or 'attn2.to_k' in name or 'attn2.to_v' in name:
+                     print(name)
+                     parameters.append(param)
+                     

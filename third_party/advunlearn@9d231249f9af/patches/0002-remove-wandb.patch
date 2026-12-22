@@ -1,0 +1,70 @@
+Campaign rule: no wandb. Removes the wandb imports, wandb.init and the per-step wandb.log calls (they only logged Train_Loss/Attack_Loss scalars; no numerics depend on them). Our adapter logs through barrier_plugin.runlog instead. Apply with: patch -p1 -d train-scripts
+
+--- a/AdvUnlearn.py
++++ b/AdvUnlearn.py
+@@ -10,7 +10,6 @@
+ from tqdm import tqdm
+ import random
+ import argparse
+-import wandb
+ from pathlib import Path
+ import os
+ 
+@@ -156,8 +155,6 @@
+         losses.append(loss.item())
+         pbar.set_postfix({"loss": loss.item()})
+         history.append(loss.item())
+-        wandb.log({'Train_Loss':loss.item()}, step=global_step)
+-        wandb.log({'Attack_Loss': 0.0}, step=global_step)
+         global_step += 1
+         
+         opt.step()
+@@ -311,11 +308,6 @@
+     if not output_dir.exists():
+         os.makedirs(str(output_dir))
+         
+-    wandb.init(config=args,
+-               project=args.project_name,
+-               name=experiment_name,
+-               dir=str(run_dir),
+-               reinit=True)
+ 
+     print_args_table(parser, args)
+     
+--- a/utils/attack_util.py
++++ b/utils/attack_util.py
+@@ -1,6 +1,5 @@
+ import torch
+ from .util import *
+-import wandb
+ 
+ def init_adv(k, tokenizer, all_embeddings, attack_type, device, batch = 1, attack_init_embd = None):
+     # Different attack types have different initializations (Attack types: add, insert)
+@@ -110,8 +109,6 @@
+         loss.backward()
+         attack_opt.step()
+         
+-        wandb.log({'Attack_Loss':loss.item()}, step=global_step+i)
+-        wandb.log({'Train_Loss': 0.0}, step=global_step+i)
+     
+     if attack_embd_type == 'condition_embd':
+         return input_adv_condition_embedding, adv_input_ids 
+@@ -211,8 +208,6 @@
+         else:
+             raise ValueError('attack_method must be either pgd or fast_at')
+         
+-        wandb.log({'Attack_Loss':loss.item()}, step=global_step+i)
+-        wandb.log({'Train_Loss': 0.0}, step=global_step+i)
+     
+     if attack_embd_type == 'condition_embd':
+         return input_adv_condition_embedding, adv_input_ids 
+--- a/utils/util.py
++++ b/utils/util.py
+@@ -11,7 +11,6 @@
+ from ldm.models.diffusion.ddim import DDIMSampler
+ from ldm.util import instantiate_from_config
+ from .convertModels import savemodelDiffusers
+-import wandb
+ import pandas as pd
+ from tabulate import tabulate
+ from .prompt_dataset import *
