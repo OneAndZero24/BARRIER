@@ -267,13 +267,13 @@ def test_repro_rejects_R():
 
 # --------------------------------------------------------------------------- job config / plan snippet
 def _snippet_config(method, variant, secondary=False):
-    snip = yaml.safe_load((ROOT / "settings/flux/PLAN_SNIPPET.yaml").read_text())
+    snip = yaml.safe_load((ROOT / "exp/plan.yaml").read_text())  # snippet integrated into the plan
     scfg = snip["settings"]["flux"]
     base = yaml.safe_load((ROOT / scfg["base_config"]).read_text())
     ov = deep_merge(scfg["overrides"], {"preserver": {"variant": variant}})
     ov = deep_merge(ov, scfg["variant_overrides"].get(variant, {}))
     if secondary:
-        ov = deep_merge(ov, snip["secondary"][0]["overrides"])
+        ov = deep_merge(ov, next(b for b in snip["secondary"] if b["name"] == "flux_repro")["overrides"])
     else:
         ov = deep_merge(ov, scfg["methods"][method]["overrides"])
     return {"job": {"setting": "flux", "method": method, "variant": variant, "seed": 0, "kind": "main"},

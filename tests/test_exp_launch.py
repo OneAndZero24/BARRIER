@@ -29,8 +29,9 @@ def _check_script(text: str, cfg: dict) -> None:
     assert "nvidia-smi -L" in text
     assert "python -m pytest -q tests/test_core_untouched.py" in text
     # the core test must run before the stage command
-    stage_cmd = "settings.ddpm.run" if "settings.ddpm.run" in text else "exp.stub"
-    assert text.index("tests/test_core_untouched.py") < text.index(stage_cmd)
+    m = re.search(r"python -m (settings\.[\w.]+|exp\.stub)", text)
+    assert m, "no stage command found"
+    assert text.index("tests/test_core_untouched.py") < m.start()
     for var in ("HF_HOME", "TORCH_HOME", "XDG_CACHE_HOME", "TMPDIR"):
         assert f"export {var}=" in text
     assert 'HF_TOKEN_FILE="${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"' in text

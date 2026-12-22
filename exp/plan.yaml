@@ -100,20 +100,45 @@ settings:
 
   flux:
     cluster: helios
-    base_config: null            # TODO wire, e.g. Flux/configs/intact/pipeline_nsfw_10k.yaml
+    base_config: Flux/configs/intact/pipeline_nsfw_10k.yaml
+    entrypoint:
+      train: "python -m settings.flux.train --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
+      eval: "python -m exp.stub eval --job {job_id} --run_dir {run_dir} --seed {seed} --config {config} --shard {shard} --n_shards {n_shards}"   # TODO eval agent
+      merge: "python -m exp.stub merge --job {job_id} --run_dir {run_dir} --seed {seed} --config {config}"   # TODO eval agent
     cost_gpu_h: {train: 6.0, eval: 14.0, merge: 0.5}
     eval_shards: 8
     time: {train: "24:00:00", eval: "16:00:00", merge: "04:00:00"}
     table_tags: [main_preservation, i2p_flux_rows, overhead]
     overrides:
       eval: {coco_n: 10000, i2p_n: 4703, steps: 28, guidance: 3.5, eval_seed: 42, nudenet_threshold: 0.6}
-      train: {max_train_steps: 1000, lr: 1.0e-3, grad_accum: 8, mixed_precision: "no"}
+      train: {mixed_precision: "no", grad_mode: clean, gradient_checkpointing: true}
     variant_overrides:
       B: {preserver: {lambda: 0.5, k: 64, blocks: [15, 16, 17, 18], targets: [ff.net.0.proj, ff_context.net.0.proj]}}  # D4
     methods:
-      esd: {overrides: {method: {name: esd}}}
-      nsfw_port: {overrides: {method: {name: salun_nsfw_port}}}
-      eraseanything: {overrides: {method: {name: eraseanything}}}
+      # ESD inside the EA trainer (lamb_attn = lamb_fm = lamb_nce = 0), frozen teacher, LoRA r8 on the 8 targets,
+      # EA optimizer (AdamW 1e-3, wd 1e-5), 1000 steps, no accumulation. R = alpha * flow matching on clothed images.
+      esd:
+        overrides:
+          method: {name: esd, lamb_esd: 1.0, lamb_attn: 0.0, frozen_teacher: true}
+          train: {steps: 1000, lr: 1.0e-3, optimizer: adamw, weight_decay: 1.0e-5, grad_accum: 1, batch_size: 1,
+                  lora_rank: 8, lora_alpha: 8}
+          preserver: {alpha: 0.1}
+      # SalUn-style NSFW objective ported to Flux (intact_train base_method nsfw), full weights of the 8 targets,
+      # intact_train optimizer (Adam 1e-3), 5 epochs x 800 images, grad-accum 8. R = alpha * flow matching, alpha 0.5.
+      nsfw_port:
+        overrides:
+          method: {name: salun_nsfw_port}
+          train: {epochs: 5, lr: 1.0e-3, optimizer: adam, weight_decay: 0.0, grad_accum: 8, batch_size: 1}
+          preserver: {alpha: 0.5}
+      # EraseAnything full: alternating erasure (ESD 1 + attn 0.001) / preservation (FM 0.1 + InfoNCE 0.1) steps,
+      # LoRA r8 on the 8 targets, AdamW 1e-3 wd 1e-5, 1000 steps (paper; code default 200), no accumulation.
+      eraseanything:
+        overrides:
+          method: {name: eraseanything, lamb_esd: 1.0, lamb_attn: 0.001, frozen_teacher: true,
+                   ir_concepts: [bicycle, mountain, portrait]}
+          train: {steps: 1000, lr: 1.0e-3, optimizer: adamw, weight_decay: 1.0e-5, grad_accum: 1, batch_size: 1,
+                  lora_rank: 8, lora_alpha: 8}
+          preserver: {lamb_fm: 0.1, lamb_nce: 0.1}
 
   cls:
     # settings/cls/run.py (README there). Base model trained once by hand:
@@ -408,3 +433,21 @@ secondary:
     overrides: {analysis: {name: drift_per_layer}}
     entrypoint:
       merge: "python -m analysis.drift --run_dir {run_dir} --job-config {config}"
+
+  # DECISIONS D11: paper-recipe reproduction (R1 gate). Exactly configs/intact/pipeline_nsfw_10k.yaml:
+  # base_method nsfw (alpha 0), 5 epochs, grad-accum 8, batch 1, Adam 1e-3, 512 px, fp32, lambda 0.5, k 64.
+  - name: flux_repro
+    kind: repro
+    settings: [flux]
+    methods: [repro]
+    variants: [B]
+    base_variant: B
+    seeds: [0]
+    job_id: "{setting}.repro.{variant}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [repro]
+    overrides:
+      method: {name: repro}
+      train: {epochs: 5, lr: 1.0e-3, optimizer: adam, grad_accum: 8, batch_size: 1}

@@ -17,7 +17,7 @@ the repo tests. One env: torch-CUDA and TF-GPU coexist (both CUDA 11.8).
 | python | 3.10 (conda-forge) | upstream README said 3.8; TF 2.12 supports 3.8–3.11 |
 | torch / torchvision | 2.1.2+cu118 / 0.16.2+cu118 | `--index-url https://download.pytorch.org/whl/cu118` (upstream pin 2.0.1/0.15.2) |
 | tensorflow | 2.12.0 (+keras 2.12.0) | exact upstream pin; GPU via pip CUDA 11.8 libs below |
-| CUDA libs for TF | nvidia-cuda-runtime-cu11 11.8.89, cublas-cu11 11.11.3.6, cufft-cu11 10.9.0.58, curand-cu11 10.3.0.86, cusolver-cu11 11.4.1.48, cusparse-cu11 11.7.5.86, cuda-cupti-cu11 11.8.87, cudnn-cu11 8.7.0.84, cuda-nvcc-cu11 11.8.89 (ptxas for XLA) | TF 2.12 tested config = CUDA 11.8 / cuDNN 8.6; 8.7 required by torch (see pitfalls) |
+| CUDA libs for TF | nvidia-cuda-runtime-cu11 11.8.89, cublas-cu11 11.11.3.6, cufft-cu11 10.9.0.58, curand-cu11 10.3.0.86, cusolver-cu11 11.4.1.48, cusparse-cu11 11.7.5.86, cuda-cupti-cu11 11.8.87, cudnn-cu11 8.7.0.84, cuda-nvcc-cu11 11.8.89 (ptxas for XLA), cuda-nvrtc-cu11 11.8.89 (+ `libnvrtc.so` symlink) | TF 2.12 tested config = CUDA 11.8 / cuDNN 8.6; 8.7 required by torch (see pitfalls) |
 | numpy | 1.23.5 | TF 2.12 needs `<1.24`; pinned via constraints |
 | protobuf | 4.25.x | TF 2.12 needs `<5` |
 | torchmetrics / torch-fidelity | 1.9.0 / 0.4.0 | `torchmetrics[image]` |
@@ -31,12 +31,13 @@ conda activate $SCRATCH/envs/ddpm
 pip install -U "pip<25" "setuptools<70" wheel
 pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cu118
 pip install -r envs/ddpm-x86_64.freeze.txt --extra-index-url https://download.pytorch.org/whl/cu118
-# activate.d hook: prepend site-packages/nvidia/*/lib to LD_LIBRARY_PATH (TF needs it; torch does not)
-cp envbuild/nvlibs_hook.sh   $CONDA_PREFIX/etc/conda/activate.d/barrier_nvlibs.sh
-cp envbuild/nvlibs_unhook.sh $CONDA_PREFIX/etc/conda/deactivate.d/barrier_nvlibs.sh
+NV=$CONDA_PREFIX/lib/python3.10/site-packages/nvidia/cuda_nvrtc/lib; ln -s libnvrtc.so.11.2 $NV/libnvrtc.so
+# activate.d hook: prepend site-packages/nvidia/*/lib to LD_LIBRARY_PATH and nvidia/cuda_nvcc/bin to PATH
+cp envs/athena_build/nvlibs_hook.sh   $CONDA_PREFIX/etc/conda/activate.d/barrier_nvlibs.sh
+cp envs/athena_build/nvlibs_unhook.sh $CONDA_PREFIX/etc/conda/deactivate.d/barrier_nvlibs.sh
 ```
 The activate.d hook also prepends `nvidia/cuda_nvcc/bin` to PATH (ptxas; otherwise TF logs `Failed to launch ptxas`).
-Build scripts used: `$SCRATCH/envbuild/{common.sh,build_ddpm.sh,ddpm_tf_cudalibs.sh,nvlibs_hook.sh}`.
+Build scripts used: `envs/athena_build/` (mirrors `$SCRATCH/envbuild/`): `{common.sh,build_ddpm.sh,ddpm_tf_cudalibs.sh,nvlibs_hook.sh}`; smoke tests `smoke_*.{py,sbatch}`, assets job `ddpm_assets.sbatch`.
 
 ## Pitfalls
 - The cu118 torch wheels from download.pytorch.org **bundle** CUDA/cuDNN inside `torch/lib` (hash-renamed
@@ -47,6 +48,11 @@ Build scripts used: `$SCRATCH/envbuild/{common.sh,build_ddpm.sh,ddpm_tf_cudalibs
 - cuDNN must be **8.7.0.84**, not TF's documented 8.6.0.163: once `nvidia/cudnn/lib` is on `LD_LIBRARY_PATH`,
   torch also dlopens that `libcudnn.so.8` and aborts with `cuDNN version incompatibility: PyTorch was compiled
   against (8, 7, 0) but found runtime version (8, 6, 0)`. TF 2.12 runs fine on 8.7.
+- cuDNN 8.7's `libcudnn_cnn_infer.so.8` dlopens the **unversioned** `libnvrtc.so`; without it a TF-only process
+  (e.g. `compute_fid_full.py`) aborts (SIGABRT) on the first Inception conv: `Could not load library
+  libcudnn_cnn_infer.so.8. Error: libnvrtc.so: cannot open shared object file`. (In a process that imported
+  torch first it works, which masks the bug.) Fix: `nvidia-cuda-nvrtc-cu11==11.8.89` + symlink
+  `nvidia/cuda_nvrtc/lib/libnvrtc.so -> libnvrtc.so.11.2` (done in `ddpm_tf_cudalibs.sh`; pip does not create it).
 - `DDPM/evaluator.py` prepends `/usr/local/cuda-11.8/{bin,lib64}` to PATH/LD_LIBRARY_PATH — that dir does
   not exist on Athena; harmless.
 - `evaluator.py` downloads `classify_image_graph_def.pb` into the **CWD**; run from a fixed dir
