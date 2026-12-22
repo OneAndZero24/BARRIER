@@ -1053,6 +1053,8 @@ def run_training(o: SimpleNamespace, ctx, chash: str = "", runlog: Optional[RunL
              "n_retain_images": len(ctx.retain_set), "config_hash": chash}
     from barrier_plugin.weights_hash import train_record   # AUDIT class 9: hash of the trained tensors
     stats.update(train_record(trained_state(ctx.unet, prep.trainable_names)))
+    from settings.eval.base_model import file_sha256   # the base every eval / base-ref must convert
+    stats["base_ckpt_sha256"] = file_sha256(o.sd_ckpt) if os.path.exists(o.sd_ckpt) else None
     if o.method == "esdu":
         stats["retain_prompts_sha256"] = prep.streams.retain_prompts.sha256
         stats["retain_prompts_n"] = len(prep.streams.retain_prompts.prompts)

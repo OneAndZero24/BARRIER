@@ -105,7 +105,9 @@ def load_pipeline(source, cfg: dict, device=None) -> SDGenerator:
     from diffusers import AutoencoderKL
     from transformers import CLIPTextModel, CLIPTokenizer
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-    base = cfg.get("base_model_path") or cfg["base_model"]
+    # the converted training checkpoint (AUDIT class 9), not the HF EMA UNet; tokenizer/VAE/text encoder too
+    from settings.eval.base_model import sd_eval_base
+    base = str(sd_eval_base(cfg))
     dtype = {"float32": torch.float32, "float16": torch.float16}[cfg.get("dtype", "float32")]
     vae = AutoencoderKL.from_pretrained(base, subfolder="vae", torch_dtype=dtype)
     tokenizer = CLIPTokenizer.from_pretrained(base, subfolder="tokenizer")

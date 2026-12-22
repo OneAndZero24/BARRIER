@@ -100,7 +100,11 @@ class Ctx:
         """Everything that defines an image besides (prompt, seed). Cheap (no model load)."""
         if self._fp is None:
             _, _, wid = (None, None, "base") if self.is_base else weights_fingerprint(self.source, self.setting)
-            self._fp = {"setting": self.setting, **{k: self.cfg.get(k) for k in GEN_KEYS}, "weights": wid}
+            from settings.eval.base_model import base_id
+            # base_id: sha256 of the SD CompVis checkpoint / Flux snapshot commit -> images (and base-ref
+            # images used for pairing) from another base never match (AUDIT class 9)
+            self._fp = {"setting": self.setting, **{k: self.cfg.get(k) for k in GEN_KEYS}, "weights": wid,
+                        "base_id": base_id(self.setting, self.cfg)}
         return self._fp
 
 
@@ -138,6 +142,8 @@ def eval_config(setting: str, resolved: Optional[dict] = None, overrides: Option
             cfg[k] = int(env[e])
     if env.get(f"BARRIER_{setting.upper()}_BASE_MODEL"):       # local copy of the base weights (not hashed)
         cfg["base_model_path"] = env[f"BARRIER_{setting.upper()}_BASE_MODEL"]
+    if setting == "sd" and env.get("BARRIER_SD_CKPT"):        # training base, converted for eval (not hashed)
+        cfg["base_ckpt"] = env["BARRIER_SD_CKPT"]
     if env.get("BARRIER_COCO_REF_DIR"):
         cfg["coco_ref"] = {"source": "dir", "path": env["BARRIER_COCO_REF_DIR"], "ids_from": "prompts"}
     cfg = deep_merge(cfg, {k: v for k, v in (overrides or {}).items() if v is not None})
@@ -273,7 +279,21 @@ def check_eval_weights(ctx: Ctx) -> tuple:
             check_match(tj, ew)
     except WeightsMismatch as exc:
         raise SystemExit(f"{ctx.run_dir}: {exc}")
+    check_base_identity(ctx, tj)
     return ew, tj
+
+
+def check_base_identity(ctx: Ctx, tj: Optional[dict]) -> str:
+    """The eval's base (SD checkpoint sha / Flux commit) is known and equals the trained run's."""
+    from settings.eval.base_model import TRAIN_BASE_KEY
+    mine = ctx.fingerprint().get("base_id")
+    key = TRAIN_BASE_KEY[ctx.setting]
+    if not mine:
+        raise SystemExit(f"{ctx.run_dir}: unknown {ctx.setting} base identity ({key}); set "
+                         + ("BARRIER_SD_CKPT" if ctx.setting == "sd" else "BARRIER_FLUX_REVISION"))
+    if not ctx.is_base and (tj or {}).get(key) != mine:
+        raise SystemExit(f"{ctx.run_dir}: eval base {key}={mine} != training base {(tj or {}).get(key)}")
+    return mine
 
 
 # --------------------------------------------------------------------------- generation
@@ -516,7 +536,8 @@ def config_hash(ctx: Ctx) -> str:
 
 
 TRAIN_KEYS = ("steps", "wall_s", "s_per_step", "peak_mem_gb", "trainable_params", "trainable_param_names_sha",
-              "final_ckpt_sha256")
+              "final_ckpt_sha256", "base_ckpt_sha256", "base_revision")
+from settings.eval.base_model import TRAIN_BASE_KEY  # noqa: E402
 
 
 def stage_merge(ctx: Ctx, write: bool = True) -> dict:
@@ -565,6 +586,7 @@ def stage_merge(ctx: Ctx, write: bool = True) -> dict:
                  "base_ref": info.get("base_ref"), "source": str(ctx.source),
                  "profile": "proxy" if ctx.proxy else "full",
                  "model_weights_sha256": ew["model_weights_sha256"], "model_weights_dtype": ew.get("model_weights_dtype"),
+                 TRAIN_BASE_KEY[ctx.setting]: ctx.fingerprint()["base_id"],
                  "nudenet": nn_.detector_info()},
         "metrics": metrics, "status": "complete", "kind": job.get("kind", "main"), "row": job.get("row"),
     }

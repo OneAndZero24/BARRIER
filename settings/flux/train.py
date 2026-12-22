@@ -722,6 +722,8 @@ def run_training(o: SimpleNamespace, ctx, runlog: Optional[RunLogger] = None, tr
     }
     from barrier_plugin.weights_hash import train_record   # AUDIT class 9: the tensors the eval will load
     stats.update(train_record(merged_state_dict(prep.modules)))
+    from settings.eval.base_model import flux_base_revision   # train == eval == base-ref snapshot
+    stats["base_revision"] = flux_base_revision(o.pretrained, o.revision)
     ctx.prep = prep
     return stats
 

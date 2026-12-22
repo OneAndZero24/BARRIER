@@ -658,6 +658,11 @@ def _read_json(path) -> Optional[dict]:
         return None
 
 
+def _base_sha(o):
+    from settings.eval.base_model import file_sha256   # AUDIT class 9: eval converts this same checkpoint
+    return file_sha256(o.sd_ckpt) if o.sd_ckpt and os.path.exists(o.sd_ckpt) else None
+
+
 def stage_train(o, chash: str) -> dict:
     from barrier_plugin.runlog import RunLogger
     tj = _read_json(Path(o.run_dir) / TRAIN_JSON)
@@ -689,7 +694,7 @@ def stage_train(o, chash: str) -> dict:
         "last_log": last, "grad_mode": o.grad_mode, "upstream": f"OPTML-Group/AdvUnlearn@{UPSTREAM_SHA}",
         "checkpoint": manifest, "started_at": started, "finished_at": now_iso(),
         "method": "advunlearn", "variant": o.variant, "seed": int(o.seed), "options": training_options(o),
-        **wrec,
+        **wrec, "base_ckpt_sha256": _base_sha(o),
     }
     (Path(o.run_dir) / TRAIN_JSON).write_text(json.dumps(stats, indent=2, default=str))
     runlog.summary(**{k: v for k, v in last.items()})

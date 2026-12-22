@@ -36,6 +36,12 @@ def world(tmp_path, monkeypatch):
 
     monkeypatch.setitem(loader._LOADERS, "sd", fake_load)
     monkeypatch.delenv("BARRIER_JOB_ID", raising=False)
+    # the training base checkpoint (AUDIT class 9): its sha enters every fingerprint / identity check
+    base_ckpt = tmp_path / "sd-v1-4-full-ema.ckpt"
+    base_ckpt.write_bytes(b"compvis base")
+    monkeypatch.setenv("BARRIER_SD_CKPT", str(base_ckpt))
+    monkeypatch.setenv("BARRIER_EVAL_CACHE", str(tmp_path / "evalcache"))
+    from settings.eval.base_model import file_sha256
     root = tmp_path / "results" / "sd"
     model = root / "sd.esdu.B.s0" / "0123456789ab"
     (model / "ckpt").mkdir(parents=True)
@@ -45,7 +51,8 @@ def world(tmp_path, monkeypatch):
          "base_model": "CompVis/stable-diffusion-v1-4"}))
     (model / "train.json").write_text(json.dumps({"steps": 10, "wall_s": 5.0, "s_per_step": 0.5, "peak_mem_gb": 1.0,
                                                   "trainable_params": 4, "trainable_param_names_sha": "x",
-                                                  **train_record({"k": torch.ones(2, 2)})}))
+                                                  **train_record({"k": torch.ones(2, 2)}),
+                                                  "base_ckpt_sha256": file_sha256(base_ckpt)}))
     real = tmp_path / "coco_real"
     real.mkdir()
     rng = np.random.default_rng(1)
@@ -64,7 +71,7 @@ def world(tmp_path, monkeypatch):
     base_cfg = job_cfg(base_dir / "config.resolved.yaml",
                        {"setting": "sd", "method": "base", "variant": "none", "seed": 0, "kind": "ref", "row": None})
     main_job = {"setting": "sd", "method": "esdu", "variant": "B", "seed": 0, "kind": "main", "row": None}
-    return dict(root=root, model=model, base_dir=base_dir, base_cfg=base_cfg, main_job=main_job, job_cfg=job_cfg,
+    return dict(base_ckpt=base_ckpt, root=root, model=model, base_dir=base_dir, base_cfg=base_cfg, main_job=main_job, job_cfg=job_cfg,
                 gens=gens, cache=tmp_path / "cache")
 
 

@@ -252,8 +252,30 @@ class Shard:
             self._unet.unlink()
 
 
+def attack_base_id(o) -> Optional[str]:
+    """SD: sha256 of BARRIER_SD_CKPT; Flux: FLUX.1-dev snapshot commit (settings/eval/base_model.py)."""
+    from settings.eval.base_model import base_id
+    return base_id(o.setting, {"base_model": o.base_model})
+
+
+def check_attack_base(o) -> Optional[str]:
+    """AUDIT class 9: the attacked model's training base == the base the attack builds from."""
+    from settings.eval.base_model import TRAIN_BASE_KEY
+    mine = attack_base_id(o)
+    if o.target:
+        tj = P.load_json(Path(o.target) / "train.json") if (Path(o.target) / "train.json").exists() else None
+        want = (tj or {}).get(TRAIN_BASE_KEY[o.setting])
+        if want is not None and want != mine:
+            raise SystemExit(f"attack base {TRAIN_BASE_KEY[o.setting]}={mine} != target's training base {want}")
+    return mine
+
+
 def default_components(o) -> dict:
     from settings.attacks.generators import FluxGenerator, SDGenerator, materialize_full_unet
+    if o.setting == "sd" and os.environ.get("BARRIER_SD_CKPT") and o.base_model == "CompVis/stable-diffusion-v1-4":
+        # build every SD pipeline / full UNet from the converted training checkpoint, not the HF EMA weights
+        from settings.eval.base_model import sd_eval_base
+        o.base_model = str(sd_eval_base({}))
     from settings.attacks.cce import CCERunner
     from settings.attacks.ud import UDRunner
     scorer = P.NudeNetScorer()
@@ -315,6 +337,8 @@ def compute_metrics(flags: Dict[str, dict]) -> Dict[str, float]:
 
 def stage_merge(o, chash: str) -> dict:
     from exp.results_io import environment_info, now_iso, write_results
+    from settings.eval.base_model import TRAIN_BASE_KEY
+    base_ident = check_attack_base(o)
     flags = merge_flags(o)
     metrics = compute_metrics(flags)
     shard_walls = [(P.load_json(p) or {}).get("wall_s", 0.0)
@@ -340,7 +364,7 @@ def stage_merge(o, chash: str) -> dict:
                      "transfer": "black-box prompt transfer; UD/CCE are white-box SD attacks and do not apply",
                      "scorer": vars(P.ProtocolRecord(protocol=o.protocol))["scorer"],
                      "generator": "Flux/eval/generate_images.py: 28 steps, guidance 3.5, 512 px"},
-                 "target": str(o.target) if o.target else "base"},
+                 "target": str(o.target) if o.target else "base", TRAIN_BASE_KEY[o.setting]: base_ident},
         "metrics": metrics, "status": "complete", "kind": "attack", "row": None,
     }
     write_results(o.run_dir, rec)
