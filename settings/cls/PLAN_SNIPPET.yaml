@@ -1,0 +1,31 @@
+# Proposed replacement for `settings.cls` in exp/plan.yaml (not applied: plan.yaml is edited by the
+# coordinator). Wires settings/cls/run.py; main grid = R/B only (cls is not in p_ablation_scope).
+# Base model: run once by hand before launching (not a registry job):
+#   python -m settings.cls.run --stage base --base_ckpt $BARRIER_CLS_BASE_CKPT --data_path $BARRIER_CLS_DATA
+settings:
+  cls:
+    cluster: athena
+    base_config: null
+    entrypoint:
+      train: "python -m settings.cls.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"
+      eval: "python -m settings.cls.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage eval --shard {shard} --n_shards {n_shards}"
+      merge: "python -m settings.cls.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
+    cost_gpu_h: {train: 0.2, eval: 0.1, merge: 0.05}   # 10 SGD steps on fc + B setup over 45k images
+    eval_shards: 1
+    time: {train: "01:00:00", eval: "01:00:00", merge: "00:30:00"}
+    table_tags: [neighbour_cls, overhead]
+    overrides:
+      data: {dataset: cifar100, forget_class: maple_tree, split_seed: 1}   # settings/cls/PREREGISTERED.md
+      paths: {base_ckpt: null}          # BARRIER_CLS_BASE_CKPT (env, not hashed)
+      train: {epochs: 5, lr: 1.0e-3, optimizer: sgd, batch_size: 256, momentum: 0.9, weight_decay: 5.0e-4,
+              draw_retain: true, grad_mode: clean, bn_mode: eval, mask_ratio: 0.5}
+      preserver: {targets: [fc]}
+    variant_overrides:
+      R: {preserver: {alpha: 1.0}}
+      B: {preserver: {lambda: 1.0, k: 32, percentiles: [5, 95], infinity_scale: 20}}
+    methods:
+      rl: {overrides: {method: {name: rl}}}
+      salun: {overrides: {method: {name: salun}}}
+
+# secondary.base_refs: the cls ref job (cls.base.ref.s0) runs `--stage eval` + `--stage merge` with
+# method base and evaluates the base checkpoint. Set its cls table_tags to [neighbour_cls].
