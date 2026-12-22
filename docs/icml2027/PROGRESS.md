@@ -8,26 +8,28 @@ _Last update: 2026-12-22 12:30 CET_
 | R1–R7 | not started | blocked on cluster access |
 
 ## Done
-- Read the brief, cookbook, post-rebuttal tex, OpenReview thread (3 reviews + AC), the human's ICML plan PDF, and all branch diffs.
-- Archive: bundle + LFS tar in `~/barrier-archive/`; 6 `archive/*` tags + `archive/main-pre-icml` pushed and verified.
-- `PAPER_SETTINGS.md` draft; DECISIONS D1–D8; protocol conflicts resolved except the SD λ.
+- Read the brief, cookbook, post-rebuttal tex, OpenReview thread, the human's ICML plan, and all branch diffs.
+- Archive: bundle + LFS tar on the Mac (`~/barrier-archive/`) and Athena (`/net/pr2/projects/plgrid/plggtriplane/miksa/archive/`, sha256 OK). 6 `archive/*` tags + `archive/main-pre-icml` pushed.
+- Branch `icml2027/r0-foundations`: salvage merged; core sha256 test; `barrier_plugin/` (R/P/B preservers, μ calibration, on-disk RunLogger replacing wandb); `exp/` tooling (registry 202 jobs, launch/status/collect/tables, empty tables). 49 tests pass.
+- Method choices D10 (survey in BASELINES_SURVEY.md).
 
-## Blockers (waiting on the human)
-1. Athena: still `Permission denied (publickey)` for plgmiksa (key ed25519 SHA256:6hhh+yYO…). Helios works.
-2. HF token not yet on Helios (`~/.cache/huggingface/token` absent).
+## Cluster facts
+- Athena: login01, $SCRATCH=/net/tscratch/people/plgmiksa, account plgunhype-gpu-a100; grant 50k h, 30.2k used → **~19.8k A100-h left** (ends 2027-02-28). 24/48 nodes in `fail` state on 2026-12-22.
+- Helios: login01, $SCRATCH=/net/scratch/hscra/plgrid/plgmiksa, account plgunhype-gpu-gh200; grant 100k h, 89.8k used → **~10.2k GH200-h left** (group-shared).
 
-## Resolved
-- Host keys refreshed for both clusters (user-approved). Helios SSH works (login01, $SCRATCH=/net/scratch/hscra/plgrid/plgmiksa, empty).
-- GMUM is down for good, so every asset gets rebuilt (DDPM.pth from LFS, RN34 retrain, nsfw sets, FID refs) and every ablation row is re-run.
-- Helios grant plgunhype-gpu-gh200: 100k h, 89,842 consumed → ~10.2k GPU-h left (group-shared), ends 2027-02-28. Partition plgrid-gpu-gh200, 48 h max walltime.
+## Blockers
+- HF token not yet on the clusters (needed for FLUX.1-dev only).
 
 ## Running
-Nothing on clusters.
+- Env build Helios (flux, aarch64): subagent.
+- Env build Athena (ddpm + TF-GPU evaluator, sd): subagent.
+- SD near/far prompt-list drafting (opencode/glm) → needs review before pre-registration.
 
 ## Budget
-0 GPU-h used. Grant balance unknown (needs cluster access).
+~0 GPU-h used (env smoke tests only).
 
 ## Next actions
-1. Feature branch from `main`: salvage the ddpm-fid-repro / rebuttal-analysis / t11-svd-only content; add the core sha256 test.
-2. `barrier_plugin/` (Preserver interface R/P/B), `exp/` (plan/launch/status/collect/tables) and empty tables.
-3. Baseline survey (SEMU, SalUn, AdvUnlearn, Receler, SPM, EraseAnything repos + issues) → final method choice in DECISIONS by 2026-12-24.
+1. Once the Athena env lands: base DDPM eval at 5000/class (FID ≈15.14 check + wall-clock), RN34 retrain (224), FID reference via save_base_dataset.py → apply the D9 rule for 500 vs 5000.
+2. Wire exp/ entrypoints to setting adapters (settings/ddpm first: RL R/B via barrier_plugin).
+3. Regenerate the 800+800 nsfw/not-nsfw sets (SD v1.4, fixed seeds).
+4. Port SEMU-remain, AdvUnlearn-UNet and full EraseAnything (subagents, one each).
