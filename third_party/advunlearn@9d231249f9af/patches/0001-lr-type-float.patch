@@ -1,0 +1,13 @@
+Upstream declares --lr with type=int, so --lr 1e-5 on the CLI raises (survey 2.3). Paths are relative to train-scripts/ (apply with: patch -p1 -d train-scripts).
+
+--- a/AdvUnlearn.py
++++ b/AdvUnlearn.py
+@@ -248,7 +248,7 @@
+     parser.add_argument('--component', help='component', type=str, choices=['all', 'ffn', 'attn'], default='all', required=False)
+     parser.add_argument('--iterations', help='iterations used to train', type=int, required=False, default=1000)
+     parser.add_argument('--save_interval', help='iterations used to train', type=int, required=False, default=200)
+-    parser.add_argument('--lr', help='learning rate used to train', type=int, required=False, default=1e-5)
++    parser.add_argument('--lr', help='learning rate used to train', type=float, required=False, default=1e-5)
+     
+     # Attack hyperparameters
+     parser.add_argument('--adv_prompt_num', help='number of prompt token for adversarial soft prompt learning', type=int, required=False, default=1)
