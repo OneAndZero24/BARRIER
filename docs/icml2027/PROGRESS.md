@@ -1,6 +1,6 @@
 # PROGRESS — status board
 
-_Last update: 2026-12-23 14:30 CET_
+_Last update: 2026-12-23 15:15 CET_
 
 | Ring | Status | Notes |
 |---|---|---|
@@ -17,6 +17,13 @@ _Last update: 2026-12-23 14:30 CET_
 
 ## Capacity (D25)
 Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
+
+## Unattended (2026-12-23 15:15)
+- All gates open except cls (its smoke job 28570722 is estimated to start Dec 26; the watchdog opens cls when the log says `CLS SMOKE B OK`).
+- Helios: DDPM+Flux 122 queued; SD 29 queued + 6 waiting for the base ref (smoke 28573128 PASS, transformers 4.57 fix 885157b); attacks 24 queued (env smoke 28574502 PASS).
+- Athena: SD seed 2 (8 jobs) + attacks (4) queued; sd/attacks smokes PASS.
+- Cron watchdogs on both login01 nodes every 15 min; status/ALERTS under `$SCRATCH/barrier/watchdog/`. Nothing depends on the laptop.
+- Open for the human: the MMA-Diffusion prompt set is a gated HF dataset, so `asr/mma` is missing from the Flux attacks until its terms are accepted with the token's account (or a CSV is passed with `--mma_csv`).
 
 ## Running (2026-12-23 ~14:30)
 - **Smokes passed:** Flux (all 7 train combos + base/EA-B eval), DDPM (rl/salun/semu × R/B + mu calibration). SD 800+800 sets done (800/800).
