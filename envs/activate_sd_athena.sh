@@ -46,6 +46,8 @@ ATTACKS_ENV="${BARRIER_ATTACKS_PREFIX:-$SCRATCH/envs/attacks}"
 if [ -x "$ATTACKS_ENV/bin/python" ] && [ -x "$ATTACKS_ENV/bin/accelerate" ]; then
     export BARRIER_ATTACKS_PYTHON="$ATTACKS_ENV/bin/python"
     export BARRIER_ATTACKS_ACCELERATE="$ATTACKS_ENV/bin/accelerate"
+    # its torch 2.0.1 rejects PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True: unset it for UD / CCE only
+    export BARRIER_ATTACKS_CUDA_ALLOC_CONF=""
 fi
 
 # HF token (optional). Read silently; never echo.

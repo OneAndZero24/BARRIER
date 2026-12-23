@@ -98,7 +98,7 @@ class CCERunner:
                "--logging_dir", str(self.out / "logs")]
         if self.protocol == "stereo" and self.target is not None:
             cmd += ["--esd_checkpoint", str(self.target)]
-        self.run(cmd, cwd=str(self.repo), check=True, env={**os.environ, "BARRIER_SD_BASE_DIR": self.base_model})
+        self.run(cmd, cwd=str(self.repo), check=True, env=P.subprocess_env(BARRIER_SD_BASE_DIR=self.base_model))
         if not self.trained():
             raise RuntimeError(f"CCE inversion wrote no learned embedding in {self.out}")
         return self.out

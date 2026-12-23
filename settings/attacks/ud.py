@@ -28,8 +28,8 @@ UD_DIR = P.REPO_ROOT / "third_party" / "diffusion-mu-attack@5a3e5d37fb87"
 
 def hub_cache() -> str:
     try:
-        from huggingface_hub import constants
-        return str(constants.HF_HUB_CACHE)
+        from huggingface_hub import constants          # HF_HUB_CACHE since hub 0.17; HUGGINGFACE_HUB_CACHE before
+        return str(getattr(constants, "HF_HUB_CACHE", None) or constants.HUGGINGFACE_HUB_CACHE)
     except Exception:  # pragma: no cover
         return os.path.expanduser("~/.cache/huggingface/hub")
 
@@ -58,7 +58,7 @@ class UDRunner:
         return self._base_dir
 
     def env(self) -> dict:
-        return {**os.environ, "BARRIER_SD_BASE_DIR": self.base_dir}
+        return P.subprocess_env(BARRIER_SD_BASE_DIR=self.base_dir)
 
     @property
     def dataset_dir(self) -> Path:

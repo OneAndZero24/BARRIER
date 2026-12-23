@@ -249,6 +249,19 @@ def save_json(path: Path | str, obj) -> None:
     os.replace(tmp, path)
 
 
+def subprocess_env(**extra: str) -> dict:
+    """Environment of the vendored UD / CCE subprocesses (attacks env): os.environ + ``extra``.
+    ``BARRIER_ATTACKS_CUDA_ALLOC_CONF``, when set, replaces ``PYTORCH_CUDA_ALLOC_CONF`` there (empty = unset): the
+    Athena attacks env's torch 2.0.1 rejects the job-wide ``expandable_segments:True`` (envs/attacks-x86_64.md)."""
+    env = {**os.environ, **extra}
+    conf = os.environ.get("BARRIER_ATTACKS_CUDA_ALLOC_CONF")
+    if conf is not None:
+        env.pop("PYTORCH_CUDA_ALLOC_CONF", None)
+        if conf:
+            env["PYTORCH_CUDA_ALLOC_CONF"] = conf
+    return env
+
+
 def load_json(path: Path | str):
     try:
         return json.loads(Path(path).read_text())

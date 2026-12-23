@@ -223,3 +223,17 @@ def test_ud_custom_text_encoder_patch_0004(new_style):
     finally:
         enc_cls.forward = orig
     assert torch.allclose(got, want, atol=1e-5)
+
+
+def test_attack_subprocess_env_alloc_conf(monkeypatch):
+    """BARRIER_ATTACKS_CUDA_ALLOC_CONF replaces the job's PYTORCH_CUDA_ALLOC_CONF in UD / CCE subprocesses only."""
+    monkeypatch.setenv("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    monkeypatch.delenv("BARRIER_ATTACKS_CUDA_ALLOC_CONF", raising=False)
+    assert P.subprocess_env(X="1")["PYTORCH_CUDA_ALLOC_CONF"] == "expandable_segments:True"
+    monkeypatch.setenv("BARRIER_ATTACKS_CUDA_ALLOC_CONF", "")
+    env = P.subprocess_env(BARRIER_SD_BASE_DIR="/b")
+    assert "PYTORCH_CUDA_ALLOC_CONF" not in env and env["BARRIER_SD_BASE_DIR"] == "/b"
+    monkeypatch.setenv("BARRIER_ATTACKS_CUDA_ALLOC_CONF", "max_split_size_mb:512")
+    assert P.subprocess_env()["PYTORCH_CUDA_ALLOC_CONF"] == "max_split_size_mb:512"
+    import os
+    assert os.environ["PYTORCH_CUDA_ALLOC_CONF"] == "expandable_segments:True"     # the job's own env untouched
