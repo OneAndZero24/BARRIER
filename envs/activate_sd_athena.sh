@@ -36,6 +36,9 @@ conda activate "$SD_ENV"
 export PYTHONPATH="$BARRIER_ROOT:$BARRIER_ROOT/SD${PYTHONPATH:+:$PYTHONPATH}"
 # SD v1.4 original checkpoint (public, not gated): set paths.sd_ckpt to this in pipeline configs.
 export SD_CKPT="${SD_CKPT:-$SCRATCH/assets/sd/sd-v1-4-full-ema.ckpt}"
+export BARRIER_SD_CKPT="${BARRIER_SD_CKPT:-$SD_CKPT}"
+export BARRIER_SD_NSFW_DATA="${BARRIER_SD_NSFW_DATA:-$SCRATCH/assets/sd/nsfw_sets/nsfw}"
+export BARRIER_SD_NOT_NSFW_DATA="${BARRIER_SD_NOT_NSFW_DATA:-$SCRATCH/assets/sd/nsfw_sets/not-nsfw}"
 
 # HF token (optional). Read silently; never echo.
 HF_TOKEN_FILE="${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"

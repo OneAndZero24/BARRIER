@@ -41,6 +41,9 @@ export BARRIER_NUDENET_THREADS="${BARRIER_NUDENET_THREADS:-$OMP_NUM_THREADS}"
 # SD v1.4 original checkpoint (CompVis training path) and the diffusers base (eval path; HF cache, same snapshot on Athena).
 export SD_CKPT="${SD_CKPT:-$SCRATCH/assets/sd/sd-v1-4-full-ema.ckpt}"
 export BARRIER_SD_CKPT="${BARRIER_SD_CKPT:-$SD_CKPT}"
+# 800+800 training sets (settings/sd/make_nsfw_sets.py, converted non-EMA base, D28)
+export BARRIER_SD_NSFW_DATA="${BARRIER_SD_NSFW_DATA:-$SCRATCH/assets/sd/nsfw_sets/nsfw}"
+export BARRIER_SD_NOT_NSFW_DATA="${BARRIER_SD_NOT_NSFW_DATA:-$SCRATCH/assets/sd/nsfw_sets/not-nsfw}"
 mkdir -p "$PIP_CACHE_DIR" "$HF_HOME" "$TORCH_HOME" "$TMPDIR" "$WANDB_DIR" "$TRITON_CACHE_DIR" "$MPLCONFIGDIR" "$CLIP_CACHE_DIR"
 
 export PYTHONPATH="$BARRIER_ROOT:$BARRIER_ROOT/SD${PYTHONPATH:+:$PYTHONPATH}"

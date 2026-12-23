@@ -98,6 +98,11 @@ def env_for(cfg: dict, setting: str | None = None) -> dict:
     return (by.get(setting) if setting else None) or cfg.get("env") or {}
 
 
+def mem_for(cfg: dict, setting: str | None = None) -> str:
+    """Host RAM for a job: clusters.yaml `mem_by_setting[setting]` if present, else `mem`."""
+    return (cfg.get("mem_by_setting") or {}).get(setting) or cfg["mem"]
+
+
 def _env_block(cfg: dict, setting: str | None = None, repo_dir: str = "") -> list[str]:
     env = env_for(cfg, setting)
     lines = []
@@ -144,7 +149,7 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
         f"#SBATCH --time={cap_time(job.time.get(stage, cfg['max_time']), cfg['max_time'])}",
         f"#SBATCH --gres={cfg['gres']}",
         f"#SBATCH --cpus-per-task={cfg['cpus_per_task']}",
-        f"#SBATCH --mem={cfg['mem']}",
+        f"#SBATCH --mem={mem_for(cfg, job.setting)}",
         f"#SBATCH --output={log}",
     ]
     if cfg.get("qos"):

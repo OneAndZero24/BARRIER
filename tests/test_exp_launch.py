@@ -218,3 +218,11 @@ def test_after_gates_first_stage(tmp_path, by_id, fake_sbatch):
     L.launch([job], [job])
     texts = [p.read_text() for p in sorted(tmp_path.rglob("*.sbatch"))]
     assert any("--dependency=afterok:123456" in t for t in texts)
+
+
+def test_mem_by_setting(by_id):
+    cfg = launch.load_cluster("helios")
+    text = launch.render_sbatch(by_id["flux.eraseanything.B.s0"], "train", cfg, run_dir="/r", repo_dir="/repo")
+    assert f"#SBATCH --mem={cfg['mem_by_setting']['flux']}" in text
+    cls = launch.render_sbatch(by_id["cls.rl.B.s0"], "train", cfg, run_dir="/r", repo_dir="/repo")
+    assert f"#SBATCH --mem={cfg['mem']}\n" in cls

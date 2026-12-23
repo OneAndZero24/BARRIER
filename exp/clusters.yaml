@@ -51,6 +51,8 @@ clusters:
     # Helios compute nodes are aarch64, the login node x86_64: Lmod/ML-bundle needs a login shell and a clean env
     # (envs/flux-aarch64.md pitfalls), so scripts start with '#!/bin/bash -l' and do not inherit the submit env.
     login_shell: true
+    # B setup collects the 800 forget-set activations on the host: Flux B OOMed at 80G (job 28566813, 81.5G RSS)
+    mem_by_setting: {flux: 240G, sd: 160G}
     extra_sbatch: ["#SBATCH --export=NONE"]
     env:
       type: venv

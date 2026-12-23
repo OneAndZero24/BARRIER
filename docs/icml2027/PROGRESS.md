@@ -1,6 +1,6 @@
 # PROGRESS — status board
 
-_Last update: 2026-12-22 12:30 CET_
+_Last update: 2026-12-23 14:30 CET_
 
 | Ring | Status | Notes |
 |---|---|---|
@@ -18,11 +18,14 @@ _Last update: 2026-12-22 12:30 CET_
 ## Capacity (D25)
 Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
 
-## Running (2026-12-23 ~12:00)
-- **Helios Flux:** smoke 28566705 running. R1 (EA R/B s0, repro, base ref) gated `afterok` on it.
-- **Helios DDPM:** smoke 28567171 (rl/salun/semu × R/B + mu calibration). R1 = 42 jobs (repro, repro_legacy, calib ×3, R/B grids for rl/salun/semu, base ref) gated on it. ddpm.rl.{R,B}.s0 wait for exp/select_grid.py.
-- **Helios SD:** 800+800 sets regenerating from the converted non-EMA base (array 28567172, 8 shards). Next: SD smoke (esdu/salun/advunlearn/repro × R/B), then SD R1.
-- **Done today:** single SD base merged (D28), CompVis vs HF component check (D29: TE/VAE identical, UNet EMA ≠ non-EMA), Helios envs for DDPM/SD with FID equivalence ≤2e-5 (FID_EQUIVALENCE.md), DDPM FID on the fp32 backend, revision file for cluster copies, DDPM/SD moved to Helios in the plan.
+## Running (2026-12-23 ~14:30)
+- **Smokes passed:** Flux (all 7 train combos + base/EA-B eval), DDPM (rl/salun/semu × R/B + mu calibration). SD 800+800 sets done (800/800).
+- **Helios DDPM R1 running:** base ref eval (9 shards), repro, repro_legacy, calib, R/B grids for rl/salun/semu. Main rows wait for exp/select_grid.py once the grids finish.
+- **Helios Flux R1 + R2 seed 0:** EA R/B, repro, base ref, ESD R/B, SalUn-port R/B. Flux B OOMed at 80G host RAM during the BARRIER setup (800 activations); resubmitted with 240G (clusters.yaml `mem_by_setting`).
+- **Helios SD:** smoke 28570212 (merge of the sets + esdu/salun/strong/repro × R/B + base ref, 6 steps, small eval). R1 (esdu R/B, repro, base ref, base EMA ref) and R2 seed 0 (salun, strong R/B) are gated `afterok` on it, with 160G.
+- **Fix:** activate_sd_{helios,athena}.sh now export BARRIER_SD_NSFW_DATA / NOT_NSFW_DATA (the base config still pointed at the dead GMUM paths).
+- **Feeder:** exp/feeder.sh re-runs the launcher every 30 min for flux/ddpm (missing stages, one retry). SD joins once its smoke passes.
+- R2 seed 0 queued ahead of the R1 gate (~108 GPU-h, ~1% of the grant) to save a day; cancelled if the R1 gate finds a protocol bug.
 
 ## Capacity (D25)
 Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
