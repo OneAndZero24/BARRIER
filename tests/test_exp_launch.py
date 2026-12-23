@@ -206,3 +206,13 @@ def test_main_rows_gated_until_grid_selection(tmp_path, by_id, fake_sbatch):
     assert job.gate and "select_grid" in job.gate
     rep = _launcher(tmp_path).launch([job], [job])
     assert rep["gated"] == [job.job_id] and not fake_sbatch
+
+
+def test_after_gates_first_stage(tmp_path, by_id, fake_sbatch):
+    job = by_id["flux.eraseanything.B.s0"]
+    L = _launcher(tmp_path)
+    L.after = ["123456"]
+    L.launch([job], [job])
+    texts = [p.read_text() for p in sorted(tmp_path.rglob("*.sbatch"))]
+    first = [t for t in texts if ".train" in t.splitlines()[1] or "train" in t.split("\n", 3)[1]]
+    assert any("--dependency=afterok:123456" in t for t in texts)

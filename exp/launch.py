@@ -285,7 +285,7 @@ class Launcher:
             runs.init_run_dir(rdir, job.resolved, job.config_hash)
         else:
             self.log(f"----- {rdir}/{runs.CONFIG_NAME}\n" + yaml.safe_dump(job.resolved, sort_keys=True))
-        prev = list(dep_ids)
+        prev = list(dep_ids) + list(getattr(self, "after", []) or [])   # --after: gate on e.g. a smoke job
         ids = {}
         for s in stages:
             text = render_sbatch(job, s, self.cfg, run_dir=str(rdir), repo_dir=self.repo_dir,
@@ -398,6 +398,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--clusters", default=str(DEFAULT_CLUSTERS))
     ap.add_argument("--unblock", action="append", metavar="GLOB", help="clear BLOCKED + retries for matching jobs, then exit")
     ap.add_argument("--allow-stub", action="store_true", help="submit jobs whose entrypoint is still exp.stub")
+    ap.add_argument("--after", action="append", default=[], metavar="SLURM_ID",
+                    help="first stage of every submitted job waits for afterok:<id> (e.g. a smoke-test job); repeatable")
     a = ap.parse_args(argv)
 
     cfg = load_cluster(a.cluster, a.clusters)
@@ -423,6 +425,7 @@ def main(argv: list[str] | None = None) -> int:
     queued_names = [] if a.dry_run else squeue_names()
     L = Launcher(cfg=cfg, results_root=results_root, repo_dir=repo_dir, dry_run=a.dry_run,
                  max_queued=a.max_queued, allow_stub=a.allow_stub, queued_names=queued_names)
+    L.after = list(a.after)
     rep = L.launch(jobs, all_jobs)
     print("[launch] summary: " + ", ".join(f"{k}={len(v)}" for k, v in rep.items()))
     if rep["gated"]:
