@@ -253,15 +253,16 @@ def test_end_to_end_train_eval_merge(env, tmp_path, monkeypatch):
         det = {f"classifier/acc_class_{c}": c / 10 for c in range(1, 10)}
         return sum(det.values()) / 9, det
 
-    def fake_fid(ref_dir, sample_dir):
+    def fake_fid(ref_dir, sample_dir, cache_dir=None, inc=None):
         calls["fid"] += 1
         files = os.listdir(sample_dir)
         assert len(files) == 9 * 2 and all(f.startswith("c") for f in files)
-        return {"fid": 12.5, "sfid": 1.0, "precision": 0.5, "recall": 0.5, "inception_score": 3.0}
+        return {"fid": 12.5, "n_samples": len(files), "n_ref": 9, "backend": "test", "tf32": False}
 
     monkeypatch.setattr(pipeline, "classifier_eval", fake_clf)
     monkeypatch.setattr(pipeline, "classifier_eval_remaining", fake_rem)
-    monkeypatch.setattr(pipeline, "compute_fid_reference", fake_fid)
+    import settings.eval.fid_backend as fb
+    monkeypatch.setattr(fb, "compute_fid", fake_fid)   # DDPM merge uses the fp32 backend (FID_EQUIVALENCE.md)
     rd = tmp_path / "run"
     argv = ["--base_config", env["pipe_cfg"], "--run_dir", str(rd), "--batch_size", "4", "--reduced_dim", "8",
             "--method", "salun", "--variant", "B", "--n_iters", "2", "--log_freq", "1",

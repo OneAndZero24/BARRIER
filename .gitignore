@@ -7,3 +7,4 @@ InTact/toy_figs
 !paper/figdata/*.csv
 !SD/prompts/*.csv
 .claude/
+.barrier_revision.json

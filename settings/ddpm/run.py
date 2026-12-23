@@ -1244,7 +1244,8 @@ def compute_metrics(o: SimpleNamespace, n_classes: int, device) -> dict:
     ablation_regions.compute_ua_ta_fid (UA = 1 - acc on the forget class,
     RA = mean per-class accuracy over the retained classes, FID = TF Inception
     evaluator vs ref_dir). Values in %. Cached per part in eval_metrics.json."""
-    from pipeline import classifier_eval, classifier_eval_remaining, compute_fid_reference
+    from pipeline import classifier_eval, classifier_eval_remaining
+    from settings.eval.fid_backend import compute_fid   # fp32 TF evaluator, cached ref stats (FID_EQUIVALENCE.md)
     cache_path = os.path.join(o.run_dir, EVAL_JSON)
     cache = _read_json(cache_path) or {}
     token = _ckpt_token(o)
@@ -1267,11 +1268,11 @@ def compute_metrics(o: SimpleNamespace, n_classes: int, device) -> dict:
         _write_json(cache_path, cache)
     if "fid" not in cache:
         fid_dir = build_merged_fid_dir(o, retained)
-        m = compute_fid_reference(o.ref_dir, fid_dir)
-        cache.update({"fid": float(m["fid"]), "fid_sfid": float(m["sfid"]),
-                      "fid_precision": float(m["precision"]), "fid_recall": float(m["recall"]),
-                      "inception_score": float(m["inception_score"]),
-                      "fid_n_per_class": int(o.eval_n_fid)})
+        # only FID is reported (brief 4.1); fp32 on every device so Athena and Helios agree to ~1e-5
+        m = compute_fid(o.ref_dir, fid_dir, cache_dir=_fid_cache_dir(o))
+        cache.update({"fid": float(m["fid"]), "fid_n_per_class": int(o.eval_n_fid),
+                      "fid_n_samples": int(m["n_samples"]), "fid_n_ref": int(m["n_ref"]),
+                      "fid_backend": str(m["backend"]), "fid_tf32": bool(m["tf32"])})
         _write_json(cache_path, cache)
     if o.per_class_fid:
         if not o.per_class_ref_root:
@@ -1280,10 +1281,18 @@ def compute_metrics(o: SimpleNamespace, n_classes: int, device) -> dict:
             name = CIFAR10_CLASSES[c] if n_classes == 10 else str(c)
             if f"fid/{name}" in cache:
                 continue
-            m = compute_fid_reference(os.path.join(o.per_class_ref_root, str(c)), _fid_part_dir(o, c))
+            m = compute_fid(os.path.join(o.per_class_ref_root, str(c)), _fid_part_dir(o, c), cache_dir=_fid_cache_dir(o))
             cache[f"fid/{name}"] = float(m["fid"])
             _write_json(cache_path, cache)
     return cache
+
+
+def _fid_cache_dir(o: SimpleNamespace) -> str:
+    """Reference-stat cache shared by all runs of a results root (keyed by the reference folder hash)."""
+    root = os.environ.get("BARRIER_FID_CACHE") or os.path.join(
+        os.environ.get("SCRATCH", os.path.dirname(os.path.abspath(o.run_dir))), ".cache", "barrier", "fid_ref")
+    os.makedirs(root, exist_ok=True)
+    return root
 
 
 def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
@@ -1352,7 +1361,7 @@ def stage_merge(o: SimpleNamespace, chash: str, runlog: RunLogger) -> dict:
                                "ra": int(o.eval_n_clf) * (n_classes - 1)},
                  "prompt_list_sha": None, "eval_seed": int(o.eval_seed),
                  "seeding": "seed_everything(eval_seed + offset + class) before each per-class sampling call",
-                 "fid_backend": "tf-inception", "profile": o.eval_profile,
+                 "fid_backend": "tf-inception-fp32 (settings/eval/fid_backend.py)", "profile": o.eval_profile,
                  "model_weights_sha256": ew["model_weights_sha256"],
                  "classes": {"forget": int(o.label_to_forget),
                              "forget_name": CIFAR10_CLASSES[o.label_to_forget] if n_classes == 10 else None,

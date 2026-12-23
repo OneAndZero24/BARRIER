@@ -104,8 +104,9 @@ def test_audit_c9_ddpm_merge_fails_when_eval_weights_differ(env, tmp_path, monke
     monkeypatch.setattr(pipeline, "classifier_eval", lambda *a, **k: {"classifier/acc_forgotten": 0.5})
     monkeypatch.setattr(pipeline, "classifier_eval_remaining",
                         lambda *a, **k: (0.5, {f"classifier/acc_class_{c}": 0.5 for c in range(1, 10)}))
-    monkeypatch.setattr(pipeline, "compute_fid_reference", lambda *a, **k: {
-        "fid": 1.0, "sfid": 1.0, "precision": 0.5, "recall": 0.5, "inception_score": 1.0})
+    import settings.eval.fid_backend as fb
+    monkeypatch.setattr(fb, "compute_fid", lambda *a, **k: {
+        "fid": 1.0, "n_samples": 9, "n_ref": 9, "backend": "test", "tf32": False})
     rd = tmp_path / "run"
     argv = ["--base_config", env["pipe_cfg"], "--run_dir", str(rd), "--batch_size", "4", "--reduced_dim", "8",
             "--method", "rl", "--variant", "B", "--n_iters", "2", "--eval_n_clf", "1", "--eval_n_fid", "1"]

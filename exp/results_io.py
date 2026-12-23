@@ -76,11 +76,26 @@ def now_iso() -> str:
     return _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
 
 
+REVISION_FILE = ".barrier_revision.json"   # written by exp/sync.sh into cluster copies (rsynced without .git)
+
+
 def _git(*args: str) -> str:
     try:
         return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.strip()
     except Exception:
         return ""
+
+
+def _revision() -> tuple[str, bool]:
+    """(git sha, dirty) from git, or from the revision file of a synced copy."""
+    sha = _git("rev-parse", "HEAD")
+    if sha:
+        return sha, bool(_git("status", "--porcelain", "--untracked-files=no"))
+    try:
+        rec = json.loads((REPO_ROOT / REVISION_FILE).read_text())
+        return str(rec.get("git_sha", "")), bool(rec.get("git_dirty", True))
+    except Exception:
+        return "", True
 
 
 def environment_info() -> dict[str, Any]:
@@ -97,8 +112,8 @@ def environment_info() -> dict[str, Any]:
         if p.exists():
             core[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
     return {
-        "git_sha": _git("rev-parse", "HEAD"),
-        "git_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
+        "git_sha": _revision()[0],
+        "git_dirty": _revision()[1],
         "core_sha256": core,
         "cluster": os.environ.get("BARRIER_CLUSTER", ""),
         "node": socket.gethostname(),
