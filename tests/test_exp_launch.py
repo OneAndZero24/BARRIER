@@ -214,5 +214,4 @@ def test_after_gates_first_stage(tmp_path, by_id, fake_sbatch):
     L.after = ["123456"]
     L.launch([job], [job])
     texts = [p.read_text() for p in sorted(tmp_path.rglob("*.sbatch"))]
-    first = [t for t in texts if ".train" in t.splitlines()[1] or "train" in t.split("\n", 3)[1]]
     assert any("--dependency=afterok:123456" in t for t in texts)
