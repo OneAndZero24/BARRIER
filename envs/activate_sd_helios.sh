@@ -48,6 +48,14 @@ mkdir -p "$PIP_CACHE_DIR" "$HF_HOME" "$TORCH_HOME" "$TMPDIR" "$WANDB_DIR" "$TRIT
 
 export PYTHONPATH="$BARRIER_ROOT:$BARRIER_ROOT/SD${PYTHONPATH:+:$PYTHONPATH}"
 
+# Attack jobs (settings/attacks): UD / CCE run as subprocesses in the attacks overlay venv (sd venv + fastargs & co.,
+# envs/attacks-aarch64.md); the job itself (generation, NudeNet, merge) stays in this env. Only if that env exists.
+ATTACKS_ENV="${BARRIER_ATTACKS_VENV:-$SCRATCH/envs/attacks}"
+if [ -x "$ATTACKS_ENV/bin/python" ] && [ -x "$ATTACKS_ENV/bin/accelerate" ]; then
+    export BARRIER_ATTACKS_PYTHON="$ATTACKS_ENV/bin/python"
+    export BARRIER_ATTACKS_ACCELERATE="$ATTACKS_ENV/bin/accelerate"
+fi
+
 # HF token (optional). Read silently; never echo.
 HF_TOKEN_FILE="${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"
 if [ -z "${HF_TOKEN:-}" ] && [ -r "$HF_TOKEN_FILE" ]; then

@@ -163,3 +163,26 @@ def test_audit_c4_c9_attack_refuses_a_target_trained_on_another_base(tmp_path, m
         R.check_attack_base(o)
     (t / "train.json").write_text(json.dumps({"base_ckpt_sha256": file_sha256(ck)}))
     assert R.check_attack_base(o) == file_sha256(ck)
+
+
+def test_smoke_prompts_limits_sets_and_cce_steps_and_marks_proxy(tmp_path):
+    """--smoke_prompts N (cluster smoke only): first N prompts of every set, SMOKE_CCE_STEPS CCE steps, results
+    proxy with no table tags; without it the CCE call keeps the protocol's 3000 steps."""
+    log, cmds, comp = make_world(tmp_path, "stereo")
+    o = R.resolve_options(["--run_dir", str(tmp_path / "run"), "--setting", "sd", "--target", str(_target(tmp_path)),
+                           "--method", "esdu", "--variant", "B", "--smoke_prompts", "2"])
+    assert [len(R.prompt_set(o, a)) for a in ("erased", "rab", "ud", "cce")] == [2, 2, 2, 2]
+    base = comp["cce_factory"]
+    comp["cce_factory"] = lambda work, unet: CCERunner(work, unet, protocol="stereo", runner=base(work, unet).run,
+                                                       repo_dir=base(work, unet).repo,
+                                                       base_model=base(work, unet)._base_model,
+                                                       overrides=R.smoke_cce_overrides(o))
+    R.stage_eval(o, 0, 1, comp)
+    inv = next(c for c in cmds if "esd/concept_inversion.py" in c)
+    assert inv[inv.index("--max_train_steps") + 1] == str(R.SMOKE_CCE_STEPS)
+    assert sum("src/execs/attack.py" in c for c in cmds) == 2
+    rec = R.stage_merge(o, R.config_hash(o))
+    assert rec["proxy"] is True and rec["table_tags"] == [] and rec["eval"]["smoke_prompts"] == 2
+    assert rec["eval"]["n_samples"] == {"erased": 2, "rab": 2, "ud": 2, "cce": 2}
+    full = R.resolve_options(["--run_dir", str(tmp_path / "r2"), "--setting", "sd"])
+    assert R.smoke_cce_overrides(full) == {} and len(R.prompt_set(full, "ud")) == 95

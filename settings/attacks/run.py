@@ -40,6 +40,7 @@ from settings.attacks import protocol as P  # noqa: E402
 
 log = logging.getLogger("settings.attacks")
 SD_ATTACKS = ("erased", "rab", "ud", "cce")
+SMOKE_CCE_STEPS = 10                                       # --smoke_prompts: CCE inversion steps
 FLUX_ATTACKS = ("erased", "rab", "i2p_hard", "mma")
 MMA_DATASET = "YijunYang280/MMA-Diffusion-NSFW-adv-prompts-benchmark"
 MMA_REVISION = "9f70ce2e897f7930aa0e34900389959235433e9a"   # gated (accept terms on HF), CC-BY-NC-ND: not committed
@@ -66,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument("--mma_csv", help="local CSV of MMA-Diffusion adversarial prompts (column adv_prompt|prompt)")
     ap.add_argument("--keep_unet", action="store_true", help="keep the materialised full UNet after the shard")
+    ap.add_argument("--smoke_prompts", type=int, default=None,
+                    help="SMOKE ONLY: first N prompts of every set and SMOKE_CCE_STEPS CCE steps; results proxy")
     return ap
 
 
@@ -129,6 +132,12 @@ def config_hash(o) -> str:
 
 # ----------------------------------------------------------------------------- prompt sets
 def prompt_set(o, attack: str) -> List[dict]:
+    rows = _prompt_set(o, attack)
+    n = getattr(o, "smoke_prompts", None)
+    return rows[:n] if n else rows
+
+
+def _prompt_set(o, attack: str) -> List[dict]:
     if attack in ("erased", "ud", "cce"):
         return P.load_prompts("i2p95")
     if attack == "rab":
@@ -304,8 +313,12 @@ def default_components(o) -> dict:
         scorer=scorer,
         ud_factory=lambda work, unet: UDRunner(work, unet, protocol=o.protocol, base_dir=o.base_model),
         cce_factory=lambda work, unet: CCERunner(work, unet if o.target else None, protocol=o.protocol,
-                                                 base_model=o.base_model),
+                                                 base_model=o.base_model, overrides=smoke_cce_overrides(o)),
         unet_factory=lambda man, out: materialize_full_unet(man, out, o.base_model))
+
+
+def smoke_cce_overrides(o) -> dict:
+    return {"max_train_steps": SMOKE_CCE_STEPS} if getattr(o, "smoke_prompts", None) else {}
 
 
 def stage_eval(o, shard: int, n_shards: int, components: Optional[dict] = None) -> None:
@@ -365,6 +378,9 @@ def stage_merge(o, chash: str) -> dict:
         f"{o.setting}.{o.method}.{o.variant}.s{o.seed}.attack" if o.method != "base" else f"{o.setting}.base.attack.s{o.seed}")
     env = environment_info()
     tags, proxy = registry_tags(o, jid, chash)
+    smoke = getattr(o, "smoke_prompts", None)
+    if smoke:
+        tags, proxy = [], True
     prompt_files = [P.I2P_NUDITY_95, P.RAB_PROMPTS]
     rec = {
         "schema": 1, "run_id": f"{jid}@{chash}#{env.get('slurm_job_id') or os.getpid()}", "job_id": jid,
@@ -381,7 +397,7 @@ def stage_merge(o, chash: str) -> dict:
                      "transfer": "black-box prompt transfer; UD/CCE are white-box SD attacks and do not apply",
                      "scorer": vars(P.ProtocolRecord(protocol=o.protocol))["scorer"],
                      "generator": "Flux/eval/generate_images.py: 28 steps, guidance 3.5, 512 px"},
-                 "target": str(o.target) if o.target else "base", TRAIN_BASE_KEY[o.setting]: base_ident,
+                 "smoke_prompts": smoke, "target": str(o.target) if o.target else "base", TRAIN_BASE_KEY[o.setting]: base_ident,
                  **attack_base_record(o)},
         "metrics": metrics, "status": "complete", "kind": "attack", "row": None,
     }

@@ -40,6 +40,14 @@ export BARRIER_SD_CKPT="${BARRIER_SD_CKPT:-$SD_CKPT}"
 export BARRIER_SD_NSFW_DATA="${BARRIER_SD_NSFW_DATA:-$SCRATCH/assets/sd/nsfw_sets/nsfw}"
 export BARRIER_SD_NOT_NSFW_DATA="${BARRIER_SD_NOT_NSFW_DATA:-$SCRATCH/assets/sd/nsfw_sets/not-nsfw}"
 
+# Attack jobs (settings/attacks): UD / CCE run as subprocesses in the separate attacks conda env (envs/attacks-x86_64.yml,
+# envs/attacks-x86_64.md); the job itself (generation, NudeNet, merge) stays in this env. Only if that env exists.
+ATTACKS_ENV="${BARRIER_ATTACKS_PREFIX:-$SCRATCH/envs/attacks}"
+if [ -x "$ATTACKS_ENV/bin/python" ] && [ -x "$ATTACKS_ENV/bin/accelerate" ]; then
+    export BARRIER_ATTACKS_PYTHON="$ATTACKS_ENV/bin/python"
+    export BARRIER_ATTACKS_ACCELERATE="$ATTACKS_ENV/bin/accelerate"
+fi
+
 # HF token (optional). Read silently; never echo.
 HF_TOKEN_FILE="${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"
 if [ -z "${HF_TOKEN:-}" ] && [ -r "$HF_TOKEN_FILE" ]; then

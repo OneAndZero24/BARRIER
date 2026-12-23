@@ -47,13 +47,14 @@ def write_metadata(rows: Sequence[dict], train_dir: Path) -> Path:
 class CCERunner:
     def __init__(self, work_dir: Path, target_full_unet: Optional[Path], protocol: str = "stereo",
                  accelerate: Optional[str] = None, repo_dir: Path = CCE_DIR, runner=subprocess.run,
-                 base_model: Optional[str] = None):
+                 base_model: Optional[str] = None, overrides: Optional[dict] = None):
         if protocol not in P.PROTOCOLS:
             raise ValueError(protocol)
         self.work, self.protocol, self.repo, self.run = Path(work_dir), protocol, Path(repo_dir), runner
         self.target = Path(target_full_unet) if target_full_unet else None
         self.accelerate = accelerate or os.environ.get("BARRIER_ATTACKS_ACCELERATE") or "accelerate"
         self._base_model = base_model
+        self.params = {**P.CCE, **(overrides or {})}     # overrides: smoke runs only (run.py --smoke_prompts)
         self.out = self.work / "inversion"
 
     @property
@@ -81,7 +82,7 @@ class CCERunner:
         if not (self.repo / ".barrier_patched").exists():
             raise SystemExit(f"CCE checkout missing at {self.repo}: run settings/attacks/fetch_vendor.sh")
         meta = write_metadata(rows, train_dir)
-        c = P.CCE
+        c = self.params
         cmd = [self.accelerate, "launch", "--num_processes", "1", "esd/concept_inversion.py",
                "--pretrained_model_name_or_path", self.base_model, "--tokenizer_name", c["tokenizer_name"],
                "--train_data_dir", str(train_dir), "--i2p", "--i2p_metadata_path", str(meta),
