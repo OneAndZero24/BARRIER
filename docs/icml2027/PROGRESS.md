@@ -18,6 +18,15 @@ _Last update: 2026-12-22 12:30 CET_
 ## Capacity (D25)
 Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
 
+## Running (2026-12-23 ~12:00)
+- **Helios Flux:** smoke 28566705 running. R1 (EA R/B s0, repro, base ref) gated `afterok` on it.
+- **Helios DDPM:** smoke 28567171 (rl/salun/semu × R/B + mu calibration). R1 = 42 jobs (repro, repro_legacy, calib ×3, R/B grids for rl/salun/semu, base ref) gated on it. ddpm.rl.{R,B}.s0 wait for exp/select_grid.py.
+- **Helios SD:** 800+800 sets regenerating from the converted non-EMA base (array 28567172, 8 shards). Next: SD smoke (esdu/salun/advunlearn/repro × R/B), then SD R1.
+- **Done today:** single SD base merged (D28), CompVis vs HF component check (D29: TE/VAE identical, UNet EMA ≠ non-EMA), Helios envs for DDPM/SD with FID equivalence ≤2e-5 (FID_EQUIVALENCE.md), DDPM FID on the fp32 backend, revision file for cluster copies, DDPM/SD moved to Helios in the plan.
+
+## Capacity (D25)
+Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
+
 ## Running (2026-12-23 ~10:00)
 - **Helios:** Flux 800+800 training images done (job 28531251/55). Flux smoke 28566705 is RUNNING (10 steps for each of EA/ESD/SalUn-port × R/B + repro, plus a limited base and EA-B eval).
 - **Flux R1 submitted, gated `afterok` on the smoke:** flux.eraseanything.{R,B}.s0, flux.base.ref.s0, flux.repro.B.s0 (train → 8 eval shards → merge).
