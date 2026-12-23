@@ -8,3 +8,4 @@ InTact/toy_figs
 !SD/prompts/*.csv
 .claude/
 .barrier_revision.json
+*.pb
