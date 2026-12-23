@@ -46,6 +46,8 @@ python exp/tables.py                        # -> paper/tables/*.tex, docs/icml20
 
 Jobs are resumable and skip finished work. Tables show mean ± std over the finished seeds.
 
+On the clusters a watchdog runs from cron on the login node every 15 min (`exp/watchdog.py`, config `exp/watchdog.yaml`): it opens job groups when their smoke test passes, selects DDPM grids, resubmits missing stages and writes status and alerts to `$SCRATCH/barrier/watchdog/`. Install with `bash exp/watchdog_cron.sh --install helios`; stop with `touch $SCRATCH/barrier/watchdog/STOP-helios`.
+
 ## Tests
 
 ```bash
