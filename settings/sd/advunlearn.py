@@ -48,7 +48,8 @@ same fp32 weights, same ops, same sampler.
 
 Checkpoint: the eval contract (settings/common/ckpt.py) ``RUN/ckpt/manifest.json`` (barrier-modules-v1) +
 ``RUN/ckpt/trained_modules.safetensors`` = {diffusers UNet key: fp32 tensor} for the 48 attn2.to_q/k/v weights,
-loaded over ``CompVis/stable-diffusion-v1-4``'s UNet by settings/eval and settings/attacks. Kept for backward
+loaded over the converted ``sd-v1-4-full-ema.ckpt`` UNet (non-EMA; settings/eval/base_model.py) by settings/eval
+and settings/attacks. Kept for backward
 compatibility (not read by eval): ``RUN/ckpts/unet_attn2_qkv.pt`` (same tensors, torch.save) +
 ``RUN/ckpts/MANIFEST.json``; ``--save_full_unet`` additionally writes the full diffusers UNet state dict
 (``ckpts/diffusers_unet.pt``, the format of SD/eval-scripts/generate-images.py).
@@ -98,7 +99,9 @@ CKPT_DIR = "ckpts"
 QKV_CKPT = "unet_attn2_qkv.pt"
 FULL_CKPT = "diffusers_unet.pt"
 MANIFEST = "MANIFEST.json"
-BASE_MODEL_ID = "CompVis/stable-diffusion-v1-4"
+# recorded in the ckpt manifest as the base the trained tensors belong to (never loaded from the HF hub: the
+# HF CompVis/stable-diffusion-v1-4 UNet is the EMA copy; every reader converts sd-v1-4-full-ema.ckpt)
+BASE_MODEL_ID = "sd-v1-4-full-ema.ckpt:non-ema"
 
 DEFAULTS: Dict[str, Any] = {
     "variant": "B", "seed": 0, "run_dir": None,
@@ -309,8 +312,11 @@ def build_context(o: SimpleNamespace) -> SimpleNamespace:
     seed_everything(o.seed)
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
     devices = [device, device]                    # upstream default --devices 0,0
-    tokenizer = CLIPTokenizer.from_pretrained(o.base_model, subfolder="tokenizer")
-    text_encoder = CLIPTextModel.from_pretrained(o.base_model, subfolder="text_encoder").to(device)
+    # the ONE SD base: text encoder (+ tokenizer, no weights) of the converted sd-v1-4-full-ema.ckpt, the same
+    # checkpoint get_models loads the CompVis UNet / VAE / cond-stage CLIP from (never the HF id)
+    base_dir = sd_base_dir(o)
+    tokenizer = CLIPTokenizer.from_pretrained(base_dir, subfolder="tokenizer")
+    text_encoder = CLIPTextModel.from_pretrained(base_dir, subfolder="text_encoder").to(device)
     custom_text_encoder = U.text_encoder.CustomTextEncoder(text_encoder).to(device)
     all_embeddings = custom_text_encoder.get_all_embedding().unsqueeze(0)
     model_orig, sampler_orig, model, sampler = U.util.get_models(o.sd_config, o.sd_ckpt, devices)
@@ -318,6 +324,12 @@ def build_context(o: SimpleNamespace) -> SimpleNamespace:
     return make_context(o, model=model, model_orig=model_orig, sampler=sampler, tokenizer=tokenizer,
                         custom_text_encoder=custom_text_encoder, all_embeddings=all_embeddings,
                         devices=devices)
+
+
+def sd_base_dir(o) -> str:
+    """Converted base dir of ``o.sd_ckpt`` (BARRIER_SD_BASE_DIR if set, sha-checked; settings/eval/base_model.py)."""
+    from settings.eval.base_model import sd_eval_base
+    return str(sd_eval_base({"base_ckpt": o.sd_ckpt}))
 
 
 def make_context(o, *, model, model_orig, sampler, tokenizer, custom_text_encoder, all_embeddings, devices):
@@ -663,6 +675,11 @@ def _base_sha(o):
     return file_sha256(o.sd_ckpt) if o.sd_ckpt and os.path.exists(o.sd_ckpt) else None
 
 
+def _base_label() -> str:
+    from settings.eval.base_model import SD_BASE_LABEL
+    return SD_BASE_LABEL
+
+
 def stage_train(o, chash: str) -> dict:
     from barrier_plugin.runlog import RunLogger
     tj = _read_json(Path(o.run_dir) / TRAIN_JSON)
@@ -694,7 +711,7 @@ def stage_train(o, chash: str) -> dict:
         "last_log": last, "grad_mode": o.grad_mode, "upstream": f"OPTML-Group/AdvUnlearn@{UPSTREAM_SHA}",
         "checkpoint": manifest, "started_at": started, "finished_at": now_iso(),
         "method": "advunlearn", "variant": o.variant, "seed": int(o.seed), "options": training_options(o),
-        **wrec, "base_ckpt_sha256": _base_sha(o),
+        **wrec, "base_ckpt_sha256": _base_sha(o), "base": _base_label(),
     }
     (Path(o.run_dir) / TRAIN_JSON).write_text(json.dumps(stats, indent=2, default=str))
     runlog.summary(**{k: v for k, v in last.items()})

@@ -41,8 +41,17 @@ def make_world(tmp_path, protocol):
     cce_repo.mkdir()
     (cce_repo / ".barrier_patched").write_text("")
 
-    def subprocess_run(cmd, cwd=None, check=None):
+    base_dir = str(tmp_path / "converted_base")
+
+    def subprocess_run(cmd, cwd=None, check=None, env=None):
         cmds.append(cmd)
+        # D28: every vendored UD / CCE process gets the converted base, never the HF id
+        assert env is not None and env["BARRIER_SD_BASE_DIR"] == base_dir
+        assert not any("CompVis/stable-diffusion-v1-4" in str(c) for c in cmd), cmd
+        if "src/execs/attack.py" in cmd:
+            assert cmd[cmd.index("--task.model_name_or_path") + 1] == base_dir
+        if "esd/concept_inversion.py" in cmd:
+            assert cmd[cmd.index("--pretrained_model_name_or_path") + 1] == base_dir
         if "src/execs/generate_dataset.py" in cmd:
             ckpt = cmd[cmd.index("--ckpt") + 1] if "--ckpt" in cmd else None
             log.append(("ud_dataset", Path(ckpt).read_text() if ckpt else "BASE"))
@@ -74,9 +83,10 @@ def make_world(tmp_path, protocol):
     comp = dict(
         gen_factory=lambda unet, base: Gen(log, unet, base),
         scorer=P.NudeNetScorer(detector=Det()),
-        ud_factory=lambda work, unet: UDRunner(work, unet, protocol=protocol, runner=subprocess_run),
+        ud_factory=lambda work, unet: UDRunner(work, unet, protocol=protocol, runner=subprocess_run,
+                                               base_dir=base_dir),
         cce_factory=lambda work, unet: CCERunner(work, unet, protocol=protocol, runner=subprocess_run,
-                                                 repo_dir=cce_repo),
+                                                 repo_dir=cce_repo, base_model=base_dir),
         unet_factory=unet_factory)
     return log, cmds, comp
 

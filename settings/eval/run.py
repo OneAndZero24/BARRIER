@@ -78,6 +78,8 @@ def make_ctx(argv: Optional[List[str]] = None, backends: Optional[Backends] = No
     job = {"job_id": job_id, "method": method, "variant": variant, "seed": seed, "kind": kind, "row": jr.get("row")}
     cfg = P.eval_config(a.setting, resolved, {"gen_batch_size": a.gen_batch_size,
                                               "metric_batch_size": a.metric_batch_size})
+    from settings.eval.base_model import check_base_override
+    check_base_override(cfg, a.setting, kind, method)   # hf_ema only for the diagnostic SD EMA reference
     run_dir = Path(a.run_dir)
     sets = [s for s in (a.sets or ",".join(cfg.get("sets") or P.SETS_BY_KIND[kind])).split(",") if s]
     proxy = bool(a.proxy or cfg_all.get("proxy") or cfg.get("profile") == "proxy")

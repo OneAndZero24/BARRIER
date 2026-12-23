@@ -167,8 +167,11 @@ def test_near_far_rows(tmp_path):
     assert r["fid_far_mean"] == 20.0
     b = rows[("rl", "B")]
     assert b["ra_near_n"] == 1 and b["fid_near_n"] == 0 and math.isnan(b["fid_near_mean"])
+    assert set(NC.load_neighbours()["neighbours"]) == {"ship", "bird"}   # measured, committed (6316399)
+    unmeasured = tmp_path / "unmeasured.json"
+    unmeasured.write_text(json.dumps({"status": "pre-registered", "neighbours": []}))
     with pytest.raises(SystemExit):
-        NC.load_neighbours()   # not measured yet in the committed pre-registration
+        NC.load_neighbours(unmeasured)
 
 
 def test_measure_refuses_after_results(tmp_path):

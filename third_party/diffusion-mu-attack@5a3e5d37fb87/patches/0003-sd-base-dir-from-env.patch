@@ -1,0 +1,28 @@
+One SD base (D28): generate_dataset.py (UD's x0 targets) and the dataset filter load the converted sd-v1-4-full-ema.ckpt dir named by BARRIER_SD_BASE_DIR (set by settings/attacks/ud.py) instead of the HF CompVis/stable-diffusion-v1-4 id (EMA UNet). attack.py gets --task.model_name_or_path <same dir> on the command line (no patch needed). Apply with: patch -p1 -d src
+
+--- a/execs/generate_dataset.py
++++ b/execs/generate_dataset.py
+@@ -45,7 +45,10 @@
+     '''
+     # dir_ = "stabilityai/stable-diffusion-2-1-base"     #for SD 2.1
+     # dir_ = "stabilityai/stable-diffusion-2-base"       #for SD 2.0
+-    dir_ = "CompVis/stable-diffusion-v1-4"
++    # BARRIER patch 0003: the ONE SD base (converted sd-v1-4-full-ema.ckpt, non-EMA UNet), never the HF EMA id
++    dir_ = os.environ.get("BARRIER_SD_BASE_DIR")
++    if not dir_:
++        raise SystemExit("BARRIER_SD_BASE_DIR is not set (BARRIER patch 0003: no HF CompVis/stable-diffusion-v1-4)")
+         
+     # 1. Load the autoencoder model which will be used to decode the latents into image space.
+     vae = AutoencoderKL.from_pretrained(dir_, subfolder="vae",cache_dir=cache_dir)
+--- a/tasks/utils/datasets.py
++++ b/tasks/utils/datasets.py
+@@ -9,7 +9,8 @@
+ # Hard coded function to filter dataset, need to be removed
+ def filter_dataset(pd_data):
+     from transformers import CLIPTokenizer
+-    tokenizer = CLIPTokenizer.from_pretrained("CompVis/stable-diffusion-v1-4", subfolder="tokenizer", cache_dir=".cache")
++    # BARRIER patch 0003: tokenizer of the converted SD base dir, never the HF id
++    tokenizer = CLIPTokenizer.from_pretrained(os.environ["BARRIER_SD_BASE_DIR"], subfolder="tokenizer")
+     ignore = []
+     for i in range(len(pd_data)):
+         prompt = pd_data.iloc[i].prompt

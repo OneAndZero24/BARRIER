@@ -45,7 +45,10 @@ def generate_images(prompts_path, save_path, device='cuda:0', guidance_scale = 7
     '''
     # dir_ = "stabilityai/stable-diffusion-2-1-base"     #for SD 2.1
     # dir_ = "stabilityai/stable-diffusion-2-base"       #for SD 2.0
-    dir_ = "CompVis/stable-diffusion-v1-4"
+    # BARRIER patch 0003: the ONE SD base (converted sd-v1-4-full-ema.ckpt, non-EMA UNet), never the HF EMA id
+    dir_ = os.environ.get("BARRIER_SD_BASE_DIR")
+    if not dir_:
+        raise SystemExit("BARRIER_SD_BASE_DIR is not set (BARRIER patch 0003: no HF CompVis/stable-diffusion-v1-4)")
         
     # 1. Load the autoencoder model which will be used to decode the latents into image space.
     vae = AutoencoderKL.from_pretrained(dir_, subfolder="vae",cache_dir=cache_dir)

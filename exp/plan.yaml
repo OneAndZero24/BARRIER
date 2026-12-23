@@ -594,3 +594,23 @@ secondary:
       method: {name: repro, recipe: paper}
       preserver: {alpha: 0.0, lambda: 0.5}
       train: {epochs: 3, lr: 5.0e-6, batch_size: 8, data_order: first_batch, setup_prompts: paper}
+
+  # D28 diagnostic (NOT a table row; row "diag:base_ema" keeps it out of every kind-ref lookup): base-model
+  # COCO-30K FID + CLIP with the HF CompVis/stable-diffusion-v1-4 EMA UNet (VAE / text encoder stay the converted
+  # sd-v1-4-full-ema.ckpt ones), the R1 gate's "EMA value once for reference" next to the non-EMA base row.
+  # The ONLY job allowed to load the HF EMA weights (eval.base_override hf_ema, refused for any other job).
+  - name: sd_base_ema_ref
+    kind: ref
+    settings: [sd]
+    methods: [base]
+    variants: [none]
+    rows: ["diag:base_ema"]
+    seeds: [0]
+    job_id: "sd.base_ema.ref.s{seed}"
+    priority: P1
+    ring: R1
+    stages: [eval, merge]
+    table_tags: [repro]
+    overrides:
+      method: {name: base}
+      eval: {sets: [coco], base_override: hf_ema, base_variant_label: ema_reference}

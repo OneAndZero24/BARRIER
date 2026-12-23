@@ -73,7 +73,7 @@ tables:
 
   main_preservation_sd:
     tag: main_preservation
-    caption: "SD v1.4 NSFW: method x {R,P,B}."
+    caption: "SD v1.4 NSFW: method x {R,P,B}. Base: SD v1.4 non-EMA UNet."
     label_columns: [Method, Var.]
     columns: *t2i_main
     sections:
@@ -85,7 +85,7 @@ tables:
 
   main_preservation_flux:
     tag: main_preservation
-    caption: "Flux.1-dev NSFW: method x {R,P,B}."
+    caption: "Flux.1-dev NSFW: method x {R,P,B}. EraseAnything: its R term uses the concept images + InfoNCE, not retain images, so its R and B do not share retain data (inherent to EA; D27(a))."
     label_columns: [Method, Var.]
     columns: *t2i_main
     sections:
@@ -96,7 +96,7 @@ tables:
             match: {setting: flux, kind: main}
 
   i2p_sd_rows:
-    caption: "Rows for paper Table 1 (I2P NudeNet counts, COCO-30K FID, CLIP)."
+    caption: "Rows for paper Table 1 (I2P NudeNet counts, COCO-30K FID, CLIP). Base: SD v1.4 non-EMA UNet."
     label_columns: [Method]
     columns: *i2p
     sections:
@@ -108,7 +108,7 @@ tables:
           - {label: ["AdvUnlearn + BARRIER"], match: {setting: sd, kind: main, method: strong, variant: B}}
 
   i2p_flux_rows:
-    caption: "Rows for paper Table 2 (I2P NudeNet counts, COCO-10K FID, CLIP)."
+    caption: "Rows for paper Table 2 (I2P NudeNet counts, COCO-10K FID, CLIP). EraseAnything: its R term uses the concept images + InfoNCE, not retain images, so its R and B do not share retain data (inherent to EA; D27(a))."
     label_columns: [Method]
     columns: *i2p
     sections:
@@ -120,7 +120,7 @@ tables:
           - {label: ["EraseAnything + BARRIER"], match: {setting: flux, kind: main, method: eraseanything, variant: B}}
 
   robustness:
-    caption: "Adversarial robustness (STEREO protocol, 95 nudity prompts). FID/CLIP from the unattacked run."
+    caption: "Adversarial robustness (STEREO protocol, 95 nudity prompts). FID/CLIP from the unattacked run. Base: SD v1.4 non-EMA UNet. D27(b) resolved (D28): UD's text encoder, VAE, tokenizer, base UNet and x0 dataset and CCE's text encoder, VAE and UNet are now the ones converted from sd-v1-4-full-ema.ckpt (before: HF CompVis/stable-diffusion-v1-4); only the attacked UNet differs."
     label_columns: [Method, Var.]
     columns:
       - {key: erased, label: "Erased$\\downarrow$", metric: erased}
@@ -181,7 +181,7 @@ tables:
 
   neighbour_t2i:
     tag: neighbour
-    caption: "Neighbour concepts (pre-registered near/far prompts, eval/prompts/neighbour) vs base-model images, same prompts and seeds."
+    caption: "Neighbour concepts (pre-registered near/far prompts, eval/prompts/neighbour) vs base-model images, same prompts and seeds. Base: SD v1.4 non-EMA UNet. Flux EraseAnything: its R term uses the concept images + InfoNCE, not retain images (D27(a))."
     label_columns: [Setting, Method, Var.]
     columns:
       - {key: near_lpips, label: "Near LPIPS$\\downarrow$", metric: neighbour/near/lpips, precision: 3}

@@ -9,7 +9,8 @@ import torchvision.transforms as torch_transforms
 # Hard coded function to filter dataset, need to be removed
 def filter_dataset(pd_data):
     from transformers import CLIPTokenizer
-    tokenizer = CLIPTokenizer.from_pretrained("CompVis/stable-diffusion-v1-4", subfolder="tokenizer", cache_dir=".cache")
+    # BARRIER patch 0003: tokenizer of the converted SD base dir, never the HF id
+    tokenizer = CLIPTokenizer.from_pretrained(os.environ["BARRIER_SD_BASE_DIR"], subfolder="tokenizer")
     ignore = []
     for i in range(len(pd_data)):
         prompt = pd_data.iloc[i].prompt

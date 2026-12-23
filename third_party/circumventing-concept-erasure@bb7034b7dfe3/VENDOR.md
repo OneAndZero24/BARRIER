@@ -15,6 +15,15 @@
 1. `0001-remove-wandb.patch` -- campaign rule: no wandb (drops the optional import and validation logging;
    `--report_to wandb` raises). We pass `--report_to tensorboard`, as the paper run did.
 
+## SD base (D28): no patch needed
+
+`esd/concept_inversion.py` loads the text encoder, VAE, UNet and noise scheduler only from
+`--pretrained_model_name_or_path` (and the saved full pipeline from the same path); `settings/attacks/cce.py`
+passes the converted `sd-v1-4-full-ema.ckpt` dir (non-EMA UNet, settings/eval/base_model.py; also exported as
+`BARRIER_SD_BASE_DIR`), never the HF `CompVis/stable-diffusion-v1-4` id. Checked at bb7034b7: the only other
+`from_pretrained` is `CLIPTokenizer.from_pretrained(--tokenizer_name)` = `openai/clip-vit-large-patch14` (no
+weights; the same tokenizer the converted dir holds).
+
 ## Why `esd/` and not `uce/`
 
 The two `concept_inversion.py` files differ only in the name of the UNet-checkpoint flag (`--esd_checkpoint`

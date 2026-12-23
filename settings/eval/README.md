@@ -107,7 +107,7 @@ settings/flux/train.py) and read by this loader and by settings/attacks; writer 
 ```
 RUN/ckpt/manifest.json                {"format": "barrier-modules-v1", "setting": "sd"|"flux",
                                        "component": "unet"|"transformer", "file": "trained_modules.safetensors",
-                                       "base_model": "CompVis/stable-diffusion-v1-4"|"black-forest-labs/FLUX.1-dev",
+                                       "base_model": "sd-v1-4-full-ema.ckpt:non-ema"|"black-forest-labs/FLUX.1-dev",
                                        "dtype": "float32", "keys": [...], "n_keys", "n_params", "keys_sha",
                                        "sha256", "writer", ...free extra keys (method, variant, seed, ...)}
 RUN/ckpt/trained_modules.safetensors  only the trained entries, fp32, diffusers key names of `component`
