@@ -18,6 +18,9 @@ variants: [R, P, B]
 setting_order: [ddpm, sd, flux, cls]
 kind_order: [main, ref, attack, neighbour, ablation, analysis]
 r1_methods: [ddpm.rl, sd.esdu, flux.eraseanything]
+# T2I evals pair every image with the base model's image of the same prompt (LPIPS / CLIP-I): the eval stage of
+# every non-attack job of these settings waits for the base ref (launcher-level dependency, not hashed).
+eval_after_base_ref: {sd: sd.base.ref.s0, flux: flux.base.ref.s0}
 priority:
   main_RB: P0
   main_P: P2          # D19: P is an ablation run only if time allows
@@ -28,6 +31,10 @@ priority:
 cluster_overrides:
   - {glob: "sd.*.s2", cluster: athena}
   - {glob: "sd.*.s2.attack", cluster: athena}
+# Deterministic jobs that ALSO run on another cluster (same config hash; collect keeps one copy): the SD seed-2
+# evals on Athena pair against base-model images, so Athena runs its own SD base ref.
+cluster_also:
+  - {glob: "sd.base.ref.s0", cluster: athena}
 p_ablation_scope: [ddpm.rl, ddpm.salun, ddpm.semu, sd.esdu]
 p_ablation_tags: [pointwise_ablation]
 

@@ -162,6 +162,8 @@ class Watchdog:
                    "--max-queued", str(self.cfg.get("max_queued", 400))]
             for o in g["only"]:
                 cmd += ["--only", o]
+            for x in g.get("exclude") or []:
+                cmd += ["--exclude", x]
             if self.dry:
                 cmd.append("--dry-run")
             rc, out = run(cmd, env={k: str(v) for k, v in (g.get("env") or {}).items()})

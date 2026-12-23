@@ -258,7 +258,8 @@ class Launcher:
     max_queued: int = 20
     allow_stub: bool = False
     queued_names: list[str] = field(default_factory=list)
-    live_ids: set[str] | None = None      # squeue base ids; None = unknown (tests / dry-run): trust records
+    live_ids: set[str] | None = None
+    eval_after: dict | None = None        # plan eval_after_base_ref: {setting: base ref job_id}      # squeue base ids; None = unknown (tests / dry-run): trust records
     out: list[str] = field(default_factory=list)
     submitted: dict[str, str] = field(default_factory=dict)  # job_id -> final slurm id (this invocation)
     _fake: int = 0
@@ -317,7 +318,8 @@ class Launcher:
         tail = [s for s in job.stages[job.stages.index(last) + 1:] if s in pend]
         return (tail, ids[last]) if tail else None
 
-    def submit_job(self, job: JobSpec, dep_ids: list[str], retry: bool, only_stages: list[str] | None = None) -> str:
+    def submit_job(self, job: JobSpec, dep_ids: list[str], retry: bool, only_stages: list[str] | None = None,
+                   eval_deps: list[str] | None = None) -> str:
         rdir = self.run_dir(job)
         stages, shards = self.pending_stages(job)
         if only_stages is not None:
@@ -330,8 +332,9 @@ class Launcher:
         ids = {}
         try:
             for s in stages:
+                dep = prev + [d for d in (eval_deps or []) if d not in prev] if s == "eval" else prev
                 text = render_sbatch(job, s, self.cfg, run_dir=str(rdir), repo_dir=self.repo_dir,
-                                     dependency=prev, array=shards if s == "eval" else None)
+                                     dependency=dep, array=shards if s == "eval" else None)
                 sid = self._submit(rdir / "slurm" / f"{s}.sbatch", text)
                 ids[s] = sid
                 prev = [sid]
@@ -358,6 +361,16 @@ class Launcher:
                 return subs[-1]["final_id"]
         return None                                      # unknown or stale id: wait for the next pass
 
+    def eval_base_ref(self, job: JobSpec, by_id: dict) -> JobSpec | None:
+        """Paired metrics (LPIPS / CLIP-I) need the base model's images: the eval stage of a T2I job waits
+        for `{setting}.base.ref.s0` (plan `eval_after_base_ref`). Launcher-level, so not in the config hash."""
+        ref_id = (self.eval_after or {}).get(job.setting)
+        if not ref_id or "eval" not in job.stages or job.job_id.startswith(f"{job.setting}.base"):
+            return None
+        if job.resolved["job"]["kind"] == "attack" or ref_id not in by_id:
+            return None
+        return by_id[ref_id]
+
     def launch(self, jobs: list[JobSpec], all_jobs: list[JobSpec]) -> dict[str, list[str]]:
         by_id = {j.job_id: j for j in all_jobs}
         queued = self.queued_jobs()
@@ -366,6 +379,8 @@ class Launcher:
                                                         "stub", "full")}
         if not self.dry_run and not self.cfg.get("account"):
             raise SystemExit(f"cluster {self.cfg['name']}: `account:` is empty in exp/clusters.yaml")
+        refs = set((self.eval_after or {}).values())
+        jobs = sorted(jobs, key=lambda j: j.job_id not in refs)     # base refs first: evals can wait on them
         for job in jobs:
             rdir = self.run_dir(job)
             state = runs.job_state(rdir, job.config_hash, job.job_id in queued)
@@ -376,9 +391,12 @@ class Launcher:
                 bc = self.broken_chain(job)
                 if bc and not self.dry_run:
                     tail, live_id = bc
+                    ref = self.eval_base_ref(job, by_id)
+                    rid = self.dep_slurm_id(ref, queued) if ref is not None and "eval" in tail else ""
                     self.log(f"[launch] repair {job.job_id}: resubmit {tail} after live {live_id}")
                     try:
-                        self.submitted[job.job_id] = self.submit_job(job, [live_id], False, only_stages=tail)
+                        self.submitted[job.job_id] = self.submit_job(job, [live_id], False, only_stages=tail,
+                                                                     eval_deps=[rid] if rid else None)
                     except subprocess.CalledProcessError as e:
                         self.log(f"[launch] error repairing {job.job_id}: {(e.stderr or '').strip()}")
                         report.setdefault("error", []).append(job.job_id)
@@ -402,6 +420,14 @@ class Launcher:
                     break
                 if sid:
                     dep_ids.append(sid)
+            eval_deps = []
+            ref = self.eval_base_ref(job, by_id)
+            if ref is not None and not wait:
+                rid = self.dep_slurm_id(ref, queued)
+                if rid is None:
+                    wait = True                    # base ref neither done nor queued yet: next pass
+                elif rid:
+                    eval_deps.append(rid)
             if wait:
                 report["waiting"].append(job.job_id)
                 continue
@@ -422,7 +448,7 @@ class Launcher:
                 self.log(f"[launch] retry {n + 1}/1 for {job.job_id}")
             self.log(f"[launch] submit {job.job_id} ring={job.ring} {job.priority} cost={job.cost_gpu_h} hash={job.config_hash}")
             try:
-                self.submitted[job.job_id] = self.submit_job(job, dep_ids, retry)
+                self.submitted[job.job_id] = self.submit_job(job, dep_ids, retry, eval_deps=eval_deps)
             except subprocess.CalledProcessError as e:      # one bad submission must not stop the pass
                 self.log(f"[launch] error submitting {job.job_id}: {(e.stderr or '').strip()}")
                 report.setdefault("error", []).append(job.job_id)
@@ -453,6 +479,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="print scripts; no squeue/sbatch/filesystem writes")
     ap.add_argument("--table", action="append", help="only jobs feeding this table (+ their deps); repeatable")
     ap.add_argument("--only", action="append", help="job_id glob; repeatable")
+    ap.add_argument("--exclude", action="append", default=[], help="job_id glob to leave out; repeatable")
     ap.add_argument("--results-root", help="override clusters.yaml results_root")
     ap.add_argument("--plan", default=str(DEFAULT_PLAN))
     ap.add_argument("--clusters", default=str(DEFAULT_CLUSTERS))
@@ -480,12 +507,15 @@ def main(argv: list[str] | None = None) -> int:
         if core.returncode != 0:
             raise SystemExit("core sha256 check failed; refusing to launch")
     jobs = select(all_jobs, cluster=a.cluster, max_ring=a.ring, tables=a.table, only=a.only)
+    if a.exclude:
+        jobs = [j for j in jobs if not any(fnmatch.fnmatchcase(j.job_id, g) for g in a.exclude)]
     print(f"[launch] cluster={a.cluster} results_root={results_root} selected={len(jobs)} "
           f"max_queued={a.max_queued} dry_run={a.dry_run}")
     queued_names = [] if a.dry_run else squeue_names()
     L = Launcher(cfg=cfg, results_root=results_root, repo_dir=repo_dir, dry_run=a.dry_run,
                  max_queued=a.max_queued, allow_stub=a.allow_stub, queued_names=queued_names,
-                 live_ids=None if a.dry_run else squeue_ids())
+                 live_ids=None if a.dry_run else squeue_ids(),
+                 eval_after=load_plan(a.plan).get("eval_after_base_ref") or {})
     L.after = list(a.after)
     rep = L.launch(jobs, all_jobs)
     print("[launch] summary: " + ", ".join(f"{k}={len(v)}" for k, v in rep.items()))

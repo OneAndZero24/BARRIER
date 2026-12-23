@@ -81,6 +81,7 @@ class JobSpec:
     table_tags: tuple[str, ...]
     time: dict[str, str]
     gate: str = ""                 # non-empty => launch skips the job (e.g. awaiting grid selection)
+    also_clusters: tuple = ()      # plan cluster_also: deterministic jobs (base refs) also run here
     spiral: tuple = field(default=(), repr=False)
     resolved: dict = field(default_factory=dict, repr=False)
     config_hash: str = ""
@@ -191,6 +192,8 @@ def _make_job(plan: dict, *, job_id: str, setting: str, method: str, variant: st
         row=row, ring=ring, priority=priority,
         cost_gpu_h=_cost(scfg, stages, cost_override),
         cluster=_cluster_for(plan, job_id, scfg.get("cluster", "athena")),
+        also_clusters=tuple(o["cluster"] for o in plan.get("cluster_also") or []
+                            if fnmatch.fnmatchcase(job_id, o["glob"])),
         entrypoint=ep, stages=tuple(stages), config=overrides,
         base_config=scfg.get("base_config"),
         eval_shards=int(eval_shards if eval_shards is not None else scfg.get("eval_shards", 1)) if "eval" in stages else 0,
@@ -404,7 +407,7 @@ def select(jobs: list[JobSpec], *, cluster: str | None = None, max_ring: str | i
     if max_ring is not None:
         sel = [j for j in sel if ring_num(j.ring) <= ring_num(max_ring)]
     if cluster:
-        sel = [j for j in sel if j.cluster == cluster]
+        sel = [j for j in sel if j.cluster == cluster or cluster in j.also_clusters]
     return sel
 
 

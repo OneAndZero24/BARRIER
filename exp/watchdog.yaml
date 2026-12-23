@@ -13,8 +13,10 @@ helios:
   groups:
     - name: ddpm+flux
       only: ["ddpm.*", "flux.*"]          # both smokes passed (2026-12-23)
+      exclude: ["*.attack"]
     - name: sd
       only: ["sd.*"]
+      exclude: ["*.attack"]
       gate: {log: "$SCRATCH/jobs/logs/smoke-sd2-28572451.out", pass_re: "^SMOKE_DONE fail=0",
              fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|SMOKE_DONE fail=1"}
     - name: cls
@@ -22,10 +24,15 @@ helios:
       gate: {log: "$SCRATCH/jobs/logs/cls-base-train-28570722.out", pass_re: "^CLS SMOKE B OK", fail_re: "FAILED"}
     # Fallback (D31): if Athena has not run SD seed 2 by Jan 2, Helios runs it too (collect keeps one copy).
     - name: sd-s2-fallback
-      only: ["sd.*.s2", "sd.*.s2.attack"]
+      only: ["sd.*.s2"]
       env: {BARRIER_IGNORE_CLUSTER_OVERRIDES: "1"}
       gate: {not_before: "2027-01-02", log: "$SCRATCH/jobs/logs/smoke-sd2-28572451.out", pass_re: "^SMOKE_DONE fail=0",
              fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|SMOKE_DONE fail=1"}
+    # attack jobs need the attacks env (UD/CCE deps): open once it is built and smoke-tested on this cluster
+    - name: attacks
+      only: ["*.attack"]
+      gate: {marker: "$SCRATCH/barrier/watchdog/gates/attacks_helios.PASS",
+             fail_marker: "$SCRATCH/barrier/watchdog/gates/attacks_helios.FAIL"}
 
 athena:
   select_grid: false
@@ -33,5 +40,10 @@ athena:
   groups:
     - name: sd-s2
       only: ["sd.*"]
+      exclude: ["*.attack"]
       gate: {marker: "$SCRATCH/barrier/watchdog/gates/sd_athena.PASS",
              fail_marker: "$SCRATCH/barrier/watchdog/gates/sd_athena.FAIL"}
+    - name: attacks
+      only: ["*.attack"]
+      gate: {marker: "$SCRATCH/barrier/watchdog/gates/attacks_athena.PASS",
+             fail_marker: "$SCRATCH/barrier/watchdog/gates/attacks_athena.FAIL"}

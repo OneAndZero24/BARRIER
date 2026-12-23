@@ -109,7 +109,7 @@ def test_cli_dry_run_both_clusters(capsys):
     out = capsys.readouterr().out
     assert "flux.eraseanything.R.s0" in out
     assert "#SBATCH --partition=plgrid-gpu-gh200" in out
-    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "sd.esdu.B.s2"]) == 0
+    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "sd.esdu.B.s2", "--only", "sd.base.ref.s0"]) == 0
     assert "#SBATCH --partition=plgrid-gpu-a100" in capsys.readouterr().out
 
 
@@ -281,3 +281,27 @@ def test_sbatch_error_does_not_stop_the_pass(tmp_path, by_id, monkeypatch):
     a, b = by_id["sd.esdu.R.s1"], by_id["sd.esdu.B.s1"]
     rep = _launcher(tmp_path).launch([a, b], [a, b])
     assert rep["error"] == [a.job_id] and rep["submitted"] == [b.job_id]
+
+
+def test_eval_waits_for_base_ref(tmp_path, by_id, fake_sbatch):
+    main, ref = by_id["sd.esdu.R.s1"], by_id["sd.base.ref.s0"]
+    L = _launcher(tmp_path)
+    L.eval_after = load_plan()["eval_after_base_ref"]
+    rep = L.launch([main], [main, ref])
+    assert rep["waiting"] == [main.job_id] and not fake_sbatch          # base ref unknown: wait
+    rep = L.launch([ref, main], [main, ref])
+    assert rep["submitted"] == [ref.job_id, main.job_id]
+    rdir = runs.run_dir(tmp_path, main.setting, main.job_id, main.config_hash)
+    ref_final = runs.read_submissions(runs.run_dir(tmp_path, ref.setting, ref.job_id, ref.config_hash))[-1]["final_id"]
+    train_id = runs.read_submissions(rdir)[-1]["slurm_ids"]["train"]
+    assert "--dependency" not in (rdir / "slurm" / "train.sbatch").read_text()     # training does not wait
+    assert f"#SBATCH --dependency=afterok:{train_id}:{ref_final}" in (rdir / "slurm" / "eval.sbatch").read_text()
+    att = by_id["sd.esdu.R.s1.attack"]
+    assert L.eval_base_ref(att, by_id) is None and L.eval_base_ref(ref, by_id) is None
+
+
+def test_base_ref_also_on_athena(all_jobs):
+    from exp.registry import select
+    ath = {j.job_id for j in select(all_jobs, cluster="athena")}
+    assert "sd.base.ref.s0" in ath and "sd.esdu.B.s2" in ath and "sd.esdu.B.s1" not in ath
+    assert "sd.base.ref.s0" in {j.job_id for j in select(all_jobs, cluster="helios")}
