@@ -213,7 +213,9 @@ def resolve_options(argv: Optional[List[str]] = None) -> SimpleNamespace:
     for k in ("sd_config", "sd_ckpt", "diffusers_config"):
         v = os.path.expandvars(os.path.expanduser(str(getattr(o, k) or "")))
         if v and not os.path.isabs(v):
-            v = str(Path(v).resolve()) if Path(v).exists() else str((REPO_ROOT / v).resolve())
+            # cwd, repo root, then SD/ (plan paths.* are SD-relative, as in settings/sd/train.py)
+            hit = next((b / v for b in (Path.cwd(), REPO_ROOT, SD_DIR) if (b / v).exists()), REPO_ROOT / v)
+            v = str(hit.resolve())
         setattr(o, k, v)
     return o
 

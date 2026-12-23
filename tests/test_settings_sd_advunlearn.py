@@ -326,3 +326,19 @@ def test_job_config_parsing(A, tmp_path):
     assert (o.lower_percentile, o.upper_percentile) == (0.05, 0.95)
     with pytest.raises(SystemExit):
         A.resolve_options(["--variant", "P", "--run_dir", str(tmp_path)])
+
+
+def test_sd_relative_plan_paths(A, tmp_path, monkeypatch):
+    """Plan paths.* are SD-relative (SD/configs/pipeline_nsfw_fulleval.yaml), e.g. configs/.../v1-intact.yaml."""
+    yaml = pytest.importorskip("yaml")
+    monkeypatch.delenv("BARRIER_SD_CONFIG", raising=False)
+    monkeypatch.chdir(tmp_path)
+    jc = {"job": {"seed": 0, "variant": "B", "method": "strong"},
+          "config": {"method": {"name": "advunlearn"},
+                     "paths": {"sd_config": "configs/stable-diffusion/v1-intact.yaml",
+                               "diffusers_config": "diffusers_unet_config.json"}}}
+    p = tmp_path / "config.resolved.yaml"
+    p.write_text(yaml.safe_dump(jc))
+    o = A.resolve_options(["--job-config", str(p), "--run_dir", str(tmp_path)])
+    assert o.sd_config == str((A.SD_DIR / "configs/stable-diffusion/v1-intact.yaml").resolve())
+    assert o.diffusers_config == str((A.SD_DIR / "diffusers_unet_config.json").resolve())
