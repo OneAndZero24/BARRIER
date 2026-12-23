@@ -186,3 +186,40 @@ def test_smoke_prompts_limits_sets_and_cce_steps_and_marks_proxy(tmp_path):
     assert rec["eval"]["n_samples"] == {"erased": 2, "rab": 2, "ud": 2, "cce": 2}
     full = R.resolve_options(["--run_dir", str(tmp_path / "r2"), "--setting", "sd"])
     assert R.smoke_cce_overrides(full) == {} and len(R.prompt_set(full, "ud")) == 95
+
+
+@pytest.mark.parametrize("new_style", [False, True])
+def test_ud_custom_text_encoder_patch_0004(new_style):
+    """Vendored UD patch 0004: CustomTextEncoder works whether CLIPEncoder.forward takes return_dict (transformers
+    4.33, Athena) or not (>= 4.5x, Helios), with the CLIPTextModel output in both cases."""
+    import importlib.util
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    path = P.REPO_ROOT / "third_party" / "diffusion-mu-attack@5a3e5d37fb87" / "src" / "tasks" / "utils" / "text_encoder.py"
+    spec = importlib.util.spec_from_file_location("ud_text_encoder", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    cfg = transformers.CLIPTextConfig(vocab_size=99, hidden_size=32, intermediate_size=37, num_hidden_layers=2,
+                                      num_attention_heads=4, max_position_embeddings=77, eos_token_id=2)
+    torch.manual_seed(0)
+    te = transformers.CLIPTextModel(cfg).eval()
+    enc_cls = type(te.text_model.encoder)
+    orig = enc_cls.forward
+
+    def no_return_dict(self, inputs_embeds, attention_mask=None, causal_attention_mask=None,
+                       output_attentions=None, output_hidden_states=None):
+        return orig(self, inputs_embeds, attention_mask=attention_mask, causal_attention_mask=causal_attention_mask,
+                    output_attentions=output_attentions, output_hidden_states=output_hidden_states, return_dict=True)
+    ids = torch.randint(3, 99, (2, 77))
+    with torch.no_grad():
+        want = te(ids)[0]
+    if new_style:
+        enc_cls.forward = no_return_dict
+    try:
+        cte = mod.CustomTextEncoder(te)
+        emb = torch.nn.functional.one_hot(ids, 99).float() @ cte.get_all_embedding()
+        with torch.no_grad():
+            got = cte(input_ids=ids, inputs_embeds=emb)[0]
+    finally:
+        enc_cls.forward = orig
+    assert torch.allclose(got, want, atol=1e-5)

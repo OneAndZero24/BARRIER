@@ -28,6 +28,11 @@ fetched and sha256-checked by `settings/attacks/fetch_vendor.sh`, sha256
    classifier task's VAE, tokenizer, text encoder and base UNet come from the converted dir too (CLI override
    of the config's HF id, no patch). Unpatched but never run: `tasks/utils/text_encoder.py` `__main__` demo,
    `execs/{detect_object,generate_object_dataset}.py`, the P4D / transfer tasks.
+4. `0004-clip-encoder-without-return-dict.patch` -- `tasks/utils/text_encoder.py::CustomTextEncoder` passes
+   `return_dict` to `CLIPEncoder.forward` only when its signature has it: transformers >= 4.5x (the Helios attacks
+   overlay on the sd venv, 4.57) dropped the keyword and always return a `BaseModelOutput` (indexes like the old
+   tuple). No change on transformers 4.33 (Athena attacks env). Same fix as `settings/sd/advunlearn.py`
+   `custom_text_encoder_for` for AdvUnlearn's copy.
 
 Not carried over from the paper run: its `patch_vendor_clip_score` shim (needed only because the paper ran UD
 inside the old `ldm` env with an incompatible torchmetrics; the attacks env has upstream's torchmetrics 1.1.2).
