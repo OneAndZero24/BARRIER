@@ -1,7 +1,7 @@
 """Cluster-side watchdog: keeps the campaign moving with no laptop attached.
 
-Runs inside a GPU-less Slurm job (1 CPU, a few GB; exp/watchdog.sbatch) that resubmits itself
-(--dependency=singleton). Every `period_s` it
+Runs from cron on the cluster LOGIN node (exp/watchdog_cron.sh, every 15 min, one tick per run):
+Slurm accepts submissions only from login nodes. Each tick it
 
   1. evaluates gates (smoke logs / marker files) -> which job groups may be launched;
   2. runs exp/select_grid.py when DDPM grids are complete (the D15 rule; if every grid job is
@@ -165,12 +165,15 @@ class Watchdog:
             if self.dry:
                 cmd.append("--dry-run")
             rc, out = run(cmd, env={k: str(v) for k, v in (g.get("env") or {}).items()})
-            keep = [ln for ln in out.splitlines() if re.search(r"submit |summary|BLOCK|rror", ln)
+            keep = [ln for ln in out.splitlines() if re.search(r"submit |summary|BLOCK|rror|repair", ln)
                     and not ln.startswith("#")]
             subs = sum(1 for ln in keep if "submit " in ln)
             summ = next((ln for ln in reversed(keep) if "summary" in ln), "")
             self.log(f"launch {name}: rc={rc} submitted={subs} {summ.split('summary:')[-1].strip()}",
-                     alert=(rc != 0))
+                     alert=(rc != 0 or "error=" in summ))
+            for ln in keep:
+                if "error " in ln:
+                    self.log(ln, alert=True)
             if rc != 0:
                 self.log("\n".join(out.splitlines()[-15:]))
 

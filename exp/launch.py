@@ -236,6 +236,13 @@ def squeue_names(user: str | None = None) -> list[str]:
     return [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
 
 
+def squeue_ids(user: str | None = None) -> set[str]:
+    """Base slurm ids of this user's queued/running jobs (array tasks 123_4 / 123_[5-7] -> 123)."""
+    user = user or os.environ.get("USER") or getpass.getuser()
+    out = subprocess.run(["squeue", "-u", user, "-h", "-o", "%i"], capture_output=True, text=True, check=True)
+    return {ln.strip().split("_")[0] for ln in out.stdout.splitlines() if ln.strip()}
+
+
 def sbatch(script_path: Path) -> str:
     out = subprocess.run(["sbatch", "--parsable", str(script_path)], capture_output=True, text=True, check=True)
     return out.stdout.strip().split(";")[0]
@@ -251,6 +258,7 @@ class Launcher:
     max_queued: int = 20
     allow_stub: bool = False
     queued_names: list[str] = field(default_factory=list)
+    live_ids: set[str] | None = None      # squeue base ids; None = unknown (tests / dry-run): trust records
     out: list[str] = field(default_factory=list)
     submitted: dict[str, str] = field(default_factory=dict)  # job_id -> final slurm id (this invocation)
     _fake: int = 0
@@ -286,26 +294,56 @@ class Launcher:
                 stages.append(s)
         return stages, shards
 
-    def submit_job(self, job: JobSpec, dep_ids: list[str], retry: bool) -> str:
+    def _live(self, sid: str | None) -> bool:
+        return bool(sid) and (self.live_ids is None or str(sid).split("_")[0] in self.live_ids)
+
+    def broken_chain(self, job: JobSpec) -> tuple[list[str], str] | None:
+        """Job still queued, but the tail of its last submitted chain left the queue unfinished (e.g. a
+        cancelled merge): (stages to resubmit, live slurm id they must wait for). None if the chain is intact."""
+        if self.live_ids is None:
+            return None
+        subs = runs.read_submissions(self.run_dir(job))
+        if not subs:
+            return None
+        ids = subs[-1].get("slurm_ids") or {}
+        if self._live(subs[-1].get("final_id")):
+            return None
+        order = [s for s in job.stages if s in ids]
+        live = [s for s in order if self._live(ids[s])]
+        if not live:
+            return None
+        last = live[-1]
+        pend, _ = self.pending_stages(job)
+        tail = [s for s in job.stages[job.stages.index(last) + 1:] if s in pend]
+        return (tail, ids[last]) if tail else None
+
+    def submit_job(self, job: JobSpec, dep_ids: list[str], retry: bool, only_stages: list[str] | None = None) -> str:
         rdir = self.run_dir(job)
         stages, shards = self.pending_stages(job)
+        if only_stages is not None:
+            stages = [s for s in stages if s in only_stages]
         if not self.dry_run:
             runs.init_run_dir(rdir, job.resolved, job.config_hash)
         else:
             self.log(f"----- {rdir}/{runs.CONFIG_NAME}\n" + yaml.safe_dump(job.resolved, sort_keys=True))
         prev = list(dep_ids) + list(getattr(self, "after", []) or [])   # --after: gate on e.g. a smoke job
         ids = {}
-        for s in stages:
-            text = render_sbatch(job, s, self.cfg, run_dir=str(rdir), repo_dir=self.repo_dir,
-                                 dependency=prev, array=shards if s == "eval" else None)
-            sid = self._submit(rdir / "slurm" / f"{s}.sbatch", text)
-            ids[s] = sid
-            prev = [sid]
-        final = prev[0] if prev else ""
-        if not self.dry_run:
-            runs.append_submission(rdir, {"at": _dt.datetime.now().isoformat(timespec="seconds"),
-                                          "slurm_ids": ids, "final_id": final, "retry": retry,
-                                          "cluster": self.cfg["name"], "config_hash": job.config_hash})
+        try:
+            for s in stages:
+                text = render_sbatch(job, s, self.cfg, run_dir=str(rdir), repo_dir=self.repo_dir,
+                                     dependency=prev, array=shards if s == "eval" else None)
+                sid = self._submit(rdir / "slurm" / f"{s}.sbatch", text)
+                ids[s] = sid
+                prev = [sid]
+        finally:   # record even a partial chain, so the next pass can repair it (broken_chain)
+            final = prev[0] if (prev and ids) else ""
+            if not self.dry_run and ids:
+                if only_stages is not None:       # a repair keeps the still-live earlier stage ids
+                    old = runs.read_submissions(rdir)
+                    ids = {**((old[-1].get("slurm_ids") or {}) if old else {}), **ids}
+                runs.append_submission(rdir, {"at": _dt.datetime.now().isoformat(timespec="seconds"),
+                                              "slurm_ids": ids, "final_id": final, "retry": retry,
+                                              "cluster": self.cfg["name"], "config_hash": job.config_hash})
         return final
 
     def dep_slurm_id(self, dep: JobSpec, queued: set[str]) -> str | None:
@@ -316,9 +354,9 @@ class Launcher:
             return self.submitted[dep.job_id]
         if dep.job_id in queued:
             subs = runs.read_submissions(self.run_dir(dep))
-            if subs and subs[-1].get("final_id"):
+            if subs and self._live(subs[-1].get("final_id")):
                 return subs[-1]["final_id"]
-        return None
+        return None                                      # unknown or stale id: wait for the next pass
 
     def launch(self, jobs: list[JobSpec], all_jobs: list[JobSpec]) -> dict[str, list[str]]:
         by_id = {j.job_id: j for j in all_jobs}
@@ -335,6 +373,15 @@ class Launcher:
                 report["done"].append(job.job_id)
                 continue
             if state == "running":
+                bc = self.broken_chain(job)
+                if bc and not self.dry_run:
+                    tail, live_id = bc
+                    self.log(f"[launch] repair {job.job_id}: resubmit {tail} after live {live_id}")
+                    try:
+                        self.submitted[job.job_id] = self.submit_job(job, [live_id], False, only_stages=tail)
+                    except subprocess.CalledProcessError as e:
+                        self.log(f"[launch] error repairing {job.job_id}: {(e.stderr or '').strip()}")
+                        report.setdefault("error", []).append(job.job_id)
                 report["queued"].append(job.job_id)
                 continue
             if state == "blocked":
@@ -374,7 +421,12 @@ class Launcher:
                     runs.write_retries(rdir, n + 1)
                 self.log(f"[launch] retry {n + 1}/1 for {job.job_id}")
             self.log(f"[launch] submit {job.job_id} ring={job.ring} {job.priority} cost={job.cost_gpu_h} hash={job.config_hash}")
-            self.submitted[job.job_id] = self.submit_job(job, dep_ids, retry)
+            try:
+                self.submitted[job.job_id] = self.submit_job(job, dep_ids, retry)
+            except subprocess.CalledProcessError as e:      # one bad submission must not stop the pass
+                self.log(f"[launch] error submitting {job.job_id}: {(e.stderr or '').strip()}")
+                report.setdefault("error", []).append(job.job_id)
+                continue
             report["submitted"].append(job.job_id)
             n_queued += 1
         return report
@@ -432,7 +484,8 @@ def main(argv: list[str] | None = None) -> int:
           f"max_queued={a.max_queued} dry_run={a.dry_run}")
     queued_names = [] if a.dry_run else squeue_names()
     L = Launcher(cfg=cfg, results_root=results_root, repo_dir=repo_dir, dry_run=a.dry_run,
-                 max_queued=a.max_queued, allow_stub=a.allow_stub, queued_names=queued_names)
+                 max_queued=a.max_queued, allow_stub=a.allow_stub, queued_names=queued_names,
+                 live_ids=None if a.dry_run else squeue_ids())
     L.after = list(a.after)
     rep = L.launch(jobs, all_jobs)
     print("[launch] summary: " + ", ".join(f"{k}={len(v)}" for k, v in rep.items()))

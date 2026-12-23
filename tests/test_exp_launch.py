@@ -236,3 +236,48 @@ def test_nice_by_ring(by_id):
     later = next(j for j in by_id.values() if j.ring == "R4" and j.cluster == "helios")
     assert f"#SBATCH --nice={3 * cfg['nice_per_ring']}" in launch.render_sbatch(later, later.stages[0], cfg,
                                                                                run_dir="/r", repo_dir="/repo")
+
+
+def test_stale_dependency_waits_and_broken_chain_repaired(tmp_path, by_id, fake_sbatch):
+    main, attack = by_id["sd.esdu.B.s0"], by_id["sd.esdu.B.s0.attack"]
+    rdir = runs.run_dir(tmp_path, main.setting, main.job_id, main.config_hash)
+    runs.init_run_dir(rdir, main.resolved, main.config_hash)
+    runs.append_submission(rdir, {"slurm_ids": {"train": "500", "eval": "501", "merge": "502"}, "final_id": "502"})
+    # train 500 still running, eval/merge were cancelled (not live)
+    L = _launcher(tmp_path, queued=[f"bx.{main.job_id}.train"])
+    L.live_ids = {"500"}
+    rep = L.launch([main, attack], [main, attack])
+    assert main.job_id in rep["queued"]
+    ardir = runs.run_dir(tmp_path, attack.setting, attack.job_id, attack.config_hash)
+    assert rep["submitted"] == [attack.job_id]               # depends on the repaired merge, never on stale 502
+    assert "--dependency=afterok:1002" in (ardir / "slurm" / "eval.sbatch").read_text()
+    last = runs.read_submissions(rdir)[-1]
+    assert last["slurm_ids"]["train"] == "500" and last["final_id"] == "1002"   # eval 1001 -> merge 1002 resubmitted
+    assert "#SBATCH --dependency=afterok:500" in (rdir / "slurm" / "eval.sbatch").read_text()
+    assert runs.read_retries(rdir) == 0                                     # a repair is not a retry
+
+
+def test_stale_dependency_waits(tmp_path, by_id, fake_sbatch):
+    main, attack = by_id["sd.salun.B.s0"], by_id["sd.salun.B.s0.attack"]
+    rdir = runs.run_dir(tmp_path, main.setting, main.job_id, main.config_hash)
+    runs.init_run_dir(rdir, main.resolved, main.config_hash)
+    runs.append_submission(rdir, {"slurm_ids": {"train": "600", "eval": "601", "merge": "602"}, "final_id": "602"})
+    L = _launcher(tmp_path, queued=[f"bx.{main.job_id}.train"])
+    L.live_ids = set()                                       # name still listed, ids gone (race): wait
+    rep = L.launch([attack], [main, attack])
+    assert rep["waiting"] == [attack.job_id] and not fake_sbatch
+
+
+def test_sbatch_error_does_not_stop_the_pass(tmp_path, by_id, monkeypatch):
+    calls = []
+
+    def _sbatch(path):
+        calls.append(path)
+        if len(calls) == 1:
+            raise subprocess.CalledProcessError(1, ["sbatch"], stderr="Job dependency problem")
+        return str(2000 + len(calls))
+
+    monkeypatch.setattr(launch, "sbatch", _sbatch)
+    a, b = by_id["sd.esdu.R.s1"], by_id["sd.esdu.B.s1"]
+    rep = _launcher(tmp_path).launch([a, b], [a, b])
+    assert rep["error"] == [a.job_id] and rep["submitted"] == [b.job_id]

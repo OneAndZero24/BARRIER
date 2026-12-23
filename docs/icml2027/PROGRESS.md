@@ -24,7 +24,7 @@ Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job)
 - **Helios Flux R1 + R2 seed 0:** EA R/B, repro, base ref, ESD R/B, SalUn-port R/B. Flux B OOMed at 80G host RAM during the BARRIER setup (800 activations); resubmitted with 240G (clusters.yaml `mem_by_setting`).
 - **Helios SD:** smoke 28570212 (merge of the sets + esdu/salun/strong/repro × R/B + base ref, 6 steps, small eval). R1 (esdu R/B, repro, base ref, base EMA ref) and R2 seed 0 (salun, strong R/B) are gated `afterok` on it, with 160G.
 - **Fix:** activate_sd_{helios,athena}.sh now export BARRIER_SD_NSFW_DATA / NOT_NSFW_DATA (the base config still pointed at the dead GMUM paths).
-- **Watchdogs (D31):** exp/watchdog.py in a GPU-less job on Helios (and Athena) queues every ring, selects DDPM grids, retries, and writes status/ALERTS to `$SCRATCH/barrier/watchdog/`. SD seed 2 on Athena (fallback to Helios from Jan 2). Classification on Helios (base training 28570722).
+- **Watchdogs (D31):** exp/watchdog.py from cron on the Helios and Athena login nodes queues every ring, selects DDPM grids, retries, and writes status/ALERTS to `$SCRATCH/barrier/watchdog/`. SD seed 2 on Athena (fallback to Helios from Jan 2). Classification on Helios (base training 28570722).
 - R2 seed 0 queued ahead of the R1 gate (~108 GPU-h, ~1% of the grant) to save a day; cancelled if the R1 gate finds a protocol bug.
 
 ## Capacity (D25)
