@@ -35,6 +35,10 @@ def test_audit_c9_results_record_weights_and_base_and_merge_checks_them(world):
     assert rec["eval"]["base_ckpt_sha256"] == rec["train"]["base_ckpt_sha256"] == file_sha256(world["base_ckpt"])
     base = load_results(world["base_dir"])
     assert base["eval"]["base_ckpt_sha256"] == rec["eval"]["base_ckpt_sha256"]
+    # D28: every SD results.json names the one base (eval + base-ref + the train section of trained runs)
+    from settings.eval.base_model import SD_BASE_LABEL
+    assert rec["eval"]["base"] == base["eval"]["base"] == SD_BASE_LABEL and "tokenizer" in rec["eval"]
+    assert "base_variant_label" not in rec["eval"] and "base_variant_label" not in base["eval"]
     assert base["eval"]["model_weights_sha256"] != rec["eval"]["model_weights_sha256"]
     _tamper(world, final_ckpt_sha256="0" * 64, final_ckpt_sha256_by_dtype={"float32": "0" * 64})
     with pytest.raises(SystemExit, match="trained checkpoint"):

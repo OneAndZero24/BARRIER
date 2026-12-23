@@ -180,6 +180,9 @@ def sd_forward_fn(model, batch, device, prompt: str, **kwargs):
 
 
 def run_sd(args, device) -> List[dict]:
+    """CompVis model of the ONE SD base: --sd_ckpt / BARRIER_SD_CKPT = sd-v1-4-full-ema.ckpt (non-EMA UNet)."""
+    if not args.sd_ckpt or not os.path.exists(args.sd_ckpt):
+        raise SystemExit("principal_angles --setting sd needs --sd_ckpt / BARRIER_SD_CKPT (sd-v1-4-full-ema.ckpt)")
     sd_dir = REPO_ROOT / "SD"
     for p in (str(sd_dir / "train-scripts"), str(sd_dir), str(REPO_ROOT)):
         if p not in sys.path:
@@ -323,8 +326,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             groups.setdefault(f"{r['setting']}/{r['input']}/{r['prompt_mode'] or 'na'}/angle_mean_deg_k32",
                               []).append(float(r["angle_mean_deg"]))
         metrics = {k: float(np.mean(v)) for k, v in groups.items()}
+        extra = {}
+        if "sd" in settings:   # the ONE SD base (CompVis form of sd-v1-4-full-ema.ckpt, non-EMA UNet)
+            from settings.eval.base_model import SD_BASE_LABEL, file_sha256
+            extra = {"base_ckpt_sha256": file_sha256(args.sd_ckpt), "base": SD_BASE_LABEL}
         write_analysis_results(args.run_dir, args.job_config, "principal_angles", metrics, time.time() - t0,
-                               notes=f"csv: {out}")
+                               notes=f"csv: {out}", eval_extra=extra)
     return 0
 
 

@@ -65,7 +65,7 @@ Both need a DECISIONS entry (they are the D14 analogue for SD).
 ## Checkpoint format
 **Eval contract** (the only thing settings/eval and settings/attacks read; `settings/common/ckpt.py`, details in
 settings/eval/README.md "Loader contract"): `<run_dir>/ckpt/manifest.json` (`barrier-modules-v1`, setting `sd`,
-component `unet`, base model `CompVis/stable-diffusion-v1-4`, keys, sha256, method/variant/seed/config_hash,
+component `unet`, base model label `sd-v1-4-full-ema.ckpt:non-ema`, keys, sha256, method/variant/seed/config_hash,
 `layers_per_block`) + `<run_dir>/ckpt/trained_modules.safetensors`: the 48 trained attn2 q/k/v weights (fp32) under
 **diffusers** UNet keys (`down_blocks.1.attentions.0.transformer_blocks.0.attn2.to_k.weight`).
 CompVis -> diffusers keys: `settings.common.ckpt.compvis_to_diffusers_unet_key` = the attention-block arithmetic of
@@ -73,8 +73,10 @@ diffusers' `convert_ldm_unet_checkpoint` (`input_blocks.i.1` -> `down_blocks.(i-
 `middle_block.1` -> `mid_block.attentions.0`, `output_blocks.i.1` -> `up_blocks.i//3.attentions.i%3`; 3 =
 num_res_blocks + 1, read from `sd_config`). `tests/test_ckpt_contract.py` checks it against diffusers' converter on
 the SD v1 layout (all 16 attn2 blocks) and checks train -> contract -> eval loader end to end.
-Note: training updates the CompVis `sd-v1-4-full-ema.ckpt`; eval puts the trained tensors on the diffusers
-`CompVis/stable-diffusion-v1-4` UNet (all other weights come from there), as the old pipeline did.
+Note (D26, D28): ONE SD base. Training updates the CompVis `sd-v1-4-full-ema.ckpt` (non-EMA UNet); eval, attacks,
+base refs, AdvUnlearn's diffusers text encoder and the D_f / D_r images (`make_nsfw_sets.py`) load the diffusers
+pipeline converted from the SAME checkpoint (`settings/eval/base_model.py`, `BARRIER_SD_BASE_DIR`). The HF
+`CompVis/stable-diffusion-v1-4` (EMA UNet) is refused, except in the diagnostic `sd.base_ema.ref.s0`.
 
 **Native file** (kept for backward compatibility, not read by eval): `<run_dir>/ckpts/unet_trained.pt`, a `torch.save`
 dict: `format: "barrier-sd-trained-tensors/v1"`, `state_dict: {"model.diffusion_model.<name>": fp32 tensor}` (the same

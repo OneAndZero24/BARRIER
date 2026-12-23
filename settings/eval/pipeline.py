@@ -36,9 +36,11 @@ from settings.eval.sets import PROXY_SETS, EXPECTED_SIZES, items_sha, load_set, 
 log = logging.getLogger(__name__)
 
 SETTING_DEFAULTS: Dict[str, dict] = {
-    # SD/eval-scripts/generate-images.py as called by SD/pipeline.py: diffusers CompVis/stable-diffusion-v1-4
-    # in fp32, LMSDiscreteScheduler (the configs' "ddim_steps: 100" is the LMS step count), cfg 7.5, 512 px.
-    "sd": dict(base_model="CompVis/stable-diffusion-v1-4", sampler="lms", steps=100, guidance=7.5,
+    # SD/eval-scripts/generate-images.py as called by SD/pipeline.py, on the ONE SD base (the diffusers pipeline
+    # converted from sd-v1-4-full-ema.ckpt, non-EMA UNet; settings/eval/base_model.py) in fp32,
+    # LMSDiscreteScheduler (the configs' "ddim_steps: 100" is the LMS step count), cfg 7.5, 512 px.
+    # base_override / base_variant_label: only the diagnostic sd.base_ema.ref.s0 (hf_ema / ema_reference).
+    "sd": dict(base_model="sd-v1-4-full-ema.ckpt:non-ema", base_override=None, base_variant_label=None, sampler="lms", steps=100, guidance=7.5,
                resolution=512, dtype="float32", eval_seed=42, gen_batch_size=8,
                coco_ref={"source": "hf", "dataset": "sayakpaul/coco-30-val-2014", "split": "train", "rows": "all"}),
     # Flux/eval/generate_images.py: FluxPipeline bf16, 28 steps, guidance 3.5, 512 px (unlearn.resolution),
@@ -538,8 +540,19 @@ def config_hash(ctx: Ctx) -> str:
 
 
 TRAIN_KEYS = ("steps", "wall_s", "s_per_step", "peak_mem_gb", "trainable_params", "trainable_param_names_sha",
-              "final_ckpt_sha256", "base_ckpt_sha256", "base_revision")
+              "final_ckpt_sha256", "base_ckpt_sha256", "base_revision", "base")
 from settings.eval.base_model import TRAIN_BASE_KEY  # noqa: E402
+
+
+def base_record(ctx: Ctx) -> dict:
+    """SD: base_ckpt_sha256 (of sd-v1-4-full-ema.ckpt) + base label + tokenizer (+ the EMA-reference label);
+    Flux: the snapshot commit under base_revision (written by the caller)."""
+    if ctx.setting != "sd":
+        return {}
+    from settings.eval.base_model import sd_base_record
+    rec = sd_base_record(ctx.cfg)
+    rec["base_id"] = ctx.fingerprint()["base_id"]
+    return rec
 
 
 def stage_merge(ctx: Ctx, write: bool = True) -> dict:
@@ -589,7 +602,7 @@ def stage_merge(ctx: Ctx, write: bool = True) -> dict:
                  "profile": "proxy" if ctx.proxy else "full",
                  "model_weights_sha256": ew["model_weights_sha256"], "model_weights_dtype": ew.get("model_weights_dtype"),
                  TRAIN_BASE_KEY[ctx.setting]: ctx.fingerprint()["base_id"],
-                 "nudenet": nn_.detector_info()},
+                 **base_record(ctx), "nudenet": nn_.detector_info()},
         "metrics": metrics, "status": "complete", "kind": job.get("kind", "main"), "row": job.get("row"),
     }
     if notes:

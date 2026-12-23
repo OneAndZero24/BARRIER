@@ -67,6 +67,20 @@ def file_sha256(path) -> str:
 
 
 # --------------------------------------------------------------------------- SD
+# ONE SD base for every method, eval, attack and base reference (human rule, D26/D28): the NON-EMA UNet + the
+# VAE + the CLIP text encoder of sd-v1-4-full-ema.ckpt, CompVis form for ldm training, converted form below for
+# diffusers code. The HF id is the EMA UNet and is never a base; it is allowed only in the diagnostic
+# ``sd.base_ema.ref.s0`` (eval.base_override: hf_ema).
+HF_SD_ID = "CompVis/stable-diffusion-v1-4"
+SD_BASE_LABEL = "SD v1.4 non-EMA UNet (sd-v1-4-full-ema.ckpt)"
+SD_EMA_LABEL = "SD v1.4 EMA UNet (HF CompVis/stable-diffusion-v1-4) + VAE/text encoder of sd-v1-4-full-ema.ckpt"
+# the tokenizer has no weights; the converted dir holds openai/clip-vit-large-patch14's (= HF SD v1.4's)
+SD_TOKENIZER = "CLIP ViT-L/14 BPE tokenizer (no weights; openai/clip-vit-large-patch14, as saved in the converted base dir)"
+BASE_DIR_ENV = "BARRIER_SD_BASE_DIR"
+# eval.base_override -> required eval.base_variant_label; only kind ref, method base, setting sd
+BASE_OVERRIDES = {"hf_ema": "ema_reference"}
+
+
 def sd_base_ckpt(cfg: Optional[dict] = None) -> Optional[str]:
     return (cfg or {}).get("base_ckpt") or os.environ.get("BARRIER_SD_CKPT") or None
 
@@ -132,17 +146,81 @@ def _default_builder(ckpt: str, sd_config: str, out: Path) -> None:
     pipe.save_pretrained(str(out))
 
 
-def sd_eval_base(cfg: dict, cache_root=None) -> Path:
-    """The diffusers dir every SD eval / attack / base-ref loads (converted BARRIER_SD_CKPT)."""
+def check_sd_base_dir(base_dir, ckpt) -> Path:
+    """A converted base dir is usable only if its manifest names the sha of ``ckpt``."""
+    d = Path(base_dir)
+    try:
+        man = json.loads((d / BASE_MANIFEST).read_text())
+    except (OSError, ValueError):
+        raise SystemExit(f"{BASE_DIR_ENV}={d}: no {BASE_MANIFEST} (not a base converted by settings/eval/base_model.py)")
+    sha = file_sha256(ckpt)
+    if man.get("base_ckpt_sha256") != sha:
+        raise SystemExit(f"{BASE_DIR_ENV}={d} was converted from base_ckpt_sha256={man.get('base_ckpt_sha256')}, "
+                         f"not from {ckpt} ({sha})")
+    return d
+
+
+def sd_eval_base(cfg: Optional[dict] = None, cache_root=None) -> Path:
+    """The diffusers dir every SD eval / attack / base-ref / diffusers-side training component loads: the
+    converted BARRIER_SD_CKPT. ``BARRIER_SD_BASE_DIR`` (an already converted dir, sha-checked) wins; else
+    the per-sha cache is built / reused."""
+    cfg = cfg or {}
     ck = sd_base_ckpt(cfg)
     if not ck or not os.path.exists(ck):
-        raise SystemExit("SD eval needs the training base checkpoint (BARRIER_SD_CKPT = sd-v1-4-full-ema.ckpt): "
-                         "the HF CompVis/stable-diffusion-v1-4 UNet is the EMA copy, not the weights trained from")
+        raise SystemExit("SD needs the base checkpoint (BARRIER_SD_CKPT = sd-v1-4-full-ema.ckpt): the HF "
+                         f"{HF_SD_ID} UNet is the EMA copy, not the weights every method trains from")
+    if os.environ.get(BASE_DIR_ENV):
+        return check_sd_base_dir(os.environ[BASE_DIR_ENV], ck)
     # never default into $HOME (10 GB quota on the clusters): $SCRATCH first
     root = (cache_root or os.environ.get("BARRIER_EVAL_CACHE")
             or (Path(os.environ["SCRATCH"]) / ".cache" / "barrier" if os.environ.get("SCRATCH")
                 else Path.home() / ".cache" / "barrier"))
     return build_sd_base_dir(ck, root, cfg.get("base_sd_config") or SD_INFERENCE_CONFIG)
+
+
+def resolve_sd_base(path=None, cfg: Optional[dict] = None) -> str:
+    """Base location for diffusers-side SD code (attacks, generators): ``None`` -> the converted base
+    (``sd_eval_base``); the HF id is refused; a dir carrying a base manifest must match BARRIER_SD_CKPT.
+    Other local dirs (e.g. CCE's saved pipeline = converted base + learned token) pass through."""
+    if path is None:
+        return str(sd_eval_base(cfg))
+    if str(path).rstrip("/") == HF_SD_ID:
+        raise SystemExit(f"{HF_SD_ID} (the HF EMA UNet) is not the SD base; set BARRIER_SD_CKPT "
+                         "(sd-v1-4-full-ema.ckpt) and let settings/eval/base_model.py convert it")
+    ck = sd_base_ckpt(cfg)
+    if ck and os.path.exists(ck) and (Path(path) / BASE_MANIFEST).exists():
+        check_sd_base_dir(path, ck)
+    return str(path)
+
+
+def sd_base_env(cfg: Optional[dict] = None) -> dict:
+    """Environment for subprocesses (vendored UD / CCE, SD/eval-scripts): the converted base dir."""
+    return {BASE_DIR_ENV: str(sd_eval_base(cfg))}
+
+
+def check_base_override(cfg: dict, setting: str, kind: str, method: str) -> Optional[str]:
+    """``eval.base_override`` is accepted only for the diagnostic EMA reference (SD, kind ref, method base,
+    with ``eval.base_variant_label`` set to its label); anything else is refused."""
+    ov, label = cfg.get("base_override"), cfg.get("base_variant_label")
+    if ov is None and label is None:
+        return None
+    if ov not in BASE_OVERRIDES:
+        raise SystemExit(f"eval.base_override={ov!r}: only {sorted(BASE_OVERRIDES)} exists")
+    if setting != "sd" or kind != "ref" or method != "base":
+        raise SystemExit(f"eval.base_override={ov} is only for the SD base reference job sd.base_ema.ref.s0 "
+                         f"(kind ref, method base), not {setting} kind {kind} method {method}")
+    if label != BASE_OVERRIDES[ov]:
+        raise SystemExit(f"eval.base_override={ov} needs eval.base_variant_label={BASE_OVERRIDES[ov]}, got {label!r}")
+    return ov
+
+
+def sd_base_record(cfg: Optional[dict] = None) -> dict:
+    """What every SD results.json / train.json records about its base."""
+    cfg = cfg or {}
+    rec = {"base_ckpt_sha256": sd_base_id(cfg), "base": SD_BASE_LABEL, "tokenizer": SD_TOKENIZER}
+    if cfg.get("base_override") == "hf_ema":
+        rec.update(base=SD_EMA_LABEL, base_variant_label=BASE_OVERRIDES["hf_ema"], base_unet=HF_SD_ID)
+    return rec
 
 
 # --------------------------------------------------------------------------- Flux
@@ -172,7 +250,10 @@ def flux_base_revision(base: str, revision: Optional[str] = None) -> Optional[st
 
 def base_id(setting: str, cfg: dict) -> Optional[str]:
     if setting == "sd":
-        return sd_base_id(cfg)
+        sha = sd_base_id(cfg)
+        if cfg.get("base_override") == "hf_ema":       # never pairs / matches the campaign base
+            return f"hf_ema:{HF_SD_ID}+vae_te:{sha}" if sha else None
+        return sha
     return flux_base_revision(cfg.get("base_model_path") or cfg.get("base_model"), cfg.get("revision"))
 
 

@@ -4,7 +4,7 @@ Every trainer (settings/sd/train.py, settings/sd/advunlearn.py, settings/flux/tr
 
     <run_dir>/ckpt/manifest.json                {"format": "barrier-modules-v1", "setting": "sd" | "flux",
                                                  "component": "unet" | "transformer",
-                                                 "file": "trained_modules.safetensors", "base_model": "<HF id>",
+                                                 "file": "trained_modules.safetensors", "base_model": "<base label>",
                                                  "dtype": "float32", "keys": [...], "n_keys", "n_params",
                                                  "keys_sha", "sha256", "writer", ...free extra keys}
     <run_dir>/ckpt/trained_modules.safetensors  fp32 state-dict entries of the trained modules only, in the
@@ -37,7 +37,9 @@ CKPT_DIR = "ckpt"
 MANIFEST = "manifest.json"
 MODULES_FILE = "trained_modules.safetensors"
 DEFAULT_COMPONENT = {"sd": "unet", "flux": "transformer"}
-BASE_MODEL = {"sd": "CompVis/stable-diffusion-v1-4", "flux": "black-forest-labs/FLUX.1-dev"}
+# manifest label of the base the trained entries belong to (not a load path). SD: the non-EMA UNet of
+# sd-v1-4-full-ema.ckpt, which readers convert (settings/eval/base_model.py), never the HF EMA copy.
+BASE_MODEL = {"sd": "sd-v1-4-full-ema.ckpt:non-ema", "flux": "black-forest-labs/FLUX.1-dev"}
 COMPVIS_UNET_PREFIX = "model.diffusion_model."
 SD_LAYERS_PER_BLOCK = 2           # SD v1 UNet: num_res_blocks 2
 

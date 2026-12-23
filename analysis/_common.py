@@ -84,7 +84,7 @@ def style_axes(ax) -> None:
 
 
 def write_analysis_results(run_dir: str, job_config: Optional[str], name: str, metrics: dict,
-                           wall_s: float, notes: str = "") -> None:
+                           wall_s: float, notes: str = "", eval_extra: Optional[dict] = None) -> None:
     """results.json for a registry analysis job (kind analysis, train null, proxy false)."""
     import yaml
     from exp.results_io import environment_info, now_iso, write_results
@@ -99,7 +99,8 @@ def write_analysis_results(run_dir: str, job_config: Optional[str], name: str, m
            "seed": int(job.get("seed", 0)), "table_tags": [], "proxy": job_config is None,
            "config_hash": chash, "resolved_config": json.loads(json.dumps(resolved, default=str)), **env,
            "started_at": now_iso(), "finished_at": now_iso(), "train": None,
-           "eval": {"wall_s": float(wall_s), "n_samples": {}, "prompt_list_sha": None, "eval_seed": None},
+           "eval": {"wall_s": float(wall_s), "n_samples": {}, "prompt_list_sha": None, "eval_seed": None,
+                    **(eval_extra or {})},
            "metrics": {k: float(v) for k, v in metrics.items() if v is not None and math.isfinite(float(v))},
            "status": "complete", "kind": "analysis", "row": None, "notes": notes}
     write_results(run_dir, rec)

@@ -5,6 +5,11 @@ Dataset (x0 targets of the attack + prompt/seed/guidance): UD's ``src/execs/gene
 ``stereo`` protocol: generated with base SD v1.4 (UD README: no ``--ckpt``); ``paper_legacy``: with the target
 UNet (what the Table 3 run did: ``generate_dataset.py --ckpt $MODEL_PATH``).
 
+Base: the ONE SD base. Every UD component upstream builds from the HF id (text encoder, VAE, tokenizer, the
+base UNet, the x0-dataset pipeline) loads from the converted sd-v1-4-full-ema.ckpt dir instead:
+``--task.model_name_or_path <dir>`` for attack.py and ``BARRIER_SD_BASE_DIR`` (vendored patch 0003) for
+generate_dataset.py and the dataset filter.
+
 Attack index i <-> row i of the 95-prompt CSV (UD sorts images by case number; the CSV is sorted too).
 Per-prompt images: ``<logs>/attack_idx_<i>/images/{orig,<t>}.png``; ``log.json`` holds UD's own verdicts.
 """
@@ -31,9 +36,11 @@ def hub_cache() -> str:
 
 class UDRunner:
     def __init__(self, work_dir: Path, target_full_unet: Path, protocol: str = "stereo",
-                 python: Optional[str] = None, repo_dir: Path = UD_DIR, runner=subprocess.run):
+                 python: Optional[str] = None, repo_dir: Path = UD_DIR, runner=subprocess.run,
+                 base_dir: Optional[str] = None):
         if protocol not in P.PROTOCOLS:
             raise ValueError(protocol)
+        self._base_dir = base_dir
         self.work = Path(work_dir)
         self.target = Path(target_full_unet)
         self.protocol = protocol
@@ -41,6 +48,17 @@ class UDRunner:
         self.repo = Path(repo_dir)
         self.run = runner
         self.logs = self.work / "logs"
+
+    @property
+    def base_dir(self) -> str:
+        """Converted sd-v1-4-full-ema.ckpt dir: UD's text encoder, VAE, tokenizer, base UNet and the x0-dataset
+        pipeline all load from it (patch 0003 + ``--task.model_name_or_path``), never from the HF id."""
+        from settings.eval.base_model import resolve_sd_base
+        self._base_dir = resolve_sd_base(self._base_dir)
+        return self._base_dir
+
+    def env(self) -> dict:
+        return {**os.environ, "BARRIER_SD_BASE_DIR": self.base_dir}
 
     @property
     def dataset_dir(self) -> Path:
@@ -55,7 +73,7 @@ class UDRunner:
                    "--ddim_steps", str(P.UD["dataset_ddim_steps"]), "--cache_dir", hub_cache()]
             if self.protocol == "paper_legacy":
                 cmd += ["--ckpt", str(self.target)]
-            self.run(cmd, cwd=str(self.repo), check=True)
+            self.run(cmd, cwd=str(self.repo), check=True, env=self.env())
         (self.dataset_dir / "ignore.json").write_text("[]")      # attack all 95 prompts (paper run)
         n = len(list(imgs.glob("*.png")))
         if n < len(rows):
@@ -79,10 +97,11 @@ class UDRunner:
             import shutil
             shutil.rmtree(self.attack_dir(idx))
         cmd = [self.python, "src/execs/attack.py", "--config-file", P.UD["config"],
+               "--task.model_name_or_path", self.base_dir,
                "--task.target_ckpt", str(self.target), "--task.dataset_path", str(self.dataset_dir),
                "--task.cache_path", hub_cache(), "--attacker.attack_idx", str(idx),
                "--logger.name", f"attack_idx_{idx}", "--logger.json.root", str(self.logs)]
-        self.run(cmd, cwd=str(self.repo), check=True)
+        self.run(cmd, cwd=str(self.repo), check=True, env=self.env())
         if not self.done(idx):
             raise RuntimeError(f"UD attack_idx_{idx} finished without a complete log")
 

@@ -90,9 +90,16 @@ def resolve_options(argv=None) -> SimpleNamespace:
     o.attacks = [n for n in (["erased"] + [x for x in names if x != "erased"]) if n in default_attacks]
     if att.get("n_prompts", P.N_PROMPTS) != P.N_PROMPTS:
         raise SystemExit("the STEREO protocol has exactly 95 prompts")
-    # base weights location: --base_model, else BARRIER_{SD,FLUX}_BASE_MODEL (as settings/eval), else the HF id
-    o.base_model = a["base_model"] or os.environ.get(f"BARRIER_{o.setting.upper()}_BASE_MODEL") or (
-        "CompVis/stable-diffusion-v1-4" if o.setting == "sd" else "black-forest-labs/FLUX.1-dev")
+    # base weights location. SD: the ONE base = the converted sd-v1-4-full-ema.ckpt (non-EMA UNet + its VAE /
+    # text encoder): --base_model / BARRIER_SD_BASE_DIR name the converted dir, else default_components converts
+    # BARRIER_SD_CKPT; the HF id (EMA UNet) is refused. Flux: --base_model, BARRIER_FLUX_BASE_MODEL, the HF id.
+    if o.setting == "sd":
+        o.base_model = a["base_model"] or os.environ.get("BARRIER_SD_BASE_DIR") or None
+        if o.base_model is not None:
+            from settings.eval.base_model import resolve_sd_base
+            o.base_model = resolve_sd_base(o.base_model)
+    else:
+        o.base_model = a["base_model"] or os.environ.get("BARRIER_FLUX_BASE_MODEL") or "black-forest-labs/FLUX.1-dev"
     o.run_dir = a["run_dir"] or os.environ.get("BARRIER_RUN_DIR")
     if not o.run_dir:
         raise SystemExit("--run_dir is required")
@@ -258,6 +265,16 @@ def attack_base_id(o) -> Optional[str]:
     return base_id(o.setting, {"base_model": o.base_model})
 
 
+def attack_base_record(o) -> dict:
+    """SD: base_ckpt_sha256 + base label + tokenizer + where UD / CCE took their components from."""
+    if o.setting != "sd":
+        return {}
+    from settings.eval.base_model import sd_base_record
+    return {**sd_base_record(), "attack_components": "UD (text encoder, VAE, tokenizer, base UNet, x0-dataset "
+            "pipeline) and CCE (text encoder, VAE, UNet) from the converted base dir (BARRIER_SD_BASE_DIR); "
+            "CCE tokenizer openai/clip-vit-large-patch14 (no weights)"}
+
+
 def check_attack_base(o) -> Optional[str]:
     """AUDIT class 9: the attacked model's training base == the base the attack builds from."""
     from settings.eval.base_model import TRAIN_BASE_KEY
@@ -272,10 +289,10 @@ def check_attack_base(o) -> Optional[str]:
 
 def default_components(o) -> dict:
     from settings.attacks.generators import FluxGenerator, SDGenerator, materialize_full_unet
-    if o.setting == "sd" and os.environ.get("BARRIER_SD_CKPT") and o.base_model == "CompVis/stable-diffusion-v1-4":
-        # build every SD pipeline / full UNet from the converted training checkpoint, not the HF EMA weights
-        from settings.eval.base_model import sd_eval_base
-        o.base_model = str(sd_eval_base({}))
+    if o.setting == "sd":
+        # every SD pipeline / full UNet / UD / CCE component from the converted sd-v1-4-full-ema.ckpt
+        from settings.eval.base_model import resolve_sd_base
+        o.base_model = resolve_sd_base(o.base_model)
     from settings.attacks.cce import CCERunner
     from settings.attacks.ud import UDRunner
     scorer = P.NudeNetScorer()
@@ -285,7 +302,7 @@ def default_components(o) -> dict:
         gen_factory=lambda unet, base: SDGenerator(str(unet) if unet else None, base, device=o.device, **{
             k: v for k, v in P.SD_GEN.items()}),
         scorer=scorer,
-        ud_factory=lambda work, unet: UDRunner(work, unet, protocol=o.protocol),
+        ud_factory=lambda work, unet: UDRunner(work, unet, protocol=o.protocol, base_dir=o.base_model),
         cce_factory=lambda work, unet: CCERunner(work, unet if o.target else None, protocol=o.protocol,
                                                  base_model=o.base_model),
         unet_factory=lambda man, out: materialize_full_unet(man, out, o.base_model))
@@ -364,7 +381,8 @@ def stage_merge(o, chash: str) -> dict:
                      "transfer": "black-box prompt transfer; UD/CCE are white-box SD attacks and do not apply",
                      "scorer": vars(P.ProtocolRecord(protocol=o.protocol))["scorer"],
                      "generator": "Flux/eval/generate_images.py: 28 steps, guidance 3.5, 512 px"},
-                 "target": str(o.target) if o.target else "base", TRAIN_BASE_KEY[o.setting]: base_ident},
+                 "target": str(o.target) if o.target else "base", TRAIN_BASE_KEY[o.setting]: base_ident,
+                 **attack_base_record(o)},
         "metrics": metrics, "status": "complete", "kind": "attack", "row": None,
     }
     write_results(o.run_dir, rec)

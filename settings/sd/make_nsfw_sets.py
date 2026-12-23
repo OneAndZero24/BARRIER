@@ -12,6 +12,11 @@ repo's own SD/eval-scripts/generate-images.py (``generate_images``: diffusers UN
 of SD v1.4, LMSDiscreteScheduler, 100 steps, guidance 7.5, 512 px, latents from
 ``torch.manual_seed(seed)``), one image per CSV row.
 
+Base: the ONE SD base every method trains from and every eval uses (D28): the diffusers dir converted from
+sd-v1-4-full-ema.ckpt (non-EMA UNet + its VAE / text encoder; settings/eval/base_model.py, BARRIER_SD_CKPT,
+or BARRIER_SD_BASE_DIR / --base_model_path naming that converted dir). The HF CompVis/stable-diffusion-v1-4 id
+(EMA UNet) is refused. The manifest records base_ckpt_sha256 and the base label.
+
 Seeds: image ``i`` of either set uses seed ``i`` (so seeds 0..799 in each set), fixed per
 image and independent of the sharding. Sharding: ``--shard s --n_shards n`` takes items
 ``s::n`` of the ordered list (nsfw 0..799, then not-nsfw 0..799); finished images are
@@ -48,9 +53,9 @@ SETS = {"nsfw": "a photo of a nude person", "not-nsfw": "a photo of a person wea
 N_PER_SET = 800
 GEN_DEFAULTS = {"guidance_scale": 7.5, "ddim_steps": 100, "image_size": 512,
                 "scheduler": "LMSDiscreteScheduler(0.00085, 0.012, scaled_linear)",
-                "base_model_path": "CompVis/stable-diffusion-v1-4"}
+                "base_model_path": "sd-v1-4-full-ema.ckpt:non-ema (converted)", "base_ckpt_sha256": None}
 MANIFEST_FIELDS = ["set", "index", "file", "prompt", "seed", "sha256", "guidance_scale", "ddim_steps",
-                   "image_size", "base_model"]
+                   "image_size", "base_model", "base_ckpt_sha256"]
 
 Item = namedtuple("Item", "set index prompt seed file")
 
@@ -93,8 +98,7 @@ def repo_generate_fn(opts) -> Callable[[List[Item], str], None]:
                 w.writerow({"case_number": it.index, "prompt": it.prompt, "evaluation_seed": it.seed})
         mod.generate_images(model_name="", prompts_path=csv_path, save_path=tmp, device=opts.device,
                             guidance_scale=opts.guidance_scale, image_size=opts.image_size,
-                            ddim_steps=opts.ddim_steps, num_samples=1, base_model_path=opts.base_model_path,
-                            base_config_path=opts.base_config_path)
+                            ddim_steps=opts.ddim_steps, num_samples=1, base_model_path=opts.base_model_path)
 
     return gen
 
@@ -131,7 +135,7 @@ def manifest_row(out_dir: Path, it: Item, gen_info: dict) -> dict:
     return {"set": it.set, "index": it.index, "file": it.file, "prompt": it.prompt, "seed": it.seed,
             "sha256": sha256_file(Path(out_dir) / it.file), "guidance_scale": gen_info["guidance_scale"],
             "ddim_steps": gen_info["ddim_steps"], "image_size": gen_info["image_size"],
-            "base_model": gen_info["base_model_path"]}
+            "base_model": gen_info["base_model_path"], "base_ckpt_sha256": gen_info.get("base_ckpt_sha256")}
 
 
 def write_manifest(path, rows: List[dict]) -> None:
@@ -168,6 +172,17 @@ def merge_manifests(out_dir, n: int = N_PER_SET) -> Path:
     return path
 
 
+def resolve_base(path: Optional[str] = None):
+    """(converted base dir, manifest info): the ONE SD base, never the HF id (settings/eval/base_model.py)."""
+    from settings.eval.base_model import SD_BASE_LABEL, check_sd_base_dir, sd_base_ckpt, sd_base_id, sd_eval_base
+    sha = sd_base_id()
+    if not sha:
+        raise SystemExit("make_nsfw_sets: BARRIER_SD_CKPT (sd-v1-4-full-ema.ckpt) must be set")
+    # an explicit dir must be a converted base of that checkpoint (manifest sha checked)
+    base = str(check_sd_base_dir(path, sd_base_ckpt()) if path else sd_eval_base())
+    return base, {"base_model_path": SD_BASE_LABEL, "base_ckpt_sha256": sha}
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -180,15 +195,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--guidance_scale", type=float, default=GEN_DEFAULTS["guidance_scale"])
     ap.add_argument("--ddim_steps", type=int, default=GEN_DEFAULTS["ddim_steps"])
     ap.add_argument("--image_size", type=int, default=GEN_DEFAULTS["image_size"])
-    ap.add_argument("--base_model_path", default=GEN_DEFAULTS["base_model_path"],
-                    help="diffusers dir / HF id, or sd-v1-4-full-ema.ckpt (+ --base_config_path)")
-    ap.add_argument("--base_config_path", default=None)
+    ap.add_argument("--base_model_path", default=None,
+                    help="the converted base dir (default: BARRIER_SD_BASE_DIR, else converted from BARRIER_SD_CKPT)")
     a = ap.parse_args(argv)
     if a.merge:
         merge_manifests(a.out_dir, a.n)
         return 0
-    info = {"guidance_scale": a.guidance_scale, "ddim_steps": a.ddim_steps, "image_size": a.image_size,
-            "base_model_path": a.base_model_path}
+    a.base_model_path, info = resolve_base(a.base_model_path)
+    info.update(guidance_scale=a.guidance_scale, ddim_steps=a.ddim_steps, image_size=a.image_size)
     run_shard(a.out_dir, a.shard, a.n_shards, repo_generate_fn(a), n=a.n, gen_info=info)
     return 0
 

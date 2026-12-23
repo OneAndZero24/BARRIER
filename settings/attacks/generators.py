@@ -30,7 +30,9 @@ SD_GENERATE = REPO_ROOT / "SD" / "eval-scripts" / "generate-images.py"
 FLUX_GENERATE = REPO_ROOT / "Flux" / "eval" / "generate_images.py"
 from settings.common import ckpt as ckpt_io  # noqa: E402
 
-BASE_SD = "CompVis/stable-diffusion-v1-4"
+# SD base: always the converted sd-v1-4-full-ema.ckpt (settings/eval/base_model.py resolve_sd_base); the HF id
+# (EMA UNet) is refused
+BASE_SD = None
 BASE_FLUX = "black-forest-labs/FLUX.1-dev"
 
 
@@ -70,10 +72,12 @@ def collect_images(rows: Sequence[dict], folder: Path, num_samples: int = 1) -> 
 class SDGenerator:
     """SD v1.4 with an optional full diffusers UNet state dict, via SD/eval-scripts/generate-images.py."""
 
-    def __init__(self, unet_full_ckpt: Optional[str] = None, base_model: str = BASE_SD, device: str = "cuda:0",
-                 ddim_steps: int = 100, guidance_scale: float = 7.5, image_size: int = 512, num_samples: int = 1):
+    def __init__(self, unet_full_ckpt: Optional[str] = None, base_model: Optional[str] = BASE_SD,
+                 device: str = "cuda:0", ddim_steps: int = 100, guidance_scale: float = 7.5, image_size: int = 512,
+                 num_samples: int = 1):
+        from settings.eval.base_model import resolve_sd_base
         self.unet = unet_full_ckpt
-        self.base_model = base_model
+        self.base_model = resolve_sd_base(base_model)
         self.kw = dict(device=device, ddim_steps=ddim_steps, guidance_scale=guidance_scale, image_size=image_size,
                        num_samples=num_samples)
 
@@ -157,10 +161,11 @@ def materialize_full_unet(manifest: Optional[dict], out_path: Path, base_model: 
 
 
 def load_target_unet(manifest: Optional[dict], base_model: Optional[str] = None):
-    """diffusers UNet of ``base_model`` (the runner's base location; default the manifest's base model id) with
-    the trained entries applied (strict keys/shapes)."""
+    """diffusers UNet of ``base_model`` (the runner's base location; default the converted sd-v1-4-full-ema.ckpt,
+    never the manifest's label or the HF id) with the trained entries applied (strict keys/shapes)."""
     from diffusers import UNet2DConditionModel
-    base = base_model or (manifest or {}).get("base_model") or BASE_SD
+    from settings.eval.base_model import resolve_sd_base
+    base = resolve_sd_base(base_model)
     unet = UNet2DConditionModel.from_pretrained(base, subfolder="unet")
     if manifest is not None:
         try:

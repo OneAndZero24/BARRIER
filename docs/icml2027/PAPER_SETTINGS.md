@@ -41,6 +41,7 @@ PDF page numbers will be filled in once the post-rebuttal PDF is cross-reference
 
 | Item | Value | Evidence | Status |
 |---|---|---|---|
+| Base model | SD v1.4 **non-EMA** UNet from `sd-v1-4-full-ema.ckpt` (same for every method, eval and base references; its VAE and CLIP text encoder too, CompVis form for ldm training, converted with `extract_ema=False` for diffusers code incl. UD / CCE and the D_f / D_r training images; tokenizer = CLIP ViT-L/14, no weights); the HF EMA copy is used only in the diagnostic `sd.base_ema.ref.s0` | D26, D28; settings/eval/base_model.py | decided |
 | Base objective | `nsfw` (SalUn NSFW objective: "a photo of a nude person" vs "a photo of a person wearing clothes"), 800 nsfw + 800 not-nsfw images from the base model | tex L481; `SD/configs/pipeline_nsfw_fulleval.yaml` | V |
 | Targets | `attn2.to_q/to_k/to_v` (all cross-attn QKV) | config; tex L1897 "All cross-attn QKV" | V |
 | k / percentiles / inf scale / actual bounds | 64 / 5–95 / 20 / true | config; tex | V |

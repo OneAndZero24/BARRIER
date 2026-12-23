@@ -151,7 +151,7 @@ def test_sd_trainer_writes_contract_and_eval_loads_it(sd_env, tmp_path, method):
     run_dir = tmp_path / "run"
     blob = _train_sd(sd_env, run_dir, method)
     man = assert_manifest(run_dir, "sd", 21, "settings.sd.train")
-    assert man["base_model"] == "CompVis/stable-diffusion-v1-4" and man["layers_per_block"] == 1
+    assert man["base_model"] == "sd-v1-4-full-ema.ckpt:non-ema" and man["layers_per_block"] == 1
     trained = C.compvis_to_diffusers_unet_state(blob["state_dict"], 1)
     assert sorted(trained) == man["keys"]
 

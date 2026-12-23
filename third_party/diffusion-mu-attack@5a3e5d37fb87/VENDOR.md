@@ -20,6 +20,15 @@ fetched and sha256-checked by `settings/attacks/fetch_vendor.sh`, sha256
 2. `0002-remove-wandb-logger.patch` -- deletes `src/loggers/wandb_.py` (campaign rule: no wandb). It was
    only imported with `overall.logger=wandb`; we use the json logger.
 
+3. `0003-sd-base-dir-from-env.patch` -- one SD base (D28): `execs/generate_dataset.py` (the x0 targets) and
+   `tasks/utils/datasets.py::filter_dataset` load from `$BARRIER_SD_BASE_DIR` (the diffusers dir converted from
+   `sd-v1-4-full-ema.ckpt`, non-EMA UNet, settings/eval/base_model.py) instead of the hard-coded HF
+   `CompVis/stable-diffusion-v1-4` (EMA UNet); unset = error, no HF fallback. `settings/attacks/ud.py` sets the
+   variable for every subprocess and passes `--task.model_name_or_path <same dir>` to `execs/attack.py`, so the
+   classifier task's VAE, tokenizer, text encoder and base UNet come from the converted dir too (CLI override
+   of the config's HF id, no patch). Unpatched but never run: `tasks/utils/text_encoder.py` `__main__` demo,
+   `execs/{detect_object,generate_object_dataset}.py`, the P4D / transfer tasks.
+
 Not carried over from the paper run: its `patch_vendor_clip_score` shim (needed only because the paper ran UD
 inside the old `ldm` env with an incompatible torchmetrics; the attacks env has upstream's torchmetrics 1.1.2).
 

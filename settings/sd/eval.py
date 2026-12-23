@@ -5,7 +5,8 @@
         --stage eval --shard i --n_shards n          # then --stage merge
 
 The generator reproduces SD/eval-scripts/generate-images.py as SD/pipeline.py called it for I2P and COCO:
-the diffusers pipeline converted from the training CompVis checkpoint (BARRIER_SD_CKPT, settings/eval/base_model.py; vae / tokenizer / text_encoder / unet) in fp32, the trained
+the diffusers pipeline converted from the training CompVis checkpoint (BARRIER_SD_CKPT = sd-v1-4-full-ema.ckpt, non-EMA UNet;
+settings/eval/base_model.py; vae / tokenizer / text_encoder / unet; BARRIER_SD_BASE_DIR may name the converted dir) in fp32, the trained
 UNet modules loaded on top, ``LMSDiscreteScheduler(0.00085, 0.012, "scaled_linear", 1000)`` with 100 steps
 (the old configs call it ``ddim_steps``), cfg 7.5 with the empty-string unconditional embedding, 512 px,
 latents ``torch.randn((1, 4, 64, 64), generator=torch.manual_seed(seed))`` on the CPU, ``latents /
@@ -105,18 +106,27 @@ def load_pipeline(source, cfg: dict, device=None) -> SDGenerator:
     from diffusers import AutoencoderKL
     from transformers import CLIPTextModel, CLIPTokenizer
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-    # the converted training checkpoint (AUDIT class 9), not the HF EMA UNet; tokenizer/VAE/text encoder too
-    from settings.eval.base_model import sd_eval_base
+    # the ONE SD base: converted sd-v1-4-full-ema.ckpt (non-EMA UNet + its VAE / text encoder; tokenizer from
+    # the same dir), never the HF EMA UNet (AUDIT class 9, D26)
+    from settings.eval.base_model import HF_SD_ID, sd_eval_base
     base = str(sd_eval_base(cfg))
     dtype = {"float32": torch.float32, "float16": torch.float16}[cfg.get("dtype", "float32")]
     vae = AutoencoderKL.from_pretrained(base, subfolder="vae", torch_dtype=dtype)
     tokenizer = CLIPTokenizer.from_pretrained(base, subfolder="tokenizer")
     text_encoder = CLIPTextModel.from_pretrained(base, subfolder="text_encoder", torch_dtype=dtype)
-    unet, wid = load_unet(base, source, dtype)
+    if cfg.get("base_override") == "hf_ema":
+        # the ONLY use of the HF EMA weights: diagnostic sd.base_ema.ref.s0 (settings.eval.run checks the job);
+        # its UNet only, VAE / text encoder stay the converted ones so the row isolates EMA vs non-EMA UNet
+        if str(source) != "base":
+            raise SystemExit("eval.base_override hf_ema evaluates the base model only")
+        unet, wid = load_unet(HF_SD_ID, "base", dtype)
+    else:
+        unet, wid = load_unet(base, source, dtype)
     for m in (vae, text_encoder, unet):
         m.to(device).eval()
     fp = {"setting": "sd", **{k: cfg.get(k) for k in ("base_model", "sampler", "steps", "guidance", "resolution",
-                                                    "dtype", "max_sequence_length")}, "weights": wid}
+                                                    "dtype", "max_sequence_length", "base_override")},
+          "weights": wid}
     gen = SDGenerator(unet, vae, text_encoder, tokenizer, device, cfg, fp)
     gen.weights_record = weights_record(unet, source)
     return gen

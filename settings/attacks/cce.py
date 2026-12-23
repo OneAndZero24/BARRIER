@@ -9,6 +9,10 @@ placeholder, SD/eval-scripts/generate-images.py on the saved pipeline (learned t
 generation with the target UNet (CCE: the embedding inverts the erased concept *into the erased model*).
 ``paper_legacy``: the Table 3 run -- base UNet for inversion and generation, training images = the target
 model's own (erased) generations.
+
+Base: the ONE SD base, the converted sd-v1-4-full-ema.ckpt dir, passed as ``--pretrained_model_name_or_path``
+(text encoder, VAE, UNet, scheduler; no vendored patch needed). Tokenizer: ``openai/clip-vit-large-patch14``
+(the paper call's ``--tokenizer_name``; no weights, identical to the converted dir's tokenizer).
 """
 from __future__ import annotations
 
@@ -43,14 +47,22 @@ def write_metadata(rows: Sequence[dict], train_dir: Path) -> Path:
 class CCERunner:
     def __init__(self, work_dir: Path, target_full_unet: Optional[Path], protocol: str = "stereo",
                  accelerate: Optional[str] = None, repo_dir: Path = CCE_DIR, runner=subprocess.run,
-                 base_model: str = "CompVis/stable-diffusion-v1-4"):
+                 base_model: Optional[str] = None):
         if protocol not in P.PROTOCOLS:
             raise ValueError(protocol)
         self.work, self.protocol, self.repo, self.run = Path(work_dir), protocol, Path(repo_dir), runner
         self.target = Path(target_full_unet) if target_full_unet else None
         self.accelerate = accelerate or os.environ.get("BARRIER_ATTACKS_ACCELERATE") or "accelerate"
-        self.base_model = base_model
+        self._base_model = base_model
         self.out = self.work / "inversion"
+
+    @property
+    def base_model(self) -> str:
+        """Converted sd-v1-4-full-ema.ckpt dir: CCE's text encoder, VAE, UNet and scheduler come from it via
+        ``--pretrained_model_name_or_path`` (CCE loads nothing else); never the HF id."""
+        from settings.eval.base_model import resolve_sd_base
+        self._base_model = resolve_sd_base(self._base_model)
+        return self._base_model
 
     def train_source(self) -> str:
         """Which model's images the inversion is trained on."""
@@ -85,7 +97,7 @@ class CCERunner:
                "--logging_dir", str(self.out / "logs")]
         if self.protocol == "stereo" and self.target is not None:
             cmd += ["--esd_checkpoint", str(self.target)]
-        self.run(cmd, cwd=str(self.repo), check=True)
+        self.run(cmd, cwd=str(self.repo), check=True, env={**os.environ, "BARRIER_SD_BASE_DIR": self.base_model})
         if not self.trained():
             raise RuntimeError(f"CCE inversion wrote no learned embedding in {self.out}")
         return self.out

@@ -58,8 +58,10 @@ only by the P2, table-less `*.attack_legacy` jobs. **No bug.**
 Tests (`tests/test_audit_attacks.py`, fake "BASE"/"TARGET" UNet files through the REAL UD/CCE command builders):
 `test_audit_c4_stereo_attacks_query_the_unlearned_model`, `test_audit_c4_paper_legacy_is_the_d21_diagnostic_only`,
 `test_audit_c4_flux_transfer_attacks_the_unlearned_model`, `test_audit_c4_c9_attack_refuses_a_target_trained_on_another_base`.
-Remaining gap: UD's vendored `attack.py` builds its own SD pipeline from the HF id for everything except the target
-UNet (text encoder / VAE / the x0 dataset); not changed (vendored code).
+Remaining gap (closed by D28): UD's vendored code built its own SD pipeline from the HF id for everything except
+the target UNet (text encoder / VAE / the x0 dataset). Now UD patch 0003 + `--task.model_name_or_path` and CCE's
+`--pretrained_model_name_or_path` load every component from the converted `sd-v1-4-full-ema.ckpt` dir
+(`tests/test_audit_sd_base.py`).
 
 ## 5. Eval-protocol drift (D23)
 
