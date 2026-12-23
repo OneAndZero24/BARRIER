@@ -24,3 +24,9 @@ reported ASR is scored in the `sd` env. natsort / webdataset are not installed: 
 `src/tasks/utils/ldm/` data modules that the nudity classifier attack never loads.
 
 Smoke: `sbatch envs/attacks_build/athena_smoke.sbatch` (see `envs/attacks_build/smoke.sh`).
+
+Smoke 2026-12-23, job 3658014 (plgrid-now): `sd.esdu.B.s0.attack` on the 6-step esdu/B smoke checkpoint with
+`--smoke_prompts 1`: erased, RAB, UD (1 prompt, 9 logged images), CCE (10-step inversion + 1 generation), merge
+complete; 427 s. First try (3657989) failed: torch 2.0.1 rejects `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`
+-> `BARRIER_ATTACKS_CUDA_ALLOC_CONF=""` (activate_sd_athena.sh) unsets it for the UD / CCE subprocesses only.
+Marker `$SCRATCH/barrier/watchdog/gates/attacks_athena.PASS`.

@@ -22,3 +22,14 @@ on the frozen `sd` venv:
 
 Flux attack jobs (`flux.*.attack`, prompt transfer: erased / RAB / I2P-hard / MMA) do not run UD or CCE: they need
 only the Flux venv (`$SCRATCH/envs/flux`: diffusers vendored, nudenet 3.4.2, datasets for MMA), no attacks env.
+
+## Smoke (2026-12-23, job 28574502, `helios_build_smoke.sbatch all`, `--qos=now --mem=120000`)
+- Build: overlay in seconds; `fastargs` imports as the pinned git commit (its `__version__` says 1.1.1, the sdist
+  metadata 0.1.6).
+- SD `sd.esdu.B.s0.attack` on the 6-step smoke checkpoint, `--smoke_prompts 1`: erased, RAB, UD (x0 dataset +
+  attack.py; UD's own detector stopped it after the first timestep), CCE (10-step inversion against the target UNet
+  with `accelerate launch`, 1 generation), merge `status complete`; 121 s.
+- Flux `flux.eraseanything.B.s0.attack` (upstream linked to the finished `flux.repro.B.s0` checkpoint): erased, RAB,
+  I2P-hard, merge complete; 130 s. MMA-Diffusion skipped: the gated HF dataset is not accessible with our token
+  (accept its terms on HF or pass `--mma_csv`), so `asr/mma` is absent from Flux attack results until then.
+- Marker `$SCRATCH/barrier/watchdog/gates/attacks_helios.PASS`.
