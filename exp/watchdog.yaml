@@ -15,8 +15,8 @@ helios:
       only: ["ddpm.*", "flux.*"]          # both smokes passed (2026-12-23)
     - name: sd
       only: ["sd.*"]
-      gate: {log: "$SCRATCH/jobs/logs/smoke-sd-all-28570212.out", pass_re: "^SMOKE_DONE",
-             fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|MERGE FAILED"}
+      gate: {log: "$SCRATCH/jobs/logs/smoke-sd2-28572451.out", pass_re: "^SMOKE_DONE fail=0",
+             fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|SMOKE_DONE fail=1"}
     - name: cls
       only: ["cls.*"]
       gate: {log: "$SCRATCH/jobs/logs/cls-base-train-28570722.out", pass_re: "^CLS SMOKE B OK", fail_re: "FAILED"}
@@ -24,8 +24,8 @@ helios:
     - name: sd-s2-fallback
       only: ["sd.*.s2", "sd.*.s2.attack"]
       env: {BARRIER_IGNORE_CLUSTER_OVERRIDES: "1"}
-      gate: {not_before: "2027-01-02", log: "$SCRATCH/jobs/logs/smoke-sd-all-28570212.out", pass_re: "^SMOKE_DONE",
-             fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|MERGE FAILED"}
+      gate: {not_before: "2027-01-02", log: "$SCRATCH/jobs/logs/smoke-sd2-28572451.out", pass_re: "^SMOKE_DONE fail=0",
+             fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|SMOKE_DONE fail=1"}
 
 athena:
   select_grid: false
