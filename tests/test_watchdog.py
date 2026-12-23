@@ -45,3 +45,20 @@ def test_cluster_overrides_and_fallback(monkeypatch):
     monkeypatch.setenv("BARRIER_IGNORE_CLUSTER_OVERRIDES", "1")
     by2 = {j.job_id: j for j in expand(load_plan())}
     assert by2["sd.esdu.B.s2"].cluster == "helios" and by2["sd.esdu.B.s2"].config_hash == h   # same run either way
+
+
+def test_attack_jobs_only_in_attack_groups():
+    """Every attack-kind job (incl. base.attack.sN, *.attack_legacy) is excluded from non-attack groups."""
+    import fnmatch
+    from exp.registry import expand, load_plan
+    from exp.watchdog import load_cfg
+    ids = [j.job_id for j in expand(load_plan())]
+    attack = {j.job_id for j in expand(load_plan()) if j.resolved["job"]["kind"] == "attack"}
+    for cl in ("helios", "athena"):
+        for g in load_cfg(cl)["groups"]:
+            hit = {i for i in ids if any(fnmatch.fnmatch(i, o) for o in g["only"])
+                   and not any(fnmatch.fnmatch(i, x) for x in g.get("exclude") or [])}
+            if g["name"] == "attacks":
+                assert attack <= hit and not (hit - attack), (cl, hit - attack)
+            else:
+                assert not (hit & attack), (cl, g["name"], hit & attack)
