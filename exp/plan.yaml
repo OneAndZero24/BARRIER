@@ -39,7 +39,7 @@ variant_overrides:
 
 settings:
   ddpm:
-    cluster: athena
+    cluster: helios   # D25: Athena A100 unavailable before ~Dec 29; Helios envs verified (FID_EQUIVALENCE.md)
     base_config: DDPM/configs/pipeline_fulleval.yaml   # inlined into the hash
     # settings/ddpm/run.py; paths: DDPM.pth (repo root, LFS) by default, classifier / FID reference via
     # BARRIER_DDPM_CLASSIFIER / BARRIER_DDPM_REF_DIR / BARRIER_DDPM_DATA (env, not hashed) -- see settings/ddpm/README.md
@@ -83,7 +83,7 @@ settings:
           train: {lr: 1.0e-3, batch_size: 64}         # cifar10_semu_unlearn.yml (steps 1000 = ddpm default)
 
   sd:
-    cluster: athena
+    cluster: helios   # D25: Athena A100 unavailable before ~Dec 29; Helios envs verified (FID_EQUIVALENCE.md)
     base_config: SD/configs/pipeline_nsfw_fulleval.yaml   # inlined; settings/sd/train.py reads only its paths
     entrypoint:
       train: "python -m settings.sd.train --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"

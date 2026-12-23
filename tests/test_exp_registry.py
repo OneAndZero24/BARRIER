@@ -25,7 +25,8 @@ def test_main_grid_expanded(jobs, by_id):
         if j.kind == "main" and j.variant == "P":
             assert (j.priority, j.ring, list(j.table_tags)) == ("P2", "R6", ["pointwise_ablation"])
     j = by_id["ddpm.rl.B.s0"]
-    assert (j.setting, j.method, j.variant, j.seed, j.cluster) == ("ddpm", "rl", "B", 0, "athena")
+    assert (j.setting, j.method, j.variant, j.seed) == ("ddpm", "rl", "B", 0)
+    assert j.cluster == plan["settings"]["ddpm"]["cluster"]
     assert j.stages == ("train", "eval", "merge") and j.eval_shards == 9
     assert j.config["preserver"]["lambda"] == 2.0
     assert "ablation_ddpm" not in j.table_tags  # ablation rows use the paper recipe (own jobs)

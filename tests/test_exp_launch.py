@@ -45,7 +45,7 @@ def _check_script(text: str, cfg: dict) -> None:
         subprocess.run(["bash", "-n"], input=text, text=True, check=True)
 
 
-@pytest.mark.parametrize("cluster,job_id", [("athena", "ddpm.rl.B.s0"), ("helios", "flux.eraseanything.B.s0")])
+@pytest.mark.parametrize("cluster,job_id", [("athena", "cls.rl.B.s0"), ("helios", "flux.eraseanything.B.s0")])
 def test_render_both_clusters(cluster, job_id, by_id):
     cfg = launch.load_cluster(cluster)
     job = by_id[job_id]
@@ -55,7 +55,7 @@ def test_render_both_clusters(cluster, job_id, by_id):
         _check_script(text, cfg)
         assert f"#SBATCH --job-name=bx.{job_id}.{stage}" in text
     athena_or_helios = launch.render_sbatch(job, "eval", cfg, run_dir="/r", repo_dir="/repo", dependency=["7"])
-    assert f"#SBATCH --array=0-{job.eval_shards - 1}" in athena_or_helios
+    assert f"#SBATCH --array={launch.array_spec(list(range(job.eval_shards)))}" in athena_or_helios
     assert "#SBATCH --dependency=afterok:7" in athena_or_helios
     if cluster == "athena":
         assert "#SBATCH --account=plgunhype-gpu-a100" in athena_or_helios
@@ -99,14 +99,17 @@ def test_time_capped_and_array_spec():
 
 
 def test_cli_dry_run_both_clusters(capsys):
-    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "ddpm.repro.B.s0"]) == 0
+    ddpm_cluster = load_plan()["settings"]["ddpm"]["cluster"]   # D25: helios until Athena frees up
+    assert launch.main(["--cluster", ddpm_cluster, "--dry-run", "--only", "ddpm.repro.B.s0"]) == 0
     out = capsys.readouterr().out
     assert out.count("#!/bin/bash") == 3
     assert "#SBATCH --dependency=afterok:DRY1" in out and "#SBATCH --dependency=afterok:DRY2" in out
     assert launch.main(["--cluster", "helios", "--dry-run", "--ring", "R1"]) == 0
     out = capsys.readouterr().out
-    assert "flux.eraseanything.R.s0" in out and "ddpm." not in out
+    assert "flux.eraseanything.R.s0" in out
     assert "#SBATCH --partition=plgrid-gpu-gh200" in out
+    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "cls.rl.B.s0"]) == 0
+    assert "#SBATCH --partition=plgrid-gpu-a100" in capsys.readouterr().out
 
 
 def _launcher(tmp_path, cluster="athena", queued=(), max_queued=50):
@@ -129,7 +132,7 @@ def fake_sbatch(monkeypatch):
 
 
 def test_launch_queue_limit_and_skips(tmp_path, all_jobs, by_id, fake_sbatch):
-    jobs = select(all_jobs, cluster="athena", max_ring="R2")
+    jobs = select(all_jobs, cluster=by_id["ddpm.rl.R.s0"].cluster, max_ring="R2")
     # ddpm.rl.R.s0 complete, ddpm.rl.B.s0 queued
     write_run(tmp_path, by_id["ddpm.rl.R.s0"], {"ua": 1.0})
     L = _launcher(tmp_path, queued=["bx.ddpm.rl.B.s0.eval", "someone-else"], max_queued=3)
