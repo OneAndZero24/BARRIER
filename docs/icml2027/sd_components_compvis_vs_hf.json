@@ -1,0 +1,119 @@
+{
+ "ckpt": "/net/tscratch/people/plgmiksa/assets/sd/sd-v1-4-full-ema.ckpt",
+ "ckpt_sha256": "14749efc0ae8ef0329391ad4436feb781b402f4fece4883c7ad8d10556d8a36a",
+ "hf_id": "CompVis/stable-diffusion-v1-4",
+ "text_encoder": {
+  "component": "text_encoder",
+  "n_tensors_conv": 197,
+  "n_tensors_hf": 197,
+  "only_conv": [],
+  "only_hf": [],
+  "n_common": 197,
+  "n_differ": 0,
+  "max_abs_diff": 0.0,
+  "differing_examples": []
+ },
+ "vae": {
+  "component": "vae",
+  "n_tensors_conv": 248,
+  "n_tensors_hf": 248,
+  "only_conv": [],
+  "only_hf": [],
+  "n_common": 248,
+  "n_differ": 0,
+  "max_abs_diff": 0.0,
+  "differing_examples": []
+ },
+ "unet_nonema_vs_hf": {
+  "component": "unet",
+  "n_tensors_conv": 686,
+  "n_tensors_hf": 686,
+  "only_conv": [],
+  "only_hf": [],
+  "n_common": 686,
+  "n_differ": 686,
+  "max_abs_diff": 0.011208534240722656,
+  "differing_examples": [
+   [
+    "conv_in.bias",
+    "0.00033017992973327637"
+   ],
+   [
+    "conv_in.weight",
+    "0.0010144412517547607"
+   ],
+   [
+    "conv_norm_out.bias",
+    "0.011208534240722656"
+   ],
+   [
+    "conv_norm_out.weight",
+    "0.006137847900390625"
+   ],
+   [
+    "conv_out.bias",
+    "0.0001360350288450718"
+   ],
+   [
+    "conv_out.weight",
+    "0.0014212471432983875"
+   ],
+   [
+    "down_blocks.0.attentions.0.norm.bias",
+    "0.00047597289085388184"
+   ],
+   [
+    "down_blocks.0.attentions.0.norm.weight",
+    "0.00204390287399292"
+   ],
+   [
+    "down_blocks.0.attentions.0.proj_in.bias",
+    "0.0003458485007286072"
+   ],
+   [
+    "down_blocks.0.attentions.0.proj_in.weight",
+    "0.0023849308490753174"
+   ],
+   [
+    "down_blocks.0.attentions.0.proj_out.bias",
+    "0.00035265833139419556"
+   ],
+   [
+    "down_blocks.0.attentions.0.proj_out.weight",
+    "0.0028470454271882772"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn1.to_k.weight",
+    "0.003977939486503601"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn1.to_out.0.bias",
+    "0.0005174130201339722"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn1.to_out.0.weight",
+    "0.00383111834526062"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn1.to_q.weight",
+    "0.0038765892386436462"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn1.to_v.weight",
+    "0.00378311425447464"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_k.weight",
+    "0.007922351360321045"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_out.0.bias",
+    "0.0004457235336303711"
+   ],
+   [
+    "down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_out.0.weight",
+    "0.006345993373543024"
+   ]
+  ]
+ }
+}
