@@ -1,0 +1,6 @@
+torch==2.9.1+cu129
+torchvision==0.24.1
+protobuf>=5.28,<6
+# DDPM/evaluator.py calls scipy.linalg.sqrtm(..., disp=False): removed in scipy 1.18; 1.15.3 = Athena (same sqrtm algorithm)
+scipy==1.15.3
+numpy<2.5

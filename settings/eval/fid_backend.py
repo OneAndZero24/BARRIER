@@ -15,7 +15,8 @@ reference statistics are cached in ``<cache_dir>/tf_fid_ref/<key>.npz``, key = s
 
 Env: ``BARRIER_TF_INCEPTION_PB`` (default ``$SCRATCH/assets/tf_fid/classify_image_graph_def.pb``; else the
 evaluator downloads it into the CWD), ``BARRIER_TF_THREADS`` (TF intra-op threads; default
-``$SLURM_CPUS_PER_TASK``), ``BARRIER_EVAL_CACHE`` (cache dir default).
+``$SLURM_CPUS_PER_TASK``), ``BARRIER_EVAL_CACHE`` (cache dir default), ``BARRIER_TF_ALLOW_TF32=1`` (allow TF32 on
+Ampere+ GPUs; default off = true fp32, which makes Athena TF-GPU and Helios TF-CPU agree to |dFID| ~ 2e-5).
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURE = "pool_3:0"
-BACKEND_VERSION = "tf-inception-pool3-v1"
+BACKEND_VERSION = "tf-inception-pool3-fp32-v1"
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
 
 
@@ -92,6 +93,12 @@ class TFInception:
         self.E, self.tf = E, tf
         self.pb_path = os.path.abspath(E.INCEPTION_V3_PATH)
         threads = threads or int(os.environ.get("BARRIER_TF_THREADS") or os.environ.get("SLURM_CPUS_PER_TASK") or 0)
+        # fp32 Inception on every device: TF >= 2.4 runs convs/matmuls in TF32 on Ampere+ GPUs by default, which moves
+        # pool3 by ~0.3 % (median, relative) and FID by up to 0.02 on 3k images, and makes the result depend on batch
+        # composition (docs/icml2027/FID_EQUIVALENCE.md). BARRIER_TF_ALLOW_TF32=1 restores the TF default.
+        self.tf32 = os.environ.get("BARRIER_TF_ALLOW_TF32", "0") == "1"
+        import tensorflow as tf2
+        tf2.config.experimental.enable_tensor_float_32_execution(self.tf32)
         config = tf.ConfigProto(allow_soft_placement=True)
         config.gpu_options.allow_growth = True
         if threads:
@@ -169,7 +176,7 @@ def compute_fid(ref_dir: str, sample_dir: str, cache_dir: Optional[str] = None,
     t4 = time.time()
     out = {"fid": fid, "n_samples": int(len(acts)), "n_ref": ref_info["n"], "ref_key": ref_info["key"],
            "ref_cached": ref_info["cached"], "backend": BACKEND_VERSION, "tf_version": inc.tf_version,
-           "device": inc.device, "pb_sha256": inc.pb_sha256,
+           "device": inc.device, "tf32": inc.tf32, "pb_sha256": inc.pb_sha256,
            "timing_s": {"ref": t1 - t0, "read": t2 - t1, "features": t3 - t2, "stats_fid": t4 - t3, "total": t4 - t0}}
     if own:
         inc.close()

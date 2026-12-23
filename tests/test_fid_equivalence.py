@@ -3,8 +3,9 @@ cached path (settings/eval/fid_backend.py) vs the paper path (DDPM/pipeline.py::
 
 Numbers and procedure: docs/icml2027/FID_EQUIVALENCE.md. Acceptance (brief): |dFID| <= 0.005 and identical at 2 decimals.
 
-* ``test_cross_cluster_*`` read the artifacts both clusters wrote (``envs/helios_build/athena_fid_eq.sbatch`` and
-  ``smoke_ddpm_fid.sbatch``): ``$BARRIER_FID_EQ_DIR/{athena,helios}/{feats_<name>.npz, fid_<name>.json}``.
+* ``test_cross_cluster_*`` / ``test_tf32_*`` read the artifacts both clusters wrote (``envs/helios_build/
+  athena_fid_eq.sbatch``, ``athena_fid_tf32.sbatch``, ``smoke_ddpm_fid.sbatch``, ``ddpm_fix_merge.sh``):
+  ``$BARRIER_FID_EQ_DIR/{helios,athena_fp32,athena}/{feats_<name>.npz, fid_<name>.json, old_<name>.json}``.
   numpy only; skipped when the directory is not set/present (CPU-only machines without the artifacts).
 * ``test_fid_only_path_matches_compute_fid_reference`` needs TensorFlow + the Inception graph
   (``BARRIER_TF_INCEPTION_PB`` or ``$SCRATCH/assets/tf_fid/``); skipped otherwise.
@@ -20,12 +21,22 @@ import pytest
 TOL = 0.005
 FOLDERS = ("bench", "real_test_c123", "real_test_c789")
 EQ_DIR = os.environ.get("BARRIER_FID_EQ_DIR")
+# subdirs of $BARRIER_FID_EQ_DIR: helios = TF 2.20 CPU (aarch64); athena_fp32 = TF 2.12 A100 with TF32 off (what
+# settings/eval/fid_backend.py now does); athena = TF 2.12 A100 with the TF default (TF32 on, the paper-era path).
+NEW, REF, REF_TF32 = "helios", "athena_fp32", "athena"
 
 
-def _eq_dir() -> Path:
-    if not EQ_DIR or not (Path(EQ_DIR) / "athena").is_dir() or not (Path(EQ_DIR) / "helios").is_dir():
-        pytest.skip("BARRIER_FID_EQ_DIR with athena/ and helios/ artifacts not available")
+def _eq_dir(*subs) -> Path:
+    if not EQ_DIR or not all((Path(EQ_DIR) / s).is_dir() for s in subs):
+        pytest.skip(f"BARRIER_FID_EQ_DIR with {subs} artifacts not available")
     return Path(EQ_DIR)
+
+
+def _fid(d: Path, side: str, kind: str, name: str):
+    p = d / side / f"{kind}_{name}.json"
+    if not p.exists():
+        pytest.skip(f"{p} missing")
+    return json.loads(p.read_text())["fid"]
 
 
 def _feats(path: Path):
@@ -35,38 +46,39 @@ def _feats(path: Path):
 
 @pytest.mark.parametrize("name", ("ref",) + FOLDERS)
 def test_cross_cluster_pool3_features(name):
-    d = _eq_dir()
-    a, h = d / "athena" / f"feats_{name}.npz", d / "helios" / f"feats_{name}.npz"
+    d = _eq_dir(NEW, REF)
+    a, h = d / REF / f"feats_{name}.npz", d / NEW / f"feats_{name}.npz"
     if not (a.exists() and h.exists()):
         pytest.skip(f"features for {name} missing")
     na, fa = _feats(a)
     nh, fh = _feats(h)
     assert na == nh, "different file lists"
     assert fa.shape == fh.shape and fa.shape[1] == 2048
-    # pool3 activations are O(0.1-10); TF CPU (oneDNN/ACL) vs GPU (cuDNN) differ only by float32 rounding
-    assert float(np.max(np.abs(fa - fh))) < 1e-2
+    # fp32 on both sides: only accumulation-order rounding (measured max 1.9e-5; TF32 on the A100 gives 3e-2)
+    assert float(np.max(np.abs(fa - fh))) < 1e-4
 
 
-@pytest.mark.parametrize("name", FOLDERS)
+@pytest.mark.parametrize("name", FOLDERS + ("train45k",))
 def test_cross_cluster_fid(name):
-    d = _eq_dir()
-    a, h = d / "athena" / f"fid_{name}.json", d / "helios" / f"fid_{name}.json"
-    if not (a.exists() and h.exists()):
-        pytest.skip(f"FID json for {name} missing")
-    fa, fh = json.loads(a.read_text())["fid"], json.loads(h.read_text())["fid"]
+    d = _eq_dir(NEW, REF)
+    fa, fh = _fid(d, REF, "fid", name), _fid(d, NEW, "fid", name)
     assert abs(fa - fh) <= TOL, (fa, fh)
     assert f"{fa:.2f}" == f"{fh:.2f}", (fa, fh)
 
 
+def test_tf32_default_at_protocol_size():
+    """The paper-era Athena path (TF32 on) vs Helios at the protocol's 45k samples: within the bar too."""
+    d = _eq_dir(NEW, REF_TF32)
+    fa, fh = _fid(d, REF_TF32, "fid", "train45k"), _fid(d, NEW, "fid", "train45k")
+    assert abs(fa - fh) <= TOL and f"{fa:.2f}" == f"{fh:.2f}", (fa, fh)
+
+
 @pytest.mark.parametrize("name", FOLDERS)
 def test_fid_only_matches_paper_path_on_athena(name):
-    """Same cluster, same TF-GPU: FID-only cached path == compute_fid_reference (which also computes IS/sFID/P/R)."""
-    d = _eq_dir()
-    new, old = d / "athena" / f"fid_{name}.json", d / "athena" / f"old_{name}.json"
-    if not (new.exists() and old.exists()):
-        pytest.skip(f"athena fid/old json for {name} missing")
-    fn, fo = json.loads(new.read_text())["fid"], json.loads(old.read_text())["fid"]
-    assert abs(fn - fo) <= 1e-3, (fn, fo)
+    """Same GPU, fp32: the FID-only cached path == compute_fid_reference (which also computes IS/sFID/P/R)."""
+    d = _eq_dir(REF)
+    fn, fo = _fid(d, REF, "fid", name), _fid(d, REF, "old", name)
+    assert abs(fn - fo) <= 1e-4, (fn, fo)
 
 
 def _tf_or_skip():
