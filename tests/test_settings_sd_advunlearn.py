@@ -304,7 +304,7 @@ def test_custom_text_encoder_matches_clip(A):
                                       num_attention_heads=4, max_position_embeddings=77, eos_token_id=2)
     torch.manual_seed(0)
     te = transformers.CLIPTextModel(cfg).eval()
-    cte = A.upstream().text_encoder.CustomTextEncoder(te)
+    cte = A.custom_text_encoder_for(te)
     ids = torch.randint(3, 99, (2, 77))
     emb = torch.nn.functional.one_hot(ids, 99).float() @ cte.get_all_embedding()
     with torch.no_grad():
@@ -342,3 +342,33 @@ def test_sd_relative_plan_paths(A, tmp_path, monkeypatch):
     o = A.resolve_options(["--job-config", str(p), "--run_dir", str(tmp_path)])
     assert o.sd_config == str((A.SD_DIR / "configs/stable-diffusion/v1-intact.yaml").resolve())
     assert o.diffusers_config == str((A.SD_DIR / "diffusers_unet_config.json").resolve())
+
+
+def test_custom_text_encoder_without_return_dict(A):
+    """transformers >= 4.5x: CLIPEncoder.forward has no return_dict; the shim drops it, output unchanged."""
+    transformers = pytest.importorskip("transformers")
+    cfg = transformers.CLIPTextConfig(vocab_size=99, hidden_size=32, intermediate_size=37, num_hidden_layers=2,
+                                      num_attention_heads=4, max_position_embeddings=77, eos_token_id=2)
+    torch.manual_seed(0)
+    te = transformers.CLIPTextModel(cfg).eval()
+    enc_cls = type(te.text_model.encoder)
+    orig = enc_cls.forward
+
+    def new_style(self, inputs_embeds, attention_mask=None, causal_attention_mask=None,
+                  output_attentions=None, output_hidden_states=None):
+        return orig(self, inputs_embeds, attention_mask=attention_mask, causal_attention_mask=causal_attention_mask,
+                    output_attentions=output_attentions, output_hidden_states=output_hidden_states, return_dict=True)
+    ids = torch.randint(3, 99, (2, 77))
+    with torch.no_grad():
+        b = te(ids)[0]
+    enc_cls.forward = new_style
+    try:
+        cte = A.custom_text_encoder_for(te)
+        keys = set(cte.state_dict())
+        emb = torch.nn.functional.one_hot(ids, 99).float() @ cte.get_all_embedding()
+        with torch.no_grad():
+            a = cte(input_ids=ids, inputs_embeds=emb)[0]
+    finally:
+        enc_cls.forward = orig
+    assert torch.allclose(a, b, atol=1e-5)
+    assert keys == set(A.upstream().text_encoder.CustomTextEncoder(te).state_dict())

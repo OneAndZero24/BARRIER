@@ -319,7 +319,7 @@ def build_context(o: SimpleNamespace) -> SimpleNamespace:
     base_dir = sd_base_dir(o)
     tokenizer = CLIPTokenizer.from_pretrained(base_dir, subfolder="tokenizer")
     text_encoder = CLIPTextModel.from_pretrained(base_dir, subfolder="text_encoder").to(device)
-    custom_text_encoder = U.text_encoder.CustomTextEncoder(text_encoder).to(device)
+    custom_text_encoder = custom_text_encoder_for(text_encoder).to(device)
     all_embeddings = custom_text_encoder.get_all_embedding().unsqueeze(0)
     model_orig, sampler_orig, model, sampler = U.util.get_models(o.sd_config, o.sd_ckpt, devices)
     model_orig.eval()
@@ -332,6 +332,23 @@ def sd_base_dir(o) -> str:
     """Converted base dir of ``o.sd_ckpt`` (BARRIER_SD_BASE_DIR if set, sha-checked; settings/eval/base_model.py)."""
     from settings.eval.base_model import sd_eval_base
     return str(sd_eval_base({"base_ckpt": o.sd_ckpt}))
+
+
+def custom_text_encoder_for(text_encoder):
+    """Upstream ``CustomTextEncoder`` around ``text_encoder``. transformers >= 4.5x dropped ``return_dict`` from
+    ``CLIPEncoder.forward`` (it always returns a ``BaseModelOutput``, which indexes like the old tuple); the
+    vendored forward passes ``return_dict=...``, so on those versions the encoder instance gets a forward that
+    drops that keyword. Older transformers (Athena 4.27) are left untouched."""
+    import inspect
+    cte = upstream().text_encoder.CustomTextEncoder(text_encoder)
+    enc = cte.encoder
+    if "return_dict" not in inspect.signature(enc.forward).parameters:
+        fwd = enc.forward
+
+        def forward(*args, return_dict=None, **kwargs):
+            return fwd(*args, **kwargs)
+        enc.forward = forward          # instance attribute: no new submodule, state_dict unchanged
+    return cte
 
 
 def make_context(o, *, model, model_orig, sampler, tokenizer, custom_text_encoder, all_embeddings, devices):
