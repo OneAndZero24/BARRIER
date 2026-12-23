@@ -18,10 +18,14 @@ _Last update: 2026-12-22 12:30 CET_
 ## Capacity (D25)
 Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
 
-## Running
-- Athena plgrid-now 3653625: DDPM nearest-class measurement (pre-registration) + sampling throughput benchmark. Next in the plgrid-now feeder: SD 800+800 nsfw sets (2 shards).
-- Helios 28531251/28531255: Flux nsfw / not-nsfw 800+800 regeneration (starts ~02:20).
-- Agents: Helios DDPM/SD envs + FID equivalence; checkpoint-contract unification (train → eval e2e tests).
+## Running (2026-12-23 ~10:00)
+- **Helios:** Flux 800+800 training images done (job 28531251/55). Flux smoke 28566705 is RUNNING (10 steps for each of EA/ESD/SalUn-port × R/B + repro, plus a limited base and EA-B eval).
+- **Flux R1 submitted, gated `afterok` on the smoke:** flux.eraseanything.{R,B}.s0, flux.base.ref.s0, flux.repro.B.s0 (train → 8 eval shards → merge).
+- **Athena:** plgrid-now 3657297 runs the SD base conversion + tensor comparison vs HF (D28). The SD 800+800 sets are regenerated from the converted base after the D28 code change merges.
+- **Agents:** single SD base (D28); Helios DDPM/SD env + FID equivalence.
+
+## Capacity (2026-12-23)
+Athena plgrid-gpu-a100 estimate: **Dec 29 20:29** (worse than yesterday). Helios estimates said 18:28, but jobs started within minutes, so Helios is the working cluster. All DDPM/SD R1 work goes to Helios once its envs pass (D25).
 
 ## Blockers
 None from the human. Capacity is the constraint (above).
