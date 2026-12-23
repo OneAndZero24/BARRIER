@@ -48,3 +48,7 @@ if [ -n "${HF_TOKEN:-}" ]; then
 else
     echo "[activate_ddpm_athena] HF token: not found (only public HF downloads will work)" >&2
 fi
+
+# classification setting (settings/cls): CIFAR root and the once-trained base ResNet-18
+export BARRIER_CLS_DATA="${BARRIER_CLS_DATA:-$SCRATCH/assets/ddpm/data}"
+export BARRIER_CLS_BASE_CKPT="${BARRIER_CLS_BASE_CKPT:-$SCRATCH/assets/cls/resnet18_cifar100_base.pth}"

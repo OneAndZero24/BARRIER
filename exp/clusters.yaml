@@ -23,6 +23,7 @@ defaults:
   modules: []
   extra_sbatch: []               # raw "#SBATCH ..." lines appended to the header
   extra_setup: []                # raw bash lines run after env activation
+  nice_per_ring: 100              # --nice = 100 x (ring - 1): R1 jobs outrank R2.. among our own jobs
 
 clusters:
   athena:
@@ -37,7 +38,12 @@ clusters:
     env:
       type: conda
       conda_sh: /net/pr2/projects/plgrid/plggtriplane/miksa/miniconda3/etc/profile.d/conda.sh
-      name: barrier              # TODO: per-setting env (ddpm / sd) once the Athena env build lands
+      name: barrier              # no such env: every setting run on Athena has an activation script below
+    env_by_setting:
+      ddpm: {type: script, path: "{repo_dir}/envs/activate_ddpm_athena.sh"}
+      sd: {type: script, path: "{repo_dir}/envs/activate_sd_athena.sh"}
+      cls: {type: script, path: "{repo_dir}/envs/activate_ddpm_athena.sh"}
+    mem_by_setting: {sd: 160G}
 
   helios:
     partition: plgrid-gpu-gh200
@@ -60,4 +66,5 @@ clusters:
     env_by_setting:               # per-setting activation scripts ({repo_dir} = the checkout launch.py submits from)
       ddpm: {type: script, path: "{repo_dir}/envs/activate_ddpm_helios.sh"}   # envs/ddpm-aarch64.md (torch + TF-CPU)
       sd: {type: script, path: "{repo_dir}/envs/activate_sd_helios.sh"}       # envs/sd-aarch64.md
+      cls: {type: script, path: "{repo_dir}/envs/activate_ddpm_helios.sh"}    # torch + torchvision is all cls needs
       # flux (and anything else) keeps `env` above

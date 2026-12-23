@@ -152,6 +152,9 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
         f"#SBATCH --mem={mem_for(cfg, job.setting)}",
         f"#SBATCH --output={log}",
     ]
+    nice = int(cfg.get("nice_per_ring") or 0) * (int(job.ring.lstrip("R")) - 1)
+    if nice > 0:
+        hdr.append(f"#SBATCH --nice={nice}")   # earlier rings first among our own jobs
     if cfg.get("qos"):
         hdr.append(f"#SBATCH --qos={cfg['qos']}")
     if stage == "eval":

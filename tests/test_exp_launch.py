@@ -45,7 +45,7 @@ def _check_script(text: str, cfg: dict) -> None:
         subprocess.run(["bash", "-n"], input=text, text=True, check=True)
 
 
-@pytest.mark.parametrize("cluster,job_id", [("athena", "cls.rl.B.s0"), ("helios", "flux.eraseanything.B.s0")])
+@pytest.mark.parametrize("cluster,job_id", [("athena", "sd.esdu.B.s2"), ("helios", "flux.eraseanything.B.s0")])
 def test_render_both_clusters(cluster, job_id, by_id):
     cfg = launch.load_cluster(cluster)
     job = by_id[job_id]
@@ -60,7 +60,7 @@ def test_render_both_clusters(cluster, job_id, by_id):
     if cluster == "athena":
         assert "#SBATCH --account=plgunhype-gpu-a100" in athena_or_helios
         assert "--qos" not in athena_or_helios
-        assert "conda.sh" in athena_or_helios
+        assert 'source "/repo/envs/activate_sd_athena.sh"' in athena_or_helios   # D31: per-setting scripts
     else:
         assert "ml ML-bundle/25.10" in athena_or_helios
         assert '$SCRATCH/envs/flux/bin/activate' in athena_or_helios  # exp/clusters.yaml helios.env.path (4d31cdd)
@@ -85,9 +85,10 @@ def test_helios_env_by_setting(all_jobs):
             assert 'export BARRIER_ROOT="/repo"' in env_lines and "envs/flux" not in env_lines
             # the activation runs with nounset off, and before the stage command
             assert env_lines.index("set +u") < env_lines.index("activate_") < env_lines.rindex("set -u")
-    assert launch.env_for(cfg, "cls") == cfg["env"]
+    assert launch.env_for(cfg, "cls")["path"].endswith("activate_ddpm_helios.sh")    # cls: torch + torchvision
+    assert launch.env_for(cfg, "flux") == cfg["env"]
     athena = launch.load_cluster("athena")
-    assert launch.env_for(athena, "ddpm") == athena["env"]
+    assert launch.env_for(athena, "ddpm")["path"].endswith("activate_ddpm_athena.sh")
     assert launch.render_sbatch(first["ddpm"], "train", athena, run_dir="/r", repo_dir="/repo").startswith("#!/bin/bash\n")
 
 
@@ -108,7 +109,7 @@ def test_cli_dry_run_both_clusters(capsys):
     out = capsys.readouterr().out
     assert "flux.eraseanything.R.s0" in out
     assert "#SBATCH --partition=plgrid-gpu-gh200" in out
-    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "cls.rl.B.s0"]) == 0
+    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "sd.esdu.B.s2"]) == 0
     assert "#SBATCH --partition=plgrid-gpu-a100" in capsys.readouterr().out
 
 
@@ -225,4 +226,13 @@ def test_mem_by_setting(by_id):
     text = launch.render_sbatch(by_id["flux.eraseanything.B.s0"], "train", cfg, run_dir="/r", repo_dir="/repo")
     assert f"#SBATCH --mem={cfg['mem_by_setting']['flux']}" in text
     cls = launch.render_sbatch(by_id["cls.rl.B.s0"], "train", cfg, run_dir="/r", repo_dir="/repo")
-    assert f"#SBATCH --mem={cfg['mem']}\n" in cls
+    assert f"#SBATCH --mem={cfg['mem']}\n" in cls and "cls" not in cfg["mem_by_setting"]
+
+
+def test_nice_by_ring(by_id):
+    cfg = launch.load_cluster("helios")
+    r1 = launch.render_sbatch(by_id["flux.eraseanything.B.s0"], "train", cfg, run_dir="/r", repo_dir="/repo")
+    assert "--nice" not in r1
+    later = next(j for j in by_id.values() if j.ring == "R4" and j.cluster == "helios")
+    assert f"#SBATCH --nice={3 * cfg['nice_per_ring']}" in launch.render_sbatch(later, later.stages[0], cfg,
+                                                                               run_dir="/r", repo_dir="/repo")

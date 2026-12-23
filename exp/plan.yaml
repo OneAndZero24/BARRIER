@@ -23,6 +23,11 @@ priority:
   main_P: P2          # D19: P is an ablation run only if time allows
 
 # D19 (human, 2026-12-22): main table = R vs B. P (point-wise key loss) only as an ablation on DDPM and SD.
+# Job-level cluster placement (first match wins; not hashed). Helios capacity/grant is shared, so SD seed 2
+# (main rows, attacks, P) runs on Athena (D31). Neighbour jobs stay with their base ref on Helios.
+cluster_overrides:
+  - {glob: "sd.*.s2", cluster: athena}
+  - {glob: "sd.*.s2.attack", cluster: athena}
 p_ablation_scope: [ddpm.rl, ddpm.salun, ddpm.semu, sd.esdu]
 p_ablation_tags: [pointwise_ablation]
 
@@ -185,7 +190,7 @@ settings:
   cls:
     # settings/cls/run.py (README there). Base model trained once by hand:
     #   python -m settings.cls.run --stage base --base_ckpt $BARRIER_CLS_BASE_CKPT --data_path $BARRIER_CLS_DATA
-    cluster: athena
+    cluster: helios   # D31: tiny jobs; Athena's only immediate slot (plgrid-now) is used for its SD smoke
     base_config: null
     entrypoint:
       train: "python -m settings.cls.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage train"

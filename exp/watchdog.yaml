@@ -1,0 +1,37 @@
+# exp/watchdog.py config, one block per cluster. Groups are launched every tick once their gate is open.
+# A job that left the queue is resubmitted WITHOUT the original --after gate, so every group whose first
+# submission was smoke-gated carries that smoke as its gate here.
+defaults:
+  home: "$SCRATCH/barrier/watchdog"
+  period_s: 900
+  ring: R7            # everything; per-ring --nice keeps earlier rings first among our jobs
+  max_queued: 600
+  collect: true
+
+helios:
+  select_grid: true
+  groups:
+    - name: ddpm+flux
+      only: ["ddpm.*", "flux.*"]          # both smokes passed (2026-12-23)
+    - name: sd
+      only: ["sd.*"]
+      gate: {log: "$SCRATCH/jobs/logs/smoke-sd-all-28570212.out", pass_re: "^SMOKE_DONE",
+             fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|MERGE FAILED"}
+    - name: cls
+      only: ["cls.*"]
+      gate: {log: "$SCRATCH/jobs/logs/cls-base-train-28570722.out", pass_re: "^CLS SMOKE B OK", fail_re: "FAILED"}
+    # Fallback (D31): if Athena has not run SD seed 2 by Jan 2, Helios runs it too (collect keeps one copy).
+    - name: sd-s2-fallback
+      only: ["sd.*.s2", "sd.*.s2.attack"]
+      env: {BARRIER_IGNORE_CLUSTER_OVERRIDES: "1"}
+      gate: {not_before: "2027-01-02", log: "$SCRATCH/jobs/logs/smoke-sd-all-28570212.out", pass_re: "^SMOKE_DONE",
+             fail_re: "^(TRAIN|EVAL) .* rc=[1-9]|MERGE FAILED"}
+
+athena:
+  select_grid: false
+  collect: false
+  groups:
+    - name: sd-s2
+      only: ["sd.*"]
+      gate: {marker: "$SCRATCH/barrier/watchdog/gates/sd_athena.PASS",
+             fail_marker: "$SCRATCH/barrier/watchdog/gates/sd_athena.FAIL"}

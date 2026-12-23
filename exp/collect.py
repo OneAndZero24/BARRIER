@@ -86,7 +86,9 @@ def collect(roots: list[Path | str]) -> pd.DataFrame:
         dup = df["run_id"].duplicated(keep=False)
         if dup.any():
             warnings.warn(f"duplicate run_ids: {sorted(df.loc[dup, 'run_id'].unique())}")
-        df = df.sort_values(["setting", "job_id", "finished_at"]).reset_index(drop=True)
+        df = df.sort_values(["setting", "job_id", "finished_at"])
+        # the same run on two clusters (watchdog fallback): keep the first finished copy
+        df = df.drop_duplicates("run_id", keep="first").reset_index(drop=True)
     return df
 
 

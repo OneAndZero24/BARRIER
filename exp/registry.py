@@ -9,6 +9,7 @@ import argparse
 import copy
 import fnmatch
 import json
+import os
 import re
 import sys
 from dataclasses import asdict, dataclass, field
@@ -162,6 +163,17 @@ def _variant_overrides(plan: dict, scfg: dict, variant: str | None) -> dict:
                       scfg.get("variant_overrides", {}).get(variant, {}))
 
 
+def _cluster_for(plan: dict, job_id: str, default: str) -> str:
+    """plan `cluster_overrides`: first {glob, cluster} whose glob matches job_id wins (not part of the config hash)."""
+    import fnmatch
+    if os.environ.get("BARRIER_IGNORE_CLUSTER_OVERRIDES") == "1":   # watchdog fallback: run them where the setting lives
+        return default
+    for o in plan.get("cluster_overrides") or []:
+        if fnmatch.fnmatchcase(job_id, o["glob"]):
+            return o["cluster"]
+    return default
+
+
 def _make_job(plan: dict, *, job_id: str, setting: str, method: str, variant: str, seed: int,
               kind: str, row: str | None, priority: str, ring: str | None, stages: list[str],
               overrides: dict, cost_override: Any, eval_shards: int | None, depends_on: list[str],
@@ -178,7 +190,7 @@ def _make_job(plan: dict, *, job_id: str, setting: str, method: str, variant: st
         job_id=job_id, setting=setting, method=method, variant=variant, seed=int(seed), kind=kind,
         row=row, ring=ring, priority=priority,
         cost_gpu_h=_cost(scfg, stages, cost_override),
-        cluster=scfg.get("cluster", "athena"),
+        cluster=_cluster_for(plan, job_id, scfg.get("cluster", "athena")),
         entrypoint=ep, stages=tuple(stages), config=overrides,
         base_config=scfg.get("base_config"),
         eval_shards=int(eval_shards if eval_shards is not None else scfg.get("eval_shards", 1)) if "eval" in stages else 0,

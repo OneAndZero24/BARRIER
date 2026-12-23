@@ -48,3 +48,7 @@ export BARRIER_DDPM_CKPT="${BARRIER_DDPM_CKPT:-$BARRIER_ROOT/DDPM.pth}"
 mkdir -p "$PIP_CACHE_DIR" "$HF_HOME" "$TORCH_HOME" "$TMPDIR" "$WANDB_DIR" "$TRITON_CACHE_DIR" "$MPLCONFIGDIR" "$CLIP_CACHE_DIR"
 
 export PYTHONPATH="$BARRIER_ROOT:$BARRIER_ROOT/DDPM${PYTHONPATH:+:$PYTHONPATH}"
+
+# classification setting (settings/cls): CIFAR root and the once-trained base ResNet-18
+export BARRIER_CLS_DATA="${BARRIER_CLS_DATA:-$SCRATCH/assets/ddpm/data}"
+export BARRIER_CLS_BASE_CKPT="${BARRIER_CLS_BASE_CKPT:-$SCRATCH/assets/cls/resnet18_cifar100_base.pth}"
