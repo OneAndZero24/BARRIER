@@ -8,7 +8,12 @@ Slurm accepts submissions only from login nodes. Each tick it
      terminal but some are BLOCKED, it selects from the finished points with --allow-incomplete
      and records an ALERT);
   3. runs exp/launch.py for every open group (idempotent: missing stages, one retry, gates);
-  4. writes status / alerts / a results snapshot under $SCRATCH/barrier/watchdog/.
+  4. keeps the cluster's immediate-start QOS slot busy (``now_slot``: moves the longest eligible
+     pending job there; Helios "now" = 1 job, <= 12 h);
+  5. deletes everything but logs/results of finished runs that nothing downstream needs any more
+     (``prune``: sample images, checkpoints, masks, feature caches);
+  6. writes status / alerts / a results snapshot under $SCRATCH/barrier/watchdog/ and copies the
+     small result files (json/yaml/csv/parquet/logs, no images, no checkpoints) to ``backup``.
 
     python -m exp.watchdog --cluster helios [--once] [--dry-run]
 
@@ -104,6 +109,110 @@ def grid_status(cluster: str) -> dict[str, list[str]]:
     return out
 
 
+PRUNED = "PRUNED"
+# what a finished run keeps: logs + results (+ the sbatch scripts). Everything else (sample images,
+# checkpoints, masks, feature caches) is deleted once nothing downstream needs it.
+KEEP_EXT = (".json", ".jsonl", ".yaml", ".yml", ".csv", ".parquet", ".txt", ".out", ".err", ".log", ".done",
+            ".DONE", ".retries", ".md", ".sbatch")
+KEEP_NAMES = ("BLOCKED", PRUNED)
+BACKUP_INCLUDE = tuple(e for e in KEEP_EXT if e != ".sbatch")
+
+
+def _keep(f: Path) -> bool:
+    return f.suffix in KEEP_EXT or f.name in KEEP_NAMES
+
+
+def prune_run(rdir: Path) -> tuple[int, int]:
+    """Delete everything but logs/results in one finished run dir; returns (files, bytes) removed."""
+    n = size = 0
+    for f in sorted(Path(rdir).rglob("*")):
+        if (f.is_file() or f.is_symlink()) and not _keep(f):
+            try:
+                size += f.lstat().st_size
+            except OSError:
+                pass
+            f.unlink()
+            n += 1
+    for d in sorted((d for d in Path(rdir).rglob("*") if d.is_dir()), key=lambda d: -len(d.parts)):
+        try:
+            d.rmdir()  # only empty dirs
+        except OSError:
+            pass
+    (Path(rdir) / PRUNED).write_text(f"{now()} {n} files, {size / 2**30:.2f} GiB deleted "
+                                     f"(logs/results kept; exp/watchdog.py)\n")
+    return n, size
+
+
+def prunable(jobs, root: str, is_complete) -> list:
+    """Finished runs whose bulky files nothing needs any more (see Watchdog.cleanup)."""
+    from exp import runs
+    rd = {j.job_id: runs.run_dir(root, j.setting, j.job_id, j.config_hash) for j in jobs}
+    done = {j.job_id: rd[j.job_id].is_dir() and is_complete(rd[j.job_id], j.config_hash) for j in jobs}
+    dependents: dict[str, list[str]] = {}
+    for j in jobs:
+        for d in j.depends_on:
+            dependents.setdefault(d, []).append(j.job_id)
+    gated_settings = {j.setting for j in jobs if j.gate}
+    out = []
+    for j in jobs:
+        kind = j.resolved["job"]["kind"]
+        if not done[j.job_id] or (rd[j.job_id] / PRUNED).exists() or kind == "analysis":
+            continue
+        if not all(done.get(d, False) for d in dependents.get(j.job_id, [])):
+            continue  # an attack / neighbour / analysis / reusing main row still needs it
+        if kind == "grid" and j.setting in gated_settings:
+            continue  # seed-0 main rows reuse the selected grid point's checkpoint after selection
+        if kind == "ref" and not all(done[k.job_id] for k in jobs if k.setting == j.setting):
+            continue  # paired metrics of every eval of the setting read the base images
+        out.append(j)
+    return out
+
+
+def _hours(t: str) -> float:
+    d = 0
+    if "-" in t:
+        a, t = t.split("-", 1)
+        d = int(a)
+    p = [int(x) for x in t.split(":")]
+    while len(p) < 3:
+        p = [0] + p
+    return d * 24 + p[0] + p[1] / 60 + p[2] / 3600
+
+
+def _mem_mb(m: str) -> float:
+    m = m.strip().upper()
+    mult = {"K": 1 / 1024, "M": 1, "G": 1024, "T": 1024 * 1024}
+    return float(m[:-1]) * mult[m[-1]] if m and m[-1] in mult else float(m or 0)
+
+
+def pick_now_candidate(squeue_out: str, ns: dict) -> tuple[str, str, bool] | None:
+    """From ``squeue -o %i|%j|%l|%m|%C|%r|%Q|%q`` lines: (task id, name, needs mem lowering) of the
+    eligible pending job with the longest limit (then highest priority) that fits the QOS."""
+    qos = ns.get("qos", "now")
+    best = None
+    for ln in squeue_out.splitlines():
+        parts = ln.strip().split("|")
+        if len(parts) != 8:
+            continue
+        jid, name, lim, mem, cpus, reason, prio, q = parts
+        if q == qos or reason not in ("Priority", "Resources") or not name.startswith("bx."):
+            continue
+        if name.split(".")[1] not in ns.get("settings", ["sd", "ddpm", "cls"]):
+            continue
+        try:
+            h, mb, c, pr = _hours(lim), _mem_mb(mem), int(cpus), int(prio)
+        except (ValueError, KeyError, IndexError):
+            continue
+        if h > float(ns.get("max_time_h", 12)) or c > int(ns.get("max_cpus", 72)):
+            continue
+        m = re.match(r"^(\d+)_\[(\d+)", jid)
+        tid = f"{m.group(1)}_{m.group(2)}" if m else jid
+        key = (h, pr)
+        if best is None or key > best[0]:
+            best = (key, tid, name, mb > float(ns.get("mem_mb", 120000)))
+    return None if best is None else best[1:]
+
+
 def gated_jobs(cluster: str) -> list[str]:
     from exp.registry import expand, load_plan
     return [j.job_id for j in expand(load_plan()) if j.cluster == cluster and j.gate]
@@ -179,6 +288,68 @@ class Watchdog:
             if rc != 0:
                 self.log("\n".join(out.splitlines()[-15:]))
 
+    # -- immediate-start QOS slot
+    def fill_now_slot(self) -> None:
+        ns = self.cfg.get("now_slot")
+        if not ns:
+            return
+        user, qos = os.environ.get("USER", ""), ns.get("qos", "now")
+        rc, out = run(["squeue", "-u", user, "-h", "-q", qos, "-o", "%i"])
+        if rc != 0 or out.strip():
+            return  # slot taken (running or starting)
+        rc, out = run(["squeue", "-u", user, "-h", "-t", "PD", "-o", "%i|%j|%l|%m|%C|%r|%Q|%q"])
+        cand = pick_now_candidate(out, ns) if rc == 0 else None
+        if not cand:
+            return
+        tid, name, lower_mem = cand
+        cmd = ["scontrol", "update", f"JobId={tid}", f"QOS={qos}"]
+        if lower_mem:
+            cmd.append(f"MinMemoryNode={int(ns.get('mem_mb', 120000))}")
+        if self.dry:
+            self.log(f"now slot: would move {tid} {name}")
+            return
+        rc, o = run(cmd)
+        self.log(f"now slot: {tid} {name} -> qos {qos} rc={rc} {o.strip()[:200]}", alert=(rc != 0))
+
+    # -- disk hygiene
+    def cleanup(self) -> None:
+        """Delete everything but logs/results of finished runs nothing downstream needs (``prune``).
+
+        A run is pruned when it is merged, every job that depends on it is merged on this cluster,
+        no DDPM main row still awaits grid selection (grid runs), and -- for base refs -- every job
+        of the setting is merged. Analysis runs are never touched."""
+        if not self.cfg.get("prune"):
+            return
+        from exp import runs
+        from exp.launch import load_cluster, resolve_results_root
+        from exp.registry import expand, load_plan
+        root = resolve_results_root(load_cluster(self.cluster), None)
+        todo = prunable(expand(load_plan()), root, runs.is_complete)
+        tot_n = tot_b = 0
+        for j in todo:
+            if self.dry:
+                self.log(f"would prune {j.job_id}")
+                continue
+            n, b = prune_run(runs.run_dir(root, j.setting, j.job_id, j.config_hash))
+            tot_n, tot_b = tot_n + n, tot_b + b
+        if todo and not self.dry:
+            self.log(f"pruned {len(todo)} finished runs: {tot_n} files, {tot_b / 2**30:.1f} GiB")
+
+    def backup(self) -> None:
+        dest = self.cfg.get("backup")
+        if not dest or self.dry:
+            return
+        from exp.launch import load_cluster, resolve_results_root
+        root = resolve_results_root(load_cluster(self.cluster), None)
+        dest = Path(_x(dest)) / self.cluster
+        dest.mkdir(parents=True, exist_ok=True)
+        inc = ["--include=*/"] + [f"--include=*{e}" for e in BACKUP_INCLUDE] + ["--exclude=*"]
+        for src, sub in ((root, "results"), (str(self.home), "watchdog")):
+            rc, o = run(["rsync", "-a", "--prune-empty-dirs", "--max-size=50m", *inc, f"{src}/", f"{dest / sub}/"],
+                        timeout=1800)
+            if rc != 0:
+                self.log(f"backup {sub} rc={rc}: {o.strip().splitlines()[-1] if o.strip() else ''}", alert=True)
+
     # -- reporting
     def report(self) -> None:
         rc, out = run([self.py, "exp/status.py", "--cluster", self.cluster, "--only-cluster", "--jobs"])
@@ -199,7 +370,8 @@ class Watchdog:
 
     def tick(self) -> None:
         self.log(f"tick ({self.cluster})")
-        for step in (self.maybe_select_grid, self.launch_groups, self.report):
+        for step in (self.maybe_select_grid, self.launch_groups, self.fill_now_slot, self.cleanup,
+                     self.report, self.backup):
             try:
                 step()
             except Exception as e:  # keep the loop alive; surface it

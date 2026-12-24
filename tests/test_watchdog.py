@@ -76,3 +76,60 @@ def test_legacy_diagnostics_never_launched():
             for i in legacy:
                 assert not (any(fnmatch.fnmatch(i, o) for o in g["only"])
                             and not any(fnmatch.fnmatch(i, x) for x in g.get("exclude") or [])), (cl, g["name"], i)
+
+
+# ---------------------------------------------------------------- prune / now slot
+def _fake_job(job_id, setting="sd", kind="main", deps=(), gate=""):
+    from types import SimpleNamespace
+    return SimpleNamespace(job_id=job_id, setting=setting, config_hash="h" + job_id.replace(".", ""),
+                           depends_on=tuple(deps), gate=gate, resolved={"job": {"kind": kind}})
+
+
+def test_prune_run_keeps_logs_and_results(tmp_path):
+    from exp.watchdog import prune_run, PRUNED
+    r = tmp_path / "run"
+    for rel in ["summary.json", "metrics.jsonl", "config.resolved.yaml", "logs/eval-1.out", "stages/merge.done",
+                "slurm/eval.sbatch", "eval_shards/0.json", "gen/coco/000.png", "fid_parts/1.png",
+                "ckpt/model.safetensors", "ckpts/unet.pth", "parts/0.npz", "saliency_mask.pt"]:
+        (r / rel).parent.mkdir(parents=True, exist_ok=True)
+        (r / rel).write_text("x")
+    n, _ = prune_run(r)
+    left = sorted(str(p.relative_to(r)) for p in r.rglob("*") if p.is_file())
+    assert n == 6
+    assert left == sorted(["summary.json", "metrics.jsonl", "config.resolved.yaml", "logs/eval-1.out",
+                           "stages/merge.done", "slurm/eval.sbatch", "eval_shards/0.json", PRUNED])
+    assert not (r / "gen").exists() and not (r / "ckpt").exists()
+
+
+def test_prunable_respects_dependents_gates_refs(tmp_path):
+    from exp.watchdog import prunable
+    jobs = [_fake_job("sd.esdu.B.s0"), _fake_job("sd.esdu.B.s0.attack", kind="attack", deps=["sd.esdu.B.s0"]),
+            _fake_job("sd.salun.B.s0"), _fake_job("sd.base.ref.s0", kind="ref"),
+            _fake_job("ddpm.rl.B.grid-x.s0", setting="ddpm", kind="grid"),
+            _fake_job("ddpm.rl.B.s0", setting="ddpm", gate="awaiting grid selection"),
+            _fake_job("ddpm.drift.analysis.s0", setting="ddpm", kind="analysis")]
+    complete = {"sd.esdu.B.s0", "sd.salun.B.s0", "sd.base.ref.s0", "ddpm.rl.B.grid-x.s0", "ddpm.drift.analysis.s0"}
+    for j in jobs:
+        (tmp_path / j.setting / j.job_id / j.config_hash).mkdir(parents=True)
+    is_c = lambda rdir, h: rdir.parent.name in complete
+    got = {j.job_id for j in prunable(jobs, str(tmp_path), is_c)}
+    # esdu waits for its attack, ref waits for every sd job, grid waits for selection, analysis never
+    assert got == {"sd.salun.B.s0"}
+    complete |= {"sd.esdu.B.s0.attack"}
+    got = {j.job_id for j in prunable(jobs, str(tmp_path), is_c)}
+    assert got == {"sd.salun.B.s0", "sd.esdu.B.s0", "sd.esdu.B.s0.attack", "sd.base.ref.s0"}
+
+
+def test_pick_now_candidate():
+    from exp.watchdog import pick_now_candidate
+    ns = {"qos": "now", "max_time_h": 12, "mem_mb": 120000, "max_cpus": 72, "settings": ["sd", "ddpm"]}
+    out = "\n".join([
+        "100_[0-7]|bx.sd.esdu.B.s0.eval|10:00:00|160G|16|Priority|10300|normal",
+        "101|bx.ddpm.rl.B.s0.train|2:00:00|80G|16|Priority|10900|normal",
+        "102|bx.flux.esd.B.s0.train|1-00:00:00|240G|16|Priority|11000|normal",
+        "103_[0-7]|bx.sd.salun.B.s0.eval|10:00:00|160G|16|Dependency|10500|normal",
+        "104|bx.sd.strong.B.s0.eval|10:00:00|160G|16|Priority|10400|normal",
+    ])
+    assert pick_now_candidate(out, ns) == ("104", "bx.sd.strong.B.s0.eval", True)
+    assert pick_now_candidate(out.replace("10400", "10000"), ns) == ("100_0", "bx.sd.esdu.B.s0.eval", True)
+    assert pick_now_candidate("", ns) is None

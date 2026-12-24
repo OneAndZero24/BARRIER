@@ -7,9 +7,13 @@ defaults:
   ring: R7            # everything; per-ring --nice keeps earlier rings first among our jobs
   max_queued: 600
   collect: true
+  prune: true          # finished runs keep only logs + results once nothing downstream needs them (D36)
+  backup: "$PLG_GROUPS_STORAGE/plggtriplane/plgmiksa/barrier-backup"   # small result files only
 
 helios:
   select_grid: true
+  # QOS "now": 1 job/user, <= 12 h, 1 GPU, 72 CPUs, 122400M; starts immediately. Flux needs 240G: not eligible.
+  now_slot: {qos: now, max_time_h: 12, mem_mb: 120000, max_cpus: 72, settings: [sd, ddpm, cls]}
   groups:
     - name: ddpm+flux
       only: ["ddpm.*", "flux.*"]          # both smokes passed (2026-12-23)
