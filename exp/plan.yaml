@@ -61,7 +61,7 @@ settings:
       merge: "python -m settings.ddpm.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
     cost_gpu_h: {train: 1.0, eval: 10.0, merge: 0.5}   # FID 45k = 5000/class (DECISIONS D1)
     eval_shards: 9               # one FID class (+ ~1 classifier class) per shard
-    time: {train: "06:00:00", eval: "16:00:00", merge: "04:00:00"}
+    time: {train: "02:00:00", eval: "03:00:00", merge: "01:00:00"}   # measured Helios: train <=0.2h, eval shard <=0.9h, merge <=0.6h
     table_tags: [main_preservation, overhead]
     overrides:
       data: {dataset: cifar10, forget_label: 0}
@@ -103,7 +103,7 @@ settings:
       merge: "python -m settings.sd.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
     cost_gpu_h: {train: 2.0, eval: 13.0, merge: 0.5}   # COCO 30K + I2P 4703 + nsfw95 (D3); LMS-100 fp32 as the old code
     eval_shards: 8
-    time: {train: "12:00:00", eval: "04:00:00", merge: "02:00:00"}
+    time: {train: "08:00:00", eval: "04:00:00", merge: "01:00:00"}
     table_tags: [main_preservation, i2p_sd_rows, overhead]
     overrides:
       # ddim_steps is read as the LMS step count (old SD eval code used LMSDiscreteScheduler, 100 steps, fp32)
@@ -157,7 +157,7 @@ settings:
       merge: "python -m settings.flux.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
     cost_gpu_h: {train: 6.0, eval: 5.0, merge: 0.5}    # eval: I2P 4703 + COCO 10K + nsfw95, bf16 28 steps (old Flux eval)
     eval_shards: 8
-    time: {train: "24:00:00", eval: "03:00:00", merge: "02:00:00"}
+    time: {train: "24:00:00", eval: "02:30:00", merge: "00:30:00"}   # measured Helios: train <=14.8h, eval shard <=1.2h
     table_tags: [main_preservation, i2p_flux_rows, overhead]
     overrides:
       eval: {coco_n: 10000, i2p_n: 4703, steps: 28, guidance: 3.5, eval_seed: 42, nudenet_threshold: 0.6}
