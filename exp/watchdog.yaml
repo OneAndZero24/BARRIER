@@ -27,12 +27,12 @@ helios:
       only: ["cls.*"]
       exclude: ["*legacy*"]
       gate: {log: "$SCRATCH/jobs/logs/cls-base-train-28615382.out", pass_re: "^CLS SMOKE B OK", fail_re: "FAILED"}
-    # Fallback (D31): if Athena has not run SD seed 2 by Jan 2, Helios runs it too (collect keeps one copy).
+    # Fallback (D31): if Athena has not run SD seed 2 by Jan 5, Helios runs it too (clusters cannot see each other: D36) (collect keeps one copy).
     - name: sd-s2-fallback
       only: ["sd.*.s2"]
       exclude: ["*legacy*"]
       env: {BARRIER_IGNORE_CLUSTER_OVERRIDES: "1"}
-      gate: {not_before: "2027-01-02", marker: "$SCRATCH/barrier/watchdog/gates/sd_helios.PASS",
+      gate: {not_before: "2027-01-05", marker: "$SCRATCH/barrier/watchdog/gates/sd_helios.PASS",
              fail_marker: "$SCRATCH/barrier/watchdog/gates/sd_helios.FAIL"}
     # attack jobs need the attacks env (UD/CCE deps): open once it is built and smoke-tested on this cluster
     - name: attacks
