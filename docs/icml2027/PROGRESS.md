@@ -1,6 +1,6 @@
 # PROGRESS — status board
 
-_Last update: 2026-12-23 15:15 CET_
+_Last update: 2026-12-24 12:00 CET_
 
 | Ring | Status | Notes |
 |---|---|---|
@@ -17,6 +17,12 @@ _Last update: 2026-12-23 15:15 CET_
 
 ## Capacity (D25)
 Athena plgrid-gpu-a100: no start before **Dec 27**. Only plgrid-now (1 h, 1 job). Helios opens Dec 23 ~02:20 (184 nodes). DDPM + SD move to Helios for R1–R3 once their aarch64 envs pass smoke equivalence.
+
+## Status (2026-12-24 12:00)
+- Used: ~205 GPU-h (Helios 99, Athena 106). Projected total from measured runtimes: ~2,330 GPU-h (plan said 1,477; SD eval is ~4x the estimate: ~7.5 h per shard on A100). Grants: Helios ~10k, Athena ~19.8k.
+- Throughput: Helios ~5 concurrent jobs (~100-120 GPU-h/day), Athena bursts (~70/day). Projection: all rings done ~Jan 5-8 at this rate; seed 0 + grids earlier.
+- Fixed today: time limits from measurements (D33), legacy diagnostics dropped (D34), SD eval 10 h + cls superclass name (D35). cls base job resubmitted (28615382).
+- Everything is submitted except what waits automatically: 27 DDPM main rows (grid selection), 6 SD jobs (base ref), cls rows (cls smoke).
 
 ## Unattended (2026-12-23 15:15)
 - All gates open except cls (its smoke job 28570722 is estimated to start Dec 26; the watchdog opens cls when the log says `CLS SMOKE B OK`).
