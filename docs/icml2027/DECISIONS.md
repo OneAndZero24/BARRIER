@@ -125,3 +125,6 @@ The first limits were guesses (DDPM eval 16 h per shard), so the Helios queue re
 
 ## D34 — Legacy diagnostics not launched (2026-12-24)
 ddpm.repro_legacy.B.s0 and sd.*.attack_legacy (paper-era eval / dataset handling, never in a table) are excluded from every watchdog group and their queued jobs cancelled, so the queue holds only table, ablation and analysis jobs. They stay in the plan and can be launched by hand if a repro row needs explaining at the R1 gate.
+
+## D35 — SD eval limit 10 h; CIFAR-100 superclass name fix (2026-12-24)
+SD eval shards need ~7.5 h on an A100 (Athena: 588 I2P + 3,750 COCO images at ~6 s/img, LMS-100 fp32); the 4 h limit timed them out. Limit raised to 10 h in the plan and in place on all pending SD eval jobs (raising works while pending); the running 4 h shards were cancelled and resubmitted (generation resumes from saved images). cls: eval/cls/cifar100_superclasses.json said `computer_keyboard` where the CIFAR-100 meta says `keyboard`; verify_superclass_map rejected it (cls base job failed after 9 s, nothing else ran). Fixed and checked against the real meta (order and all 20 sets match).

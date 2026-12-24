@@ -103,7 +103,7 @@ settings:
       merge: "python -m settings.sd.eval --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
     cost_gpu_h: {train: 2.0, eval: 13.0, merge: 0.5}   # COCO 30K + I2P 4703 + nsfw95 (D3); LMS-100 fp32 as the old code
     eval_shards: 8
-    time: {train: "08:00:00", eval: "04:00:00", merge: "01:00:00"}
+    time: {train: "08:00:00", eval: "10:00:00", merge: "01:00:00"}   # measured Athena A100: eval shard ~7.5h (588 I2P + 3750 COCO, ~6 s/img)
     table_tags: [main_preservation, i2p_sd_rows, overhead]
     overrides:
       # ddim_steps is read as the LMS step count (old SD eval code used LMSDiscreteScheduler, 100 steps, fp32)
