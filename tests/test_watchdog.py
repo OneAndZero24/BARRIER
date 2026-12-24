@@ -112,12 +112,25 @@ def test_prunable_respects_dependents_gates_refs(tmp_path):
     for j in jobs:
         (tmp_path / j.setting / j.job_id / j.config_hash).mkdir(parents=True)
     is_c = lambda rdir, h: rdir.parent.name in complete
-    got = {j.job_id for j in prunable(jobs, str(tmp_path), is_c)}
-    # esdu waits for its attack, ref waits for every sd job, grid waits for selection, analysis never
-    assert got == {"sd.salun.B.s0"}
+    got = {j.job_id: full for j, full in prunable(jobs, str(tmp_path), is_c)}
+    # esdu + grid keep their checkpoints (attack pending / selection pending): samples only;
+    # ref waits for every sd job; analysis never
+    assert got == {"sd.salun.B.s0": True, "sd.esdu.B.s0": False, "ddpm.rl.B.grid-x.s0": False}
     complete |= {"sd.esdu.B.s0.attack"}
-    got = {j.job_id for j in prunable(jobs, str(tmp_path), is_c)}
-    assert got == {"sd.salun.B.s0", "sd.esdu.B.s0", "sd.esdu.B.s0.attack", "sd.base.ref.s0"}
+    got = {j.job_id: full for j, full in prunable(jobs, str(tmp_path), is_c)}
+    assert got == {"sd.salun.B.s0": True, "sd.esdu.B.s0": True, "sd.esdu.B.s0.attack": True,
+                   "sd.base.ref.s0": True, "ddpm.rl.B.grid-x.s0": False}
+
+
+def test_prune_samples_only_keeps_checkpoint(tmp_path):
+    from exp.watchdog import prune_run, SAMPLES_PRUNED
+    r = tmp_path / "run"
+    for rel in ["summary.json", "gen/a.png", "class_samples/b.png", "parts/0.npz", "ckpts/unet.pth", "mask.pt"]:
+        (r / rel).parent.mkdir(parents=True, exist_ok=True)
+        (r / rel).write_text("x")
+    assert prune_run(r, full=False)[0] == 3
+    assert sorted(str(p.relative_to(r)) for p in r.rglob("*") if p.is_file()) == \
+        sorted(["summary.json", "ckpts/unet.pth", "mask.pt", SAMPLES_PRUNED])
 
 
 def test_pick_now_candidate():

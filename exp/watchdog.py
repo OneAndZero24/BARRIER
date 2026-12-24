@@ -110,11 +110,13 @@ def grid_status(cluster: str) -> dict[str, list[str]]:
 
 
 PRUNED = "PRUNED"
+SAMPLES_PRUNED = "SAMPLES_PRUNED"
+IMG_EXT = (".png", ".jpg", ".jpeg", ".webp")
 # what a finished run keeps: logs + results (+ the sbatch scripts). Everything else (sample images,
 # checkpoints, masks, feature caches) is deleted once nothing downstream needs it.
 KEEP_EXT = (".json", ".jsonl", ".yaml", ".yml", ".csv", ".parquet", ".txt", ".out", ".err", ".log", ".done",
             ".DONE", ".retries", ".md", ".sbatch")
-KEEP_NAMES = ("BLOCKED", PRUNED)
+KEEP_NAMES = ("BLOCKED", PRUNED, SAMPLES_PRUNED)
 BACKUP_INCLUDE = tuple(e for e in KEEP_EXT if e != ".sbatch")
 
 
@@ -122,11 +124,18 @@ def _keep(f: Path) -> bool:
     return f.suffix in KEEP_EXT or f.name in KEEP_NAMES
 
 
-def prune_run(rdir: Path) -> tuple[int, int]:
-    """Delete everything but logs/results in one finished run dir; returns (files, bytes) removed."""
+def _is_sample(f: Path, rdir: Path) -> bool:
+    """Sample images and per-shard eval feature parts: needed only until the run's own merge."""
+    return f.suffix.lower() in IMG_EXT or f.relative_to(rdir).parts[0] in ("parts", "fid_parts")
+
+
+def prune_run(rdir: Path, full: bool = True) -> tuple[int, int]:
+    """Delete everything but logs/results (full) or only the samples (full=False) in one finished run
+    dir; returns (files, bytes) removed."""
+    rdir = Path(rdir)
     n = size = 0
-    for f in sorted(Path(rdir).rglob("*")):
-        if (f.is_file() or f.is_symlink()) and not _keep(f):
+    for f in sorted(rdir.rglob("*")):
+        if (f.is_file() or f.is_symlink()) and not _keep(f) and (full or _is_sample(f, rdir)):
             try:
                 size += f.lstat().st_size
             except OSError:
@@ -138,13 +147,15 @@ def prune_run(rdir: Path) -> tuple[int, int]:
             d.rmdir()  # only empty dirs
         except OSError:
             pass
-    (Path(rdir) / PRUNED).write_text(f"{now()} {n} files, {size / 2**30:.2f} GiB deleted "
-                                     f"(logs/results kept; exp/watchdog.py)\n")
+    (rdir / (PRUNED if full else SAMPLES_PRUNED)).write_text(
+        f"{now()} {n} files, {size / 2**30:.2f} GiB deleted ({'logs/results kept' if full else 'samples'}; "
+        f"exp/watchdog.py)\n")
     return n, size
 
 
 def prunable(jobs, root: str, is_complete) -> list:
-    """Finished runs whose bulky files nothing needs any more (see Watchdog.cleanup)."""
+    """[(job, full)] of finished runs to prune (see Watchdog.cleanup): full=True when nothing downstream
+    needs the run any more, full=False when only its samples can go (checkpoint still needed)."""
     from exp import runs
     rd = {j.job_id: runs.run_dir(root, j.setting, j.job_id, j.config_hash) for j in jobs}
     done = {j.job_id: rd[j.job_id].is_dir() and is_complete(rd[j.job_id], j.config_hash) for j in jobs}
@@ -158,13 +169,15 @@ def prunable(jobs, root: str, is_complete) -> list:
         kind = j.resolved["job"]["kind"]
         if not done[j.job_id] or (rd[j.job_id] / PRUNED).exists() or kind == "analysis":
             continue
-        if not all(done.get(d, False) for d in dependents.get(j.job_id, [])):
-            continue  # an attack / neighbour / analysis / reusing main row still needs it
-        if kind == "grid" and j.setting in gated_settings:
-            continue  # seed-0 main rows reuse the selected grid point's checkpoint after selection
-        if kind == "ref" and not all(done[k.job_id] for k in jobs if k.setting == j.setting):
-            continue  # paired metrics of every eval of the setting read the base images
-        out.append(j)
+        if kind == "ref":
+            # paired metrics of every eval of the setting read the base images
+            if all(done[k.job_id] for k in jobs if k.setting == j.setting):
+                out.append((j, True))
+            continue
+        full = (all(done.get(d, False) for d in dependents.get(j.job_id, []))   # attack/neighbour/analysis
+                and not (kind == "grid" and j.setting in gated_settings))     # seed-0 rows reuse grid ckpts
+        if full or not (rd[j.job_id] / SAMPLES_PRUNED).exists():
+            out.append((j, full))
     return out
 
 
@@ -315,9 +328,10 @@ class Watchdog:
     def cleanup(self) -> None:
         """Delete everything but logs/results of finished runs nothing downstream needs (``prune``).
 
-        A run is pruned when it is merged, every job that depends on it is merged on this cluster,
-        no DDPM main row still awaits grid selection (grid runs), and -- for base refs -- every job
-        of the setting is merged. Analysis runs are never touched."""
+        Samples (images, eval feature parts) go as soon as a run is merged. The rest (checkpoints,
+        masks, caches) goes when every job that depends on the run is merged on this cluster and no
+        DDPM main row still awaits grid selection (grid runs). Base refs go only when every job of
+        the setting is merged (paired metrics read their images). Analysis runs are never touched."""
         if not self.cfg.get("prune"):
             return
         from exp import runs
@@ -326,11 +340,11 @@ class Watchdog:
         root = resolve_results_root(load_cluster(self.cluster), None)
         todo = prunable(expand(load_plan()), root, runs.is_complete)
         tot_n = tot_b = 0
-        for j in todo:
+        for j, full in todo:
             if self.dry:
-                self.log(f"would prune {j.job_id}")
+                self.log(f"would prune {'all' if full else 'samples of'} {j.job_id}")
                 continue
-            n, b = prune_run(runs.run_dir(root, j.setting, j.job_id, j.config_hash))
+            n, b = prune_run(runs.run_dir(root, j.setting, j.job_id, j.config_hash), full=full)
             tot_n, tot_b = tot_n + n, tot_b + b
         if todo and not self.dry:
             self.log(f"pruned {len(todo)} finished runs: {tot_n} files, {tot_b / 2**30:.1f} GiB")
