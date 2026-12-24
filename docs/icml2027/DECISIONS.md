@@ -122,3 +122,6 @@ Accepted limitations:
 
 ## D33 — Slurm time limits from measured Helios runtimes (2026-12-24)
 The first limits were guesses (DDPM eval 16 h per shard), so the Helios queue reserved 7,454 GPU-h while 100.6 GPU-h had actually been used. Measured maxima: DDPM train 0.18 h, eval shard 0.87 h, merge 0.6 h; Flux train 14.8 h, eval shard 1.2 h. New limits are about 2-3x those maxima (DDPM 2/3/1 h, SD train 8 h and merge 1 h, Flux eval 2.5 h and merge 0.5 h); SD eval keeps 4 h until a full shard has been timed. Pending jobs were lowered in place with scontrol (326 jobs); reservation now 2,960 GPU-h. Billing is on elapsed time; the projected real cost of the queue is ~800-900 GPU-h. Limits are not hashed (0 config-hash changes).
+
+## D34 — Legacy diagnostics not launched (2026-12-24)
+ddpm.repro_legacy.B.s0 and sd.*.attack_legacy (paper-era eval / dataset handling, never in a table) are excluded from every watchdog group and their queued jobs cancelled, so the queue holds only table, ablation and analysis jobs. They stay in the plan and can be launched by hand if a repro row needs explaining at the R1 gate.

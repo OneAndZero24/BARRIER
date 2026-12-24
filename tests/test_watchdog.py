@@ -53,7 +53,8 @@ def test_attack_jobs_only_in_attack_groups():
     from exp.registry import expand, load_plan
     from exp.watchdog import load_cfg
     ids = [j.job_id for j in expand(load_plan())]
-    attack = {j.job_id for j in expand(load_plan()) if j.resolved["job"]["kind"] == "attack"}
+    attack = {j.job_id for j in expand(load_plan()) if j.resolved["job"]["kind"] == "attack"
+              and "legacy" not in j.job_id}
     for cl in ("helios", "athena"):
         for g in load_cfg(cl)["groups"]:
             hit = {i for i in ids if any(fnmatch.fnmatch(i, o) for o in g["only"])
@@ -62,3 +63,16 @@ def test_attack_jobs_only_in_attack_groups():
                 assert attack <= hit and not (hit - attack), (cl, hit - attack)
             else:
                 assert not (hit & attack), (cl, g["name"], hit & attack)
+
+
+def test_legacy_diagnostics_never_launched():
+    import fnmatch
+    from exp.registry import expand, load_plan
+    from exp.watchdog import load_cfg
+    legacy = [j.job_id for j in expand(load_plan()) if "legacy" in j.job_id]
+    assert legacy
+    for cl in ("helios", "athena"):
+        for g in load_cfg(cl)["groups"]:
+            for i in legacy:
+                assert not (any(fnmatch.fnmatch(i, o) for o in g["only"])
+                            and not any(fnmatch.fnmatch(i, x) for x in g.get("exclude") or [])), (cl, g["name"], i)
