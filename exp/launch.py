@@ -137,8 +137,14 @@ def array_spec(idx: list[int]) -> str:
 
 
 def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir: str,
-                  dependency: list[str] | None = None, array: list[int] | None = None) -> str:
-    """Render one stage's sbatch script (as text)."""
+                  dependency: list[str] | None = None, array: list[int] | None = None,
+                  keep_samples: bool = False) -> str:
+    """Render one stage's sbatch script (as text).
+
+    Merge jobs clean up after themselves: after a successful finalize the run's samples (images,
+    eval feature parts, FID link folders) are deleted (exp/cleanup.py), unless ``keep_samples``
+    (base refs whose images other jobs read). Merges also skip the per-ring nice, so they run
+    ahead of our own train/eval jobs and unmerged sample folders do not pile up."""
     account = cfg.get("account") or "TODO_SET_ACCOUNT_IN_exp/clusters.yaml"
     log = f"{run_dir}/logs/{stage}-%A_%a.out" if stage == "eval" else f"{run_dir}/logs/{stage}-%j.out"
     hdr = [
@@ -153,7 +159,7 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
         f"#SBATCH --output={log}",
     ]
     nice = int(cfg.get("nice_per_ring") or 0) * (int(job.ring.lstrip("R")) - 1)
-    if nice > 0:
+    if nice > 0 and stage != "merge":
         hdr.append(f"#SBATCH --nice={nice}")   # earlier rings first among our own jobs
     if cfg.get("qos"):
         hdr.append(f"#SBATCH --qos={cfg['qos']}")
@@ -223,6 +229,9 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
     ]
     if stage == "merge":
         body.append('python -m exp.runs finalize --run-dir "$RUN_DIR" --config-hash "$CONFIG_HASH"')
+        if not keep_samples:
+            body.append('python -m exp.cleanup --run-dir "$RUN_DIR" --samples '
+                        '|| echo "[barrier] warning: sample cleanup failed" >&2')
     else:
         body.append('python -m exp.runs mark --run-dir "$RUN_DIR" --stage "$STAGE_ID" --config-hash "$CONFIG_HASH"')
     body.append('echo "[barrier] $BARRIER_JOB_ID $STAGE_ID ok"')
@@ -334,7 +343,8 @@ class Launcher:
             for s in stages:
                 dep = prev + [d for d in (eval_deps or []) if d not in prev] if s == "eval" else prev
                 text = render_sbatch(job, s, self.cfg, run_dir=str(rdir), repo_dir=self.repo_dir,
-                                     dependency=dep, array=shards if s == "eval" else None)
+                                     dependency=dep, array=shards if s == "eval" else None,
+                                     keep_samples=job.job_id in set((self.eval_after or {}).values()))
                 sid = self._submit(rdir / "slurm" / f"{s}.sbatch", text)
                 ids[s] = sid
                 prev = [sid]

@@ -90,14 +90,18 @@ def test_prune_run_keeps_logs_and_results(tmp_path):
     r = tmp_path / "run"
     for rel in ["summary.json", "metrics.jsonl", "config.resolved.yaml", "logs/eval-1.out", "stages/merge.done",
                 "slurm/eval.sbatch", "eval_shards/0.json", "gen/coco/000.png", "fid_parts/1.png",
-                "ckpt/model.safetensors", "ckpts/unet.pth", "parts/0.npz", "saliency_mask.pt"]:
+                "ckpt/model.safetensors", "ckpts/unet.pth", "parts/0.npz", "saliency_mask.pt",
+                "DONE", "retries", "results.json"]:
         (r / rel).parent.mkdir(parents=True, exist_ok=True)
         (r / rel).write_text("x")
+    (r / "fid_link_dir").mkdir()
+    (r / "fid_link_dir" / "c1_0.png").symlink_to(r / "fid_parts" / "1.png")
     n, _ = prune_run(r)
-    left = sorted(str(p.relative_to(r)) for p in r.rglob("*") if p.is_file())
-    assert n == 6
+    left = sorted(str(p.relative_to(r)) for p in r.rglob("*") if p.is_file() or p.is_symlink())
+    assert n == 7
     assert left == sorted(["summary.json", "metrics.jsonl", "config.resolved.yaml", "logs/eval-1.out",
-                           "stages/merge.done", "slurm/eval.sbatch", "eval_shards/0.json", PRUNED])
+                           "stages/merge.done", "slurm/eval.sbatch", "eval_shards/0.json", PRUNED,
+                           "DONE", "retries", "results.json"])
     assert not (r / "gen").exists() and not (r / "ckpt").exists()
 
 
@@ -125,12 +129,15 @@ def test_prunable_respects_dependents_gates_refs(tmp_path):
 def test_prune_samples_only_keeps_checkpoint(tmp_path):
     from exp.watchdog import prune_run, SAMPLES_PRUNED
     r = tmp_path / "run"
-    for rel in ["summary.json", "gen/a.png", "class_samples/b.png", "parts/0.npz", "ckpts/unet.pth", "mask.pt"]:
+    for rel in ["summary.json", "gen/a.png", "class_samples/b.png", "parts/0.npz", "ckpts/unet.pth", "mask.pt",
+                "DONE"]:
         (r / rel).parent.mkdir(parents=True, exist_ok=True)
         (r / rel).write_text("x")
-    assert prune_run(r, full=False)[0] == 3
-    assert sorted(str(p.relative_to(r)) for p in r.rglob("*") if p.is_file()) == \
-        sorted(["summary.json", "ckpts/unet.pth", "mask.pt", SAMPLES_PRUNED])
+    (r / "links").mkdir()
+    (r / "links" / "c0.png").symlink_to(r / "gen" / "a.png")
+    assert prune_run(r, full=False)[0] == 4
+    assert sorted(str(p.relative_to(r)) for p in r.rglob("*") if p.is_file() or p.is_symlink()) == \
+        sorted(["summary.json", "ckpts/unet.pth", "mask.pt", "DONE", SAMPLES_PRUNED])
 
 
 def test_pick_now_candidate():
@@ -146,3 +153,37 @@ def test_pick_now_candidate():
     assert pick_now_candidate(out, ns) == ("104", "bx.sd.strong.B.s0.eval", True)
     assert pick_now_candidate(out.replace("10400", "10000"), ns) == ("100_0", "bx.sd.esdu.B.s0.eval", True)
     assert pick_now_candidate("", ns) is None
+
+
+def test_files_pct():
+    from exp.watchdog import files_pct
+    out = """Name   Used space   Limit   %QuotaUsage   |   Files   Limit   %QuotaUsage
+$HOME   7.31GiB   10.00GiB   73.1%   |   10435   100000   10.4%
+$SCRATCH   163.43GiB   10.00TiB   1.6%   |   1000000   1000000   100.0%"""
+    assert files_pct(out) == 100.0
+    assert files_pct("nothing") is None
+
+
+def test_quota_guard_holds_and_releases(tmp_path, monkeypatch):
+    import exp.watchdog as W
+    calls = []
+    pct = {"v": 90.0}
+
+    def fake_run(cmd, env=None, timeout=1800):
+        calls.append(cmd)
+        if cmd[0] == "hpc-fs":
+            return 0, f"$SCRATCH 1G 10T 1% | 1 1 {pct['v']}%"
+        if cmd[0] == "squeue":
+            return 0, "100_[0-7]|bx.sd.esdu.B.s0.eval\n101|bx.sd.esdu.B.s0.merge\n102|bx.ddpm.rl.B.s1.train\n103|other"
+        return 0, ""
+    monkeypatch.setattr(W, "run", fake_run)
+    w = W.Watchdog("helios", {"home": str(tmp_path), "quota_guard": {"hold_at": 85, "release_at": 75}})
+    w.quota_guard()
+    assert w.held and ["scontrol", "hold", "100,102"] in calls
+    pct["v"] = 80.0
+    w.quota_guard()
+    assert w.held                                   # between thresholds: stay held
+    pct["v"] = 70.0
+    w.quota_guard()
+    assert not w.held and ["scontrol", "release", "100,102"] in calls
+    assert not (tmp_path / "held-helios.txt").exists()

@@ -135,3 +135,13 @@ SD eval shards need ~7.5 h on an A100 (Athena: 588 I2P + 3,750 COCO images at ~6
 - **Backup (both clusters):** results/logs only (no images, no checkpoints) rsynced each tick to `$PLG_GROUPS_STORAGE/plggtriplane/plgmiksa/barrier-backup/<cluster>/`, plus the watchdog status files.
 - **SD seed-2 fallback** moved from Jan 2 to Jan 5. Helios and Athena cannot see each other (no ssh between them, no shared storage), so the fallback re-runs every s2 job; Athena's projected s2 finish is Dec 31–Jan 3. Narrow it to the missing jobs by hand if a session is online.
 - **Not done:** sharing SalUn masks / SEMU SVD across runs (cached per run dir, computed under a forked RNG). The saving is ~1-2 GPU-h (<0.1%); a keying error would silently change masks mid-campaign. The expensive shared work (SD base conversion, FID reference stats, base-model images, training sets) is already computed once.
+
+## D37 — Helios file quota incident and fixes (2026-12-25)
+Helios $SCRATCH hit its 1,000,000-file limit at ~02:00 on Dec 25; every job writing afterwards failed (712 failed jobs, ~18 h). Cause: full DDPM evals keep 45k FID images + 5k class samples + 45k FID links (~95k inodes) until their merge, merges queued behind our own train/eval jobs, and the watchdog pruned only after merges. A second bug: the watchdog's full prune deleted the extension-less run markers (DONE, retries), so 8 finished runs looked unfinished and were re-run without checkpoints (results.json intact; DONE restored with `exp.runs finalize`).
+Fixes:
+- **Jobs clean up after themselves:** every merge job deletes its run's samples, eval feature parts and FID links right after finalize (`python -m exp.cleanup --samples`), except base refs read by other jobs' paired metrics (plan `eval_after_base_ref`). Checkpoints still go via the watchdog once dependents are merged.
+- **Merges run first:** merge stages carry no per-ring nice.
+- **Quota guard:** at 85% of the file limit the watchdog holds our pending train/eval jobs and submits nothing new; merges keep freeing files; release at 75%. Alerts both ways.
+- Cleanup keeps every extension-less file (markers); tests cover DONE/retries/links.
+- One-off relief: deleted the finished Helios-vs-Athena FID check folder ($SCRATCH/fid_eq, 51k files) and the samples of the merged DDPM base ref and SD EMA base ref (nothing reads them) and of the legacy diagnostic; removed FID link folders left by merges that crashed on the quota.
+- Also fixed: cls.angles.analysis import (`datasets.load` is gone in datasets 5.x). The Flux "svd failed ... falling back to eigh-based PCA" warnings come from the core's own fallback (InTAct/intact.py), not a failure.

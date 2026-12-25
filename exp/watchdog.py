@@ -3,6 +3,8 @@
 Runs from cron on the cluster LOGIN node (exp/watchdog_cron.sh, every 15 min, one tick per run):
 Slurm accepts submissions only from login nodes. Each tick it
 
+  0. quota guard: holds our pending train/eval jobs when $SCRATCH inodes reach ``hold_at`` %
+     (merges continue; each merge deletes its run's samples) and releases them below ``release_at``;
   1. evaluates gates (smoke logs / marker files) -> which job groups may be launched;
   2. runs exp/select_grid.py when DDPM grids are complete (the D15 rule; if every grid job is
      terminal but some are BLOCKED, it selects from the finished points with --allow-incomplete
@@ -109,48 +111,8 @@ def grid_status(cluster: str) -> dict[str, list[str]]:
     return out
 
 
-PRUNED = "PRUNED"
-SAMPLES_PRUNED = "SAMPLES_PRUNED"
-IMG_EXT = (".png", ".jpg", ".jpeg", ".webp")
-# what a finished run keeps: logs + results (+ the sbatch scripts). Everything else (sample images,
-# checkpoints, masks, feature caches) is deleted once nothing downstream needs it.
-KEEP_EXT = (".json", ".jsonl", ".yaml", ".yml", ".csv", ".parquet", ".txt", ".out", ".err", ".log", ".done",
-            ".DONE", ".retries", ".md", ".sbatch")
-KEEP_NAMES = ("BLOCKED", PRUNED, SAMPLES_PRUNED)
-BACKUP_INCLUDE = tuple(e for e in KEEP_EXT if e != ".sbatch")
-
-
-def _keep(f: Path) -> bool:
-    return f.suffix in KEEP_EXT or f.name in KEEP_NAMES
-
-
-def _is_sample(f: Path, rdir: Path) -> bool:
-    """Sample images and per-shard eval feature parts: needed only until the run's own merge."""
-    return f.suffix.lower() in IMG_EXT or f.relative_to(rdir).parts[0] in ("parts", "fid_parts")
-
-
-def prune_run(rdir: Path, full: bool = True) -> tuple[int, int]:
-    """Delete everything but logs/results (full) or only the samples (full=False) in one finished run
-    dir; returns (files, bytes) removed."""
-    rdir = Path(rdir)
-    n = size = 0
-    for f in sorted(rdir.rglob("*")):
-        if (f.is_file() or f.is_symlink()) and not _keep(f) and (full or _is_sample(f, rdir)):
-            try:
-                size += f.lstat().st_size
-            except OSError:
-                pass
-            f.unlink()
-            n += 1
-    for d in sorted((d for d in Path(rdir).rglob("*") if d.is_dir()), key=lambda d: -len(d.parts)):
-        try:
-            d.rmdir()  # only empty dirs
-        except OSError:
-            pass
-    (rdir / (PRUNED if full else SAMPLES_PRUNED)).write_text(
-        f"{now()} {n} files, {size / 2**30:.2f} GiB deleted ({'logs/results kept' if full else 'samples'}; "
-        f"exp/watchdog.py)\n")
-    return n, size
+from exp.cleanup import (BACKUP_INCLUDE, IMG_EXT, KEEP_EXT, PRUNED, SAMPLES_PRUNED,  # noqa: F401
+                         prune_run)
 
 
 def prunable(jobs, root: str, is_complete) -> list:
@@ -226,6 +188,17 @@ def pick_now_candidate(squeue_out: str, ns: dict) -> tuple[str, str, bool] | Non
     return None if best is None else best[1:]
 
 
+def files_pct(hpc_fs_out: str) -> float | None:
+    """Inode usage of $SCRATCH in % from ``hpc-fs`` output (last column of the $SCRATCH line)."""
+    for ln in hpc_fs_out.splitlines():
+        if ln.strip().startswith("$SCRATCH"):
+            try:
+                return float(ln.split()[-1].rstrip("%"))
+            except ValueError:
+                return None
+    return None
+
+
 def gated_jobs(cluster: str) -> list[str]:
     from exp.registry import expand, load_plan
     return [j.job_id for j in expand(load_plan()) if j.cluster == cluster and j.gate]
@@ -241,11 +214,14 @@ class Watchdog:
     def log(self, msg: str, alert: bool = False) -> None:
         line = f"[{now()}] {'ALERT ' if alert else ''}{msg}"
         print(line, flush=True)
-        with open(self.home / f"watchdog-{self.cluster}.log", "a") as f:
-            f.write(line + "\n")
-        if alert:
-            with open(self.home / f"ALERTS-{self.cluster}.txt", "a") as f:
+        try:   # a full scratch must not kill the tick (the quota guard below needs to run)
+            with open(self.home / f"watchdog-{self.cluster}.log", "a") as f:
                 f.write(line + "\n")
+            if alert:
+                with open(self.home / f"ALERTS-{self.cluster}.txt", "a") as f:
+                    f.write(line + "\n")
+        except OSError:
+            pass
 
     # -- grid selection
     def maybe_select_grid(self) -> None:
@@ -267,8 +243,51 @@ class Watchdog:
                 if not self.dry:
                     flag.write_text(now())
 
+    # -- scratch file-quota guard
+    def quota_guard(self) -> None:
+        """Hold our pending train/eval jobs when $SCRATCH inodes reach ``hold_at`` %, release them
+        below ``release_at`` %. Merges keep running (each merge deletes its run's samples), and no
+        new jobs are submitted while held."""
+        self.held = False
+        qg = self.cfg.get("quota_guard")
+        if not qg:
+            return
+        rc, out = run(["hpc-fs"], timeout=120)
+        pct = files_pct(out) if rc == 0 else None
+        if pct is None:
+            self.log(f"quota guard: cannot read hpc-fs (rc={rc})")
+            return
+        state = self.home / f"held-{self.cluster}.txt"
+        user = os.environ.get("USER", "")
+        if pct >= float(qg.get("hold_at", 85)):
+            rc, q = run(["squeue", "-u", user, "-h", "-t", "PD", "-o", "%i|%j"])
+            ids = sorted({ln.split("|")[0].split("_")[0] for ln in q.splitlines()
+                          if "|" in ln and ln.split("|")[1].startswith("bx.") and not ln.endswith(".merge")})
+            if ids and not self.dry:
+                run(["scontrol", "hold", ",".join(ids)])
+                prev = set(state.read_text().split()) if state.exists() else set()
+                try:
+                    state.write_text("\n".join(sorted(prev | set(ids))) + "\n")
+                except OSError:
+                    pass
+            self.log(f"quota guard: $SCRATCH files at {pct:.1f}% -> held {len(ids)} pending train/eval jobs; "
+                     f"no new submissions", alert=True)
+            self.held = True
+        elif state.exists():
+            if pct <= float(qg.get("release_at", 75)):
+                ids = state.read_text().split()
+                if not self.dry:
+                    run(["scontrol", "release", ",".join(ids)])
+                    state.unlink()
+                self.log(f"quota guard: $SCRATCH files at {pct:.1f}% -> released {len(ids)} jobs", alert=True)
+            else:
+                self.held = True   # between the thresholds: stay held until merges free enough
+
     # -- launching
     def launch_groups(self) -> None:
+        if getattr(self, "held", False):
+            self.log("launch skipped: quota guard holding")
+            return
         ring = str(self.cfg.get("ring", "R7"))
         for g in self.cfg.get("groups", []):
             name = g.get("name", ",".join(g["only"]))
@@ -384,8 +403,8 @@ class Watchdog:
 
     def tick(self) -> None:
         self.log(f"tick ({self.cluster})")
-        for step in (self.maybe_select_grid, self.launch_groups, self.fill_now_slot, self.cleanup,
-                     self.report, self.backup):
+        for step in (self.quota_guard, self.cleanup, self.maybe_select_grid, self.launch_groups,
+                     self.fill_now_slot, self.report, self.backup):
             try:
                 step()
             except Exception as e:  # keep the loop alive; surface it

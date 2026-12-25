@@ -8,6 +8,7 @@ defaults:
   max_queued: 600
   collect: true
   prune: true          # finished runs keep only logs + results once nothing downstream needs them (D36)
+  quota_guard: {hold_at: 85, release_at: 75}   # % of the $SCRATCH file limit (Helios 1M); D37
   backup: "$PLG_GROUPS_STORAGE/plggtriplane/plgmiksa/barrier-backup"   # small result files only
 
 helios:

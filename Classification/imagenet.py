@@ -3,7 +3,7 @@ import sys
 
 import torch
 import torchvision
-from datasets.load import load_dataset
+from datasets import load_dataset  # top-level export: datasets.load is gone in datasets 5.x (Helios env)
 from torch.utils.data import DataLoader, Subset
 
 # sys.path.append(".")

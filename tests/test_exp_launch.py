@@ -305,3 +305,19 @@ def test_base_ref_also_on_athena(all_jobs):
     ath = {j.job_id for j in select(all_jobs, cluster="athena")}
     assert "sd.base.ref.s0" in ath and "sd.esdu.B.s2" in ath and "sd.esdu.B.s1" not in ath
     assert "sd.base.ref.s0" in {j.job_id for j in select(all_jobs, cluster="helios")}
+
+
+def test_merge_cleans_up_after_itself_and_runs_first():
+    from exp import launch
+    from exp.registry import expand, load_plan
+    cfg = launch.load_cluster("helios")
+    by_id = {j.job_id: j for j in expand(load_plan())}
+    later = by_id["sd.esdu.B.s1"]
+    merge = launch.render_sbatch(later, "merge", cfg, run_dir="/r", repo_dir="/repo")
+    assert "python -m exp.cleanup --run-dir \"$RUN_DIR\" --samples" in merge
+    assert merge.index("exp.runs finalize") < merge.index("exp.cleanup")
+    assert "--nice" not in merge
+    assert "--nice" in launch.render_sbatch(later, "eval", cfg, run_dir="/r", repo_dir="/repo")
+    ref = launch.render_sbatch(by_id["sd.base.ref.s0"], "merge", cfg, run_dir="/r", repo_dir="/repo",
+                               keep_samples=True)
+    assert "exp.cleanup" not in ref
