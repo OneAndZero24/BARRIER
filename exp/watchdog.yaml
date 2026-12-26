@@ -8,7 +8,7 @@ defaults:
   max_queued: 600
   collect: true
   prune: true          # finished runs keep only logs + results once nothing downstream needs them (D36)
-  quota_guard: {hold_at: 85, release_at: 75}   # % of the $SCRATCH file limit (Helios 1M); D37
+  quota_guard: {hold_at: 70, release_at: 60}   # % of the $SCRATCH file limit (Helios 1M); D37/D38: bursts of DDPM evals add 200k+ files between ticks
   backup: "$PLG_GROUPS_STORAGE/plggtriplane/plgmiksa/barrier-backup"   # small result files only
 
 helios:

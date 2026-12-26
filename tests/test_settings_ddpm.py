@@ -255,8 +255,10 @@ def test_end_to_end_train_eval_merge(env, tmp_path, monkeypatch):
 
     def fake_fid(ref_dir, sample_dir, cache_dir=None, inc=None):
         calls["fid"] += 1
-        files = os.listdir(sample_dir)
-        assert len(files) == 9 * 2 and all(f.startswith("c") for f in files)
+        # per-class FID folders read in place (no flat link folder, D38)
+        assert isinstance(sample_dir, list) and len(sample_dir) == 9
+        files = [f for d in sample_dir for f in os.listdir(d) if f.endswith(".png")]
+        assert len(files) == 9 * 2
         return {"fid": 12.5, "n_samples": len(files), "n_ref": 9, "backend": "test", "tf32": False}
 
     monkeypatch.setattr(pipeline, "classifier_eval", fake_clf)

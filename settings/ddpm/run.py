@@ -1218,6 +1218,13 @@ def merged_fid_dir(o, runner_args_cond_scale: float) -> str:
     return os.path.join(o.run_dir, f"fid_samples_guidance_{runner_args_cond_scale}_excluded_class_{o.label_to_forget}")
 
 
+def fid_sample_dirs(o, retained: List[int]) -> List[str]:
+    """Per-class FID folders in the order the paper's flat link folder lists them (names
+    ``c<class>_<file>`` sorted): classes by the string ``c<class>_``, files sorted inside each.
+    Reading these directly gives the identical image array without ~45k links (Helios file quota)."""
+    return [_fid_part_dir(o, c) for c in sorted(retained, key=lambda c: f"c{c}_")]
+
+
 def build_merged_fid_dir(o, retained: List[int]) -> str:
     d = merged_fid_dir(o, o.cond_scale)
     shutil.rmtree(d, ignore_errors=True)
@@ -1267,9 +1274,9 @@ def compute_metrics(o: SimpleNamespace, n_classes: int, device) -> dict:
         cache.update(per_class_ra(detail, n_classes))
         _write_json(cache_path, cache)
     if "fid" not in cache:
-        fid_dir = build_merged_fid_dir(o, retained)
+        shutil.rmtree(merged_fid_dir(o, o.cond_scale), ignore_errors=True)   # links of older merges
         # only FID is reported (brief 4.1); fp32 on every device so Athena and Helios agree to ~1e-5
-        m = compute_fid(o.ref_dir, fid_dir, cache_dir=_fid_cache_dir(o))
+        m = compute_fid(o.ref_dir, fid_sample_dirs(o, retained), cache_dir=_fid_cache_dir(o))
         cache.update({"fid": float(m["fid"]), "fid_n_per_class": int(o.eval_n_fid),
                       "fid_n_samples": int(m["n_samples"]), "fid_n_ref": int(m["n_ref"]),
                       "fid_backend": str(m["backend"]), "fid_tf32": bool(m["tf32"])})

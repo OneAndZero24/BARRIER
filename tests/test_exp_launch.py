@@ -321,3 +321,29 @@ def test_merge_cleans_up_after_itself_and_runs_first():
     ref = launch.render_sbatch(by_id["sd.base.ref.s0"], "merge", cfg, run_dir="/r", repo_dir="/repo",
                                keep_samples=True)
     assert "exp.cleanup" not in ref
+
+
+def test_quota_failure_detection(tmp_path):
+    from exp.launch import quota_failure
+    (tmp_path / "logs").mkdir()
+    assert not quota_failure(tmp_path)
+    (tmp_path / "logs" / "merge-1.out").write_text("Traceback\nOSError: [Errno 122] Disk quota exceeded: x\n")
+    assert quota_failure(tmp_path)
+    import os, time
+    (tmp_path / "logs" / "merge-2.out").write_text("RuntimeError: real bug\n")
+    t = time.time() + 5
+    os.utime(tmp_path / "logs" / "merge-2.out", (t, t))
+    assert not quota_failure(tmp_path)
+
+
+def test_fid_sample_dirs_match_link_folder_order():
+    """Reading the per-class dirs in fid_sample_dirs order == reading the old flat link folder."""
+    from types import SimpleNamespace
+    from settings.ddpm.run import fid_sample_dirs
+    o = SimpleNamespace(run_dir="/r", cond_scale=2.0)
+    for retained in ([1, 2, 3, 4, 5, 6, 7, 8, 9], [0, 2, 10, 11, 1]):
+        files = {c: ["0.png", "1.png", "10.png", "2.png"] for c in retained}
+        links = sorted(f"c{c}_{f}" for c in retained for f in files[c])
+        dirs = fid_sample_dirs(o, retained)
+        order = [f"c{d.split('/')[-2]}_{f}" for d in dirs for f in sorted(files[int(d.split('/')[-2])])]
+        assert order == links

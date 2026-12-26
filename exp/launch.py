@@ -238,6 +238,22 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
     return "\n".join(hdr + body) + "\n"
 
 
+def quota_failure(rdir) -> bool:
+    """True if the run's newest log shows a file-quota error (OSError Errno 122): an infrastructure
+    failure that must not use up the job's one automatic retry."""
+    logs = sorted((Path(rdir) / "logs").glob("*.out"), key=lambda p: p.stat().st_mtime)
+    if not logs:
+        return False
+    try:
+        with open(logs[-1], "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 200_000))
+            tail = f.read().decode(errors="replace")
+    except OSError:
+        return False
+    return "Errno 122" in tail or "Disk quota exceeded" in tail
+
+
 # ---------------------------------------------------------------- slurm
 def squeue_names(user: str | None = None) -> list[str]:
     user = user or os.environ.get("USER") or getpass.getuser()
@@ -268,6 +284,7 @@ class Launcher:
     allow_stub: bool = False
     queued_names: list[str] = field(default_factory=list)
     live_ids: set[str] | None = None
+    merge_only: bool = False              # quota guard: submit only runs whose only missing stage is merge
     eval_after: dict | None = None        # plan eval_after_base_ref: {setting: base ref job_id}      # squeue base ids; None = unknown (tests / dry-run): trust records
     out: list[str] = field(default_factory=list)
     submitted: dict[str, str] = field(default_factory=dict)  # job_id -> final slurm id (this invocation)
@@ -444,7 +461,13 @@ class Launcher:
             if not self.dry_run and not self.allow_stub and any(STUB_MARKER in c for c in job.entrypoint.values()):
                 report["stub"].append(job.job_id)
                 continue
+            if self.merge_only and self.pending_stages(job)[0] != ["merge"]:
+                report.setdefault("held", []).append(job.job_id)
+                continue
             retry = state == "failed"
+            if retry and quota_failure(rdir):
+                self.log(f"[launch] {job.job_id}: last failure was the file quota (Errno 122); retry not counted")
+                retry = False
             if retry:
                 n = runs.read_retries(rdir)
                 if n >= 1:
@@ -490,6 +513,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--table", action="append", help="only jobs feeding this table (+ their deps); repeatable")
     ap.add_argument("--only", action="append", help="job_id glob; repeatable")
     ap.add_argument("--exclude", action="append", default=[], help="job_id glob to leave out; repeatable")
+    ap.add_argument("--merge-only", action="store_true",
+                    help="submit only runs whose one missing stage is merge (watchdog quota guard)")
     ap.add_argument("--results-root", help="override clusters.yaml results_root")
     ap.add_argument("--plan", default=str(DEFAULT_PLAN))
     ap.add_argument("--clusters", default=str(DEFAULT_CLUSTERS))
@@ -525,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
     L = Launcher(cfg=cfg, results_root=results_root, repo_dir=repo_dir, dry_run=a.dry_run,
                  max_queued=a.max_queued, allow_stub=a.allow_stub, queued_names=queued_names,
                  live_ids=None if a.dry_run else squeue_ids(),
-                 eval_after=load_plan(a.plan).get("eval_after_base_ref") or {})
+                 eval_after=load_plan(a.plan).get("eval_after_base_ref") or {}, merge_only=a.merge_only)
     L.after = list(a.after)
     rep = L.launch(jobs, all_jobs)
     print("[launch] summary: " + ", ".join(f"{k}={len(v)}" for k, v in rep.items()))

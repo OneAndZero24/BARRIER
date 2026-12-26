@@ -161,14 +161,20 @@ def reference_stats(ref_dir: str, inc: TFInception, cache_dir: Optional[str] = N
     return st, {"key": key, "cached": False, "n": int(len(acts)), "path": path, "wall_s": time.time() - t0}
 
 
-def compute_fid(ref_dir: str, sample_dir: str, cache_dir: Optional[str] = None,
+def read_images_dirs(sample_dirs: List[str]) -> np.ndarray:
+    """Images of several folders, concatenated in the given folder order (each folder sorted)."""
+    return np.concatenate([read_images(d)[1] for d in sample_dirs], axis=0)
+
+
+def compute_fid(ref_dir: str, sample_dir, cache_dir: Optional[str] = None,
                 inc: Optional[TFInception] = None) -> Dict:
+    """FID of ``sample_dir`` (one folder, or a list of folders read in that order) vs ``ref_dir``."""
     own = inc is None
     inc = inc or TFInception()
     t0 = time.time()
     ref, ref_info = reference_stats(ref_dir, inc, cache_dir)
     t1 = time.time()
-    _, arr = read_images(sample_dir)
+    arr = read_images_dirs(list(sample_dir)) if isinstance(sample_dir, (list, tuple)) else read_images(sample_dir)[1]
     t2 = time.time()
     acts = inc.pool3(arr)
     t3 = time.time()

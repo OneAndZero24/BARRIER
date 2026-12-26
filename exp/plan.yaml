@@ -61,7 +61,7 @@ settings:
       merge: "python -m settings.ddpm.run --job-config {config} --run_dir {run_dir} --seed {seed} --stage merge"
     cost_gpu_h: {train: 1.0, eval: 10.0, merge: 0.5}   # FID 45k = 5000/class (DECISIONS D1)
     eval_shards: 9               # one FID class (+ ~1 classifier class) per shard
-    time: {train: "02:00:00", eval: "03:00:00", merge: "01:00:00"}   # measured Helios: train <=0.2h, eval shard <=0.9h, merge <=0.6h
+    time: {train: "02:00:00", eval: "03:00:00", merge: "03:00:00"}   # measured Helios: train <=0.2h, eval shard <=0.9h; merge (FID 45k + classifier) timed out at 1h (D38)
     table_tags: [main_preservation, overhead]
     overrides:
       data: {dataset: cifar10, forget_label: 0}

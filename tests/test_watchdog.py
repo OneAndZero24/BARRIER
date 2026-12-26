@@ -187,3 +187,13 @@ def test_quota_guard_holds_and_releases(tmp_path, monkeypatch):
     w.quota_guard()
     assert not w.held and ["scontrol", "release", "100,102"] in calls
     assert not (tmp_path / "held-helios.txt").exists()
+
+
+def test_held_guard_launches_merges_only(tmp_path, monkeypatch):
+    import exp.watchdog as W
+    calls = []
+    monkeypatch.setattr(W, "run", lambda cmd, env=None, timeout=1800: (calls.append(cmd), (0, ""))[1])
+    w = W.Watchdog("helios", {"home": str(tmp_path), "groups": [{"name": "g", "only": ["sd.*"]}]})
+    w.held = True
+    w.launch_groups()
+    assert any("--merge-only" in c for c in calls if "exp/launch.py" in c)

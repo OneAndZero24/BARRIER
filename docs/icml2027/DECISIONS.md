@@ -145,3 +145,7 @@ Fixes:
 - Cleanup keeps every extension-less file (markers); tests cover DONE/retries/links.
 - One-off relief: deleted the finished Helios-vs-Athena FID check folder ($SCRATCH/fid_eq, 51k files) and the samples of the merged DDPM base ref and SD EMA base ref (nothing reads them) and of the legacy diagnostic; removed FID link folders left by merges that crashed on the quota.
 - Also fixed: cls.angles.analysis import (`datasets.load` is gone in datasets 5.x). The Flux "svd failed ... falling back to eigh-based PCA" warnings come from the core's own fallback (InTAct/intact.py), not a failure.
+
+## D38 — Second Helios file-quota hit (2026-12-26): footprint, merge limit, guard deadlock
+Helios hit the 1M-file limit again on Dec 26 ~18:00. Causes: (1) the D33 DDPM merge limit (1 h) was too short for FID over 45k images + classifier on some runs, so merges timed out and left ~95k files per run; (2) the 85% guard was too late (several DDPM evals add 200k+ files between two 15-min ticks), and while holding it also blocked resubmitting the merges that free files.
+Fixes: the DDPM merge reads the 9 per-class FID folders directly in the order the flat link folder listed them (identical image array, so identical FID; test), so no 45k-link folder is built (peak ~50k instead of ~95k files per run); DDPM merge limit 3 h; guard holds at 70% / releases at 60% and, while holding, still submits merges (`launch.py --merge-only`); a failure whose newest log shows `Errno 122` / `Disk quota exceeded` does not use up the job's one automatic retry.

@@ -246,8 +246,8 @@ class Watchdog:
     # -- scratch file-quota guard
     def quota_guard(self) -> None:
         """Hold our pending train/eval jobs when $SCRATCH inodes reach ``hold_at`` %, release them
-        below ``release_at`` %. Merges keep running (each merge deletes its run's samples), and no
-        new jobs are submitted while held."""
+        below ``release_at`` %. Merges keep running (each merge deletes its run's samples), and while
+        held only merges are (re)submitted."""
         self.held = False
         qg = self.cfg.get("quota_guard")
         if not qg:
@@ -285,9 +285,9 @@ class Watchdog:
 
     # -- launching
     def launch_groups(self) -> None:
-        if getattr(self, "held", False):
-            self.log("launch skipped: quota guard holding")
-            return
+        held = getattr(self, "held", False)
+        if held:
+            self.log("quota guard holding: submitting merges only (they free files)")
         ring = str(self.cfg.get("ring", "R7"))
         for g in self.cfg.get("groups", []):
             name = g.get("name", ",".join(g["only"]))
@@ -305,6 +305,8 @@ class Watchdog:
                 cmd += ["--only", o]
             for x in g.get("exclude") or []:
                 cmd += ["--exclude", x]
+            if held:
+                cmd.append("--merge-only")
             if self.dry:
                 cmd.append("--dry-run")
             rc, out = run(cmd, env={k: str(v) for k, v in (g.get("env") or {}).items()})
