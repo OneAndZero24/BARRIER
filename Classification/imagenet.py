@@ -18,12 +18,13 @@ def prepare_data(
     val_subset_indices=None,
     data_path="/localscratch/dataset",
 ):
+    # lazy: only these ImageNet loaders need Hugging Face datasets. At module level the name `datasets`
+    # can resolve to the repo's DDPM/datasets package (on PYTHONPATH in the DDPM/cls env), and
+    # datasets 5.x has no `datasets.load` (D37/D38).
+    from datasets import load_dataset
+
     path = os.path.join(data_path, "huggingface")
     if dataset == "imagenet":
-        # lazy: only ImageNet runs need Hugging Face datasets. At module level the name `datasets` can
-        # resolve to the repo's DDPM/datasets package (on PYTHONPATH in the DDPM/cls env), and
-        # datasets 5.x has no `datasets.load` (D37/D38).
-        from datasets import load_dataset
         train_set = load_dataset(
             "imagenet-1k", use_auth_token=True, split="train", cache_dir=path
         )
