@@ -158,14 +158,25 @@ def test_retry_once_then_blocked(tmp_path, by_id, fake_sbatch):
     assert rep["submitted"] == [job.job_id] and runs.read_retries(rdir) == 0
     rep = _launcher(tmp_path, queued=[f"bx.{job.job_id}.train"]).launch([job], [job])
     assert rep["queued"] == [job.job_id]                            # still queued: no resubmission
+    (rdir / "logs" / "train-1001.out").write_text("Traceback ...\nRuntimeError: boom\n")   # it ran and failed
     rep = _launcher(tmp_path).launch([job], [job])                 # left queue, not done -> retry
     assert rep["submitted"] == [job.job_id] and runs.read_retries(rdir) == 1
+    (rdir / "logs" / "train-1004.out").write_text("Traceback ...\nRuntimeError: boom\n")
     rep = _launcher(tmp_path).launch([job], [job])                 # failed again -> blocked
     assert rep["blocked"] == [job.job_id] and runs.is_blocked(rdir)
     rep = _launcher(tmp_path).launch([job], [job])
     assert rep["blocked"] == [job.job_id] and rep["submitted"] == []
     assert launch.unblock([job], str(tmp_path), ["ddpm.salun.*"]) == [job.job_id]
     assert not runs.is_blocked(rdir) and runs.read_retries(rdir) == 0
+
+
+def test_never_started_job_is_resubmitted_without_retry(tmp_path, by_id, fake_sbatch):
+    job = by_id["ddpm.salun.B.grid-lambda-2.s0"]
+    rdir = runs.run_dir(tmp_path, job.setting, job.job_id, job.config_hash)
+    _launcher(tmp_path).launch([job], [job])
+    for _ in range(3):   # cancelled before running (e.g. dependency failed), three times: never blocked
+        rep = _launcher(tmp_path).launch([job], [job])
+        assert rep["submitted"] == [job.job_id] and runs.read_retries(rdir) == 0 and not runs.is_blocked(rdir)
 
 
 def test_partial_stages_and_dependencies(tmp_path, by_id, fake_sbatch):
@@ -347,3 +358,19 @@ def test_fid_sample_dirs_match_link_folder_order():
         dirs = fid_sample_dirs(o, retained)
         order = [f"c{d.split('/')[-2]}_{f}" for d in dirs for f in sorted(files[int(d.split('/')[-2])])]
         assert order == links
+
+
+def test_never_started(tmp_path):
+    import json, os, time
+    from exp.launch import never_started
+    (tmp_path / "logs").mkdir()
+    assert not never_started(tmp_path)                    # no submission recorded
+    (tmp_path / "logs" / "merge-1.out").write_text("old run\n")
+    old = time.time() - 3600
+    os.utime(tmp_path / "logs" / "merge-1.out", (old, old))
+    import datetime as dt
+    at = dt.datetime.fromtimestamp(time.time() - 60).isoformat()
+    (tmp_path / "submissions.jsonl").write_text(json.dumps({"at": at, "slurm_ids": {"merge": "9"}}) + "\n")
+    assert never_started(tmp_path)                        # only a log from before the submission
+    (tmp_path / "logs" / "merge-9.out").write_text("ran\n")
+    assert not never_started(tmp_path)

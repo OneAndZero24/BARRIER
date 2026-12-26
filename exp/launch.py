@@ -254,6 +254,20 @@ def quota_failure(rdir) -> bool:
     return "Errno 122" in tail or "Disk quota exceeded" in tail
 
 
+def never_started(rdir) -> bool:
+    """True if no stage log was written since the run's last submission: the job left the queue without
+    running (cancelled, or killed because a dependency failed). Not the job's own failure."""
+    subs = runs.read_submissions(rdir)
+    if not subs:
+        return False
+    try:
+        t_sub = _dt.datetime.fromisoformat(str(subs[-1]["at"])).timestamp()
+    except (KeyError, ValueError):
+        return False
+    logs = list((Path(rdir) / "logs").glob("*.out"))
+    return not any(p.stat().st_mtime >= t_sub - 1 for p in logs)
+
+
 # ---------------------------------------------------------------- slurm
 def squeue_names(user: str | None = None) -> list[str]:
     user = user or os.environ.get("USER") or getpass.getuser()
@@ -467,6 +481,10 @@ class Launcher:
             retry = state == "failed"
             if retry and quota_failure(rdir):
                 self.log(f"[launch] {job.job_id}: last failure was the file quota (Errno 122); retry not counted")
+                retry = False
+            elif retry and never_started(rdir):
+                self.log(f"[launch] {job.job_id}: last submission never started (cancelled / dependency "
+                         f"failed); retry not counted")
                 retry = False
             if retry:
                 n = runs.read_retries(rdir)
