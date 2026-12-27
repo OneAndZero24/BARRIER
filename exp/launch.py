@@ -238,20 +238,41 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
     return "\n".join(hdr + body) + "\n"
 
 
+INFRA_ERRORS = ("Errno 122", "Disk quota exceeded", "Errno 28", "No space left on device")
+
+
+def _since_last_submission(rdir) -> float | None:
+    subs = runs.read_submissions(rdir)
+    if not subs:
+        return None
+    try:
+        return _dt.datetime.fromisoformat(str(subs[-1]["at"])).timestamp()
+    except (KeyError, ValueError):
+        return None
+
+
 def quota_failure(rdir) -> bool:
-    """True if the run's newest log shows a file-quota error (OSError Errno 122): an infrastructure
-    failure that must not use up the job's one automatic retry."""
+    """True if any stage log written since the run's last submission (or, without a record, the newest
+    log) shows a storage error: file quota (Errno 122) or a full filesystem target (Errno 28). Those are
+    infrastructure failures and must not use up the job's one automatic retry. All logs since the
+    submission are checked, not only the newest: one failed eval shard cancels the merge even when the
+    last shard to finish succeeded."""
     logs = sorted((Path(rdir) / "logs").glob("*.out"), key=lambda p: p.stat().st_mtime)
     if not logs:
         return False
-    try:
-        with open(logs[-1], "rb") as f:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - 200_000))
-            tail = f.read().decode(errors="replace")
-    except OSError:
-        return False
-    return "Errno 122" in tail or "Disk quota exceeded" in tail
+    t_sub = _since_last_submission(rdir)
+    cand = [p for p in logs if p.stat().st_mtime >= t_sub - 1] if t_sub is not None else logs[-1:]
+    for p in cand:
+        try:
+            with open(p, "rb") as f:
+                f.seek(0, 2)
+                f.seek(max(0, f.tell() - 200_000))
+                tail = f.read().decode(errors="replace")
+        except OSError:
+            continue
+        if any(e in tail for e in INFRA_ERRORS):
+            return True
+    return False
 
 
 def never_started(rdir) -> bool:
@@ -375,7 +396,8 @@ class Launcher:
                 dep = prev + [d for d in (eval_deps or []) if d not in prev] if s == "eval" else prev
                 text = render_sbatch(job, s, self.cfg, run_dir=str(rdir), repo_dir=self.repo_dir,
                                      dependency=dep, array=shards if s == "eval" else None,
-                                     keep_samples=job.job_id in set((self.eval_after or {}).values()))
+                                     keep_samples=(job.job_id in set((self.eval_after or {}).values())
+                                                   or job.resolved["job"]["kind"] == "analysis"))
                 sid = self._submit(rdir / "slurm" / f"{s}.sbatch", text)
                 ids[s] = sid
                 prev = [sid]
@@ -480,7 +502,7 @@ class Launcher:
                 continue
             retry = state == "failed"
             if retry and quota_failure(rdir):
-                self.log(f"[launch] {job.job_id}: last failure was the file quota (Errno 122); retry not counted")
+                self.log(f"[launch] {job.job_id}: failed on storage (file quota / full filesystem); retry not counted")
                 retry = False
             elif retry and never_started(rdir):
                 self.log(f"[launch] {job.job_id}: last submission never started (cancelled / dependency "

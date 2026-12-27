@@ -52,3 +52,8 @@ export PYTHONPATH="$BARRIER_ROOT:$BARRIER_ROOT/DDPM${PYTHONPATH:+:$PYTHONPATH}"
 # classification setting (settings/cls): CIFAR root and the once-trained base ResNet-18
 export BARRIER_CLS_DATA="${BARRIER_CLS_DATA:-$SCRATCH/assets/ddpm/data}"
 export BARRIER_CLS_BASE_CKPT="${BARRIER_CLS_BASE_CKPT:-$SCRATCH/assets/cls/resnet18_cifar100_base.pth}"
+# CIFAR-10 ResNet-18 base for analysis/principal_angles (Classification/README.md recipe, D39)
+if [ -f "$SCRATCH/assets/cls/cifar10_rn18/0checkpoint.pth.tar" ]; then
+    export BARRIER_CLS10_CKPT="${BARRIER_CLS10_CKPT:-$SCRATCH/assets/cls/cifar10_rn18/0checkpoint.pth.tar}"
+    export BARRIER_CLS10_DATA="${BARRIER_CLS10_DATA:-$SCRATCH/assets/ddpm/data}"
+fi

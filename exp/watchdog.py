@@ -283,6 +283,23 @@ class Watchdog:
             else:
                 self.held = True   # between the thresholds: stay held until merges free enough
 
+    # -- unblock jobs once a prerequisite exists (e.g. an asset built by a separate job)
+    def unblock_when(self) -> None:
+        for i, u in enumerate(self.cfg.get("unblock_when") or []):
+            flag = self.home / f"unblocked-{self.cluster}-{i}"
+            if flag.exists() or gate_state(u.get("gate")) != "open":
+                continue
+            cmd = [self.py, "exp/launch.py", "--cluster", self.cluster]
+            for g in u["jobs"]:
+                cmd += ["--unblock", g]
+            if self.dry:
+                self.log(f"would unblock {u['jobs']}")
+                continue
+            rc, out = run(cmd)
+            self.log(f"unblock_when {u['jobs']}: gate open -> rc={rc} {out.strip()[-200:]}", alert=(rc != 0))
+            if rc == 0:
+                flag.write_text(now())
+
     # -- launching
     def launch_groups(self) -> None:
         held = getattr(self, "held", False)
@@ -405,7 +422,7 @@ class Watchdog:
 
     def tick(self) -> None:
         self.log(f"tick ({self.cluster})")
-        for step in (self.quota_guard, self.cleanup, self.maybe_select_grid, self.launch_groups,
+        for step in (self.quota_guard, self.cleanup, self.maybe_select_grid, self.unblock_when, self.launch_groups,
                      self.fill_now_slot, self.report, self.backup):
             try:
                 step()

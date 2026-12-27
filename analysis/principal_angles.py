@@ -320,7 +320,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     png = plot(all_rows, Path(args.out_png))
     log.info(f"wrote {out} ({len(rows)} new rows) and {png}")
     if args.run_dir:
-        k32 = [r for r in rows if int(r["k"]) == 32]
+        k32 = [r for r in all_rows if int(r["k"]) == 32]   # every setting in the csv (split cls / sd job)
         groups: Dict[str, list] = {}
         for r in k32:   # mean over layers / seeds
             groups.setdefault(f"{r['setting']}/{r['input']}/{r['prompt_mode'] or 'na'}/angle_mean_deg_k32",

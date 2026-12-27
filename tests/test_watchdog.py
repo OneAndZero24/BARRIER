@@ -197,3 +197,18 @@ def test_held_guard_launches_merges_only(tmp_path, monkeypatch):
     w.held = True
     w.launch_groups()
     assert any("--merge-only" in c for c in calls if "exp/launch.py" in c)
+
+
+def test_unblock_when_gate_opens(tmp_path, monkeypatch):
+    import exp.watchdog as W
+    calls = []
+    monkeypatch.setattr(W, "run", lambda cmd, env=None, timeout=1800: (calls.append(cmd), (0, "unblocked"))[1])
+    log = tmp_path / "train.out"
+    w = W.Watchdog("helios", {"home": str(tmp_path), "unblock_when": [
+        {"jobs": ["cls.angles.analysis.s0"], "gate": {"log": str(log), "pass_re": "^OK"}}]})
+    w.unblock_when()
+    assert calls == []                       # gate pending
+    log.write_text("training...\nOK\n")
+    w.unblock_when()
+    w.unblock_when()                         # only once
+    assert len(calls) == 1 and calls[0][-2:] == ["--unblock", "cls.angles.analysis.s0"]

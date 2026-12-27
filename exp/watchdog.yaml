@@ -13,6 +13,10 @@ defaults:
 
 helios:
   select_grid: true
+  # cls.angles needs the CIFAR-10 ResNet-18 base, trained by a separate job (D39)
+  unblock_when:
+    - jobs: ["cls.angles.analysis.s0"]
+      gate: {log: "$SCRATCH/jobs/logs/cls10-base-train-28762263.out", pass_re: "^CLS10_BASE_OK", fail_re: "CLS10 BASE FAILED"}
   # QOS "now": 1 job/user, <= 12 h, 1 GPU, 72 CPUs, 122400M; starts immediately. Flux needs 240G: not eligible.
   now_slot: {qos: now, max_time_h: 12, mem_mb: 120000, max_cpus: 72, settings: [sd, ddpm, cls]}
   groups:

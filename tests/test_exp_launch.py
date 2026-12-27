@@ -374,3 +374,19 @@ def test_never_started(tmp_path):
     assert never_started(tmp_path)                        # only a log from before the submission
     (tmp_path / "logs" / "merge-9.out").write_text("ran\n")
     assert not never_started(tmp_path)
+
+
+def test_quota_failure_any_log_since_submission(tmp_path):
+    import json, os, time, datetime as dt
+    from exp.launch import quota_failure
+    (tmp_path / "logs").mkdir()
+    at = dt.datetime.fromtimestamp(time.time() - 600).isoformat()
+    (tmp_path / "submissions.jsonl").write_text(json.dumps({"at": at, "slurm_ids": {"eval": "5"}}) + "\n")
+    (tmp_path / "logs" / "eval-5_0.out").write_text("OSError: [Errno 28] No space left on device\n")
+    (tmp_path / "logs" / "eval-5_7.out").write_text("[barrier] eval.7 ok\n")   # newest, fine
+    t = time.time()
+    os.utime(tmp_path / "logs" / "eval-5_7.out", (t, t))
+    assert quota_failure(tmp_path)
+    old = time.time() - 7200          # a storage error from BEFORE the submission does not count
+    os.utime(tmp_path / "logs" / "eval-5_0.out", (old, old))
+    assert not quota_failure(tmp_path)
