@@ -46,6 +46,7 @@ clusters:
     mem_by_setting: {sd: 160G}
 
   helios:
+    nice_base: 3000      # D40: campaign jobs yield to the user's other Helios jobs (default nice 0)
     partition: plgrid-gpu-gh200
     account: plgunhype-gpu-gh200   # verified with sacctmgr 2026-12-22
     qos: null

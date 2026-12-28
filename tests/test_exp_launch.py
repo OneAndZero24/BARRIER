@@ -242,11 +242,16 @@ def test_mem_by_setting(by_id):
 
 def test_nice_by_ring(by_id):
     cfg = launch.load_cluster("helios")
+    base = int(cfg.get("nice_base") or 0)       # D40: the campaign yields to other Helios work
     r1 = launch.render_sbatch(by_id["flux.eraseanything.B.s0"], "train", cfg, run_dir="/r", repo_dir="/repo")
-    assert "--nice" not in r1
+    assert f"#SBATCH --nice={base}" in r1
     later = next(j for j in by_id.values() if j.ring == "R4" and j.cluster == "helios")
-    assert f"#SBATCH --nice={3 * cfg['nice_per_ring']}" in launch.render_sbatch(later, later.stages[0], cfg,
-                                                                               run_dir="/r", repo_dir="/repo")
+    assert f"#SBATCH --nice={base + 3 * cfg['nice_per_ring']}" in launch.render_sbatch(
+        later, later.stages[0], cfg, run_dir="/r", repo_dir="/repo")
+    athena = launch.load_cluster("athena")       # no base on Athena: per-ring nice only
+    s2 = by_id["sd.esdu.B.s2"]
+    assert f"#SBATCH --nice={(int(s2.ring.lstrip('R')) - 1) * athena['nice_per_ring']}\n" in launch.render_sbatch(
+        s2, "train", athena, run_dir="/r", repo_dir="/repo")
 
 
 def test_stale_dependency_waits_and_broken_chain_repaired(tmp_path, by_id, fake_sbatch):
@@ -327,8 +332,10 @@ def test_merge_cleans_up_after_itself_and_runs_first():
     merge = launch.render_sbatch(later, "merge", cfg, run_dir="/r", repo_dir="/repo")
     assert "python -m exp.cleanup --run-dir \"$RUN_DIR\" --samples" in merge
     assert merge.index("exp.runs finalize") < merge.index("exp.cleanup")
-    assert "--nice" not in merge
-    assert "--nice" in launch.render_sbatch(later, "eval", cfg, run_dir="/r", repo_dir="/repo")
+    base = int(cfg.get("nice_base") or 0)
+    assert (f"#SBATCH --nice={base}" in merge) if base else ("--nice" not in merge)
+    ev = launch.render_sbatch(later, "eval", cfg, run_dir="/r", repo_dir="/repo")
+    assert f"#SBATCH --nice={base + (int(later.ring.lstrip('R')) - 1) * cfg['nice_per_ring']}" in ev
     ref = launch.render_sbatch(by_id["sd.base.ref.s0"], "merge", cfg, run_dir="/r", repo_dir="/repo",
                                keep_samples=True)
     assert "exp.cleanup" not in ref
