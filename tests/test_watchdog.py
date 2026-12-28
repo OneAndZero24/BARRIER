@@ -233,8 +233,8 @@ def test_prune_tolerates_concurrent_deletion(tmp_path, monkeypatch):
 
 def test_yield_to_on_then_off(tmp_path, monkeypatch):
     import exp.watchdog as W
-    calls, q = [], {"rows": "100_[0-3]|bx.sd.esdu.B.s0.eval|200|PENDING\n101|bx.ddpm.rl.B.s1.train|0|RUNNING\n"
-                            "300|razvan-in500-mas|0|PENDING\n"}
+    calls, q = [], {"rows": "100_[0-3]|bx.sd.esdu.B.s0.eval|200|PENDING|Priority\n101|bx.ddpm.rl.B.s1.train|0|RUNNING|None\n"
+                            "300|razvan-in500-mas|0|PENDING|Priority\n"}
 
     def fake_run(cmd, env=None, timeout=1800):
         calls.append(cmd)
@@ -246,6 +246,7 @@ def test_yield_to_on_then_off(tmp_path, monkeypatch):
     assert not any("JobId=101" in " ".join(c) or "JobId=300" in " ".join(c) for c in calls)   # running / not ours
     calls.clear(); w.yield_to()
     assert not any(c[0] == "scontrol" for c in calls)        # no change while still on
-    q["rows"] = "100_[0-3]|bx.sd.esdu.B.s0.eval|3200|PENDING\n"   # razvan finished
+    q["rows"] = ("100_[0-3]|bx.sd.esdu.B.s0.eval|3200|PENDING|Priority\n300|razvan-in500-mas|0|RUNNING|None\n"
+                 "301|razvan-in500-ewc|0|PENDING|Dependency\n")   # razvan running / held by dependency only
     w.yield_to()
     assert w.nice_base == 0 and ["scontrol", "update", "JobId=100", "Nice=200"] in calls

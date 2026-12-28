@@ -246,19 +246,22 @@ class Watchdog:
 
     # -- yield to the user's other work
     def yield_to(self) -> None:
-        """While any job of ours matching ``yield_to.pattern`` (e.g. razvan-*) is queued or running, campaign
-        jobs carry ``yield_to.nice`` extra niceness: new submissions via BARRIER_NICE_BASE, queued bx.* jobs
-        raised in place. When none remain, queued bx.* jobs are lowered back at once (D40)."""
+        """While any job of ours matching ``yield_to.pattern`` (e.g. razvan-*) is pending and eligible (waiting
+        for a GPU, not for a dependency), campaign jobs carry ``yield_to.nice`` extra niceness: new submissions
+        via BARRIER_NICE_BASE, queued bx.* jobs raised in place. Running or dependency-held razvan jobs do not
+        need it (nice also ranks us below every other user), so queued bx.* jobs are lowered back at once (D40, D41)."""
         self.nice_base = 0
         y = self.cfg.get("yield_to")
         if not y:
             return
         user, extra = os.environ.get("USER", ""), int(y.get("nice", 3000))
-        rc, q = run(["squeue", "-u", user, "-h", "-o", "%i|%j|%y|%T"])
+        rc, q = run(["squeue", "-u", user, "-h", "-o", "%i|%j|%y|%T|%r"])
         if rc != 0:
             return
-        rows = [ln.split("|") for ln in q.splitlines() if ln.count("|") == 3]
-        other = [r for r in rows if fnmatch.fnmatch(r[1], y["pattern"])]
+        rows = [ln.split("|")[:4] + [ln.split("|")[4] if ln.count("|") >= 4 else ""]
+                for ln in q.splitlines() if ln.count("|") >= 3]
+        other = [r for r in rows if fnmatch.fnmatch(r[1], y["pattern"]) and r[3] == "PENDING"
+                 and not r[4].startswith("Dependency")]
         state_f = self.home / f"yield-{self.cluster}"
         was = state_f.read_text().strip() == "on" if state_f.exists() else False
         on = bool(other)
@@ -267,7 +270,7 @@ class Watchdog:
             return
         delta = extra if on else -extra
         n = 0
-        for jid, name, nice, st in rows:
+        for jid, name, nice, st, _ in rows:
             if st != "PENDING" or not name.startswith("bx."):
                 continue
             new = max(0, int(nice or 0) + delta)
