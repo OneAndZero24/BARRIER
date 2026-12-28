@@ -24,6 +24,7 @@ Config: exp/watchdog.yaml. Stop: touch $SCRATCH/barrier/watchdog/STOP-<cluster>.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import datetime as dt
 import os
 import re
@@ -243,6 +244,40 @@ class Watchdog:
                 if not self.dry:
                     flag.write_text(now())
 
+    # -- yield to the user's other work
+    def yield_to(self) -> None:
+        """While any job of ours matching ``yield_to.pattern`` (e.g. razvan-*) is queued or running, campaign
+        jobs carry ``yield_to.nice`` extra niceness: new submissions via BARRIER_NICE_BASE, queued bx.* jobs
+        raised in place. When none remain, queued bx.* jobs are lowered back at once (D40)."""
+        self.nice_base = 0
+        y = self.cfg.get("yield_to")
+        if not y:
+            return
+        user, extra = os.environ.get("USER", ""), int(y.get("nice", 3000))
+        rc, q = run(["squeue", "-u", user, "-h", "-o", "%i|%j|%y|%T"])
+        if rc != 0:
+            return
+        rows = [ln.split("|") for ln in q.splitlines() if ln.count("|") == 3]
+        other = [r for r in rows if fnmatch.fnmatch(r[1], y["pattern"])]
+        state_f = self.home / f"yield-{self.cluster}"
+        was = state_f.read_text().strip() == "on" if state_f.exists() else False
+        on = bool(other)
+        self.nice_base = extra if on else 0
+        if on == was:
+            return
+        delta = extra if on else -extra
+        n = 0
+        for jid, name, nice, st in rows:
+            if st != "PENDING" or not name.startswith("bx."):
+                continue
+            new = max(0, int(nice or 0) + delta)
+            if not self.dry and run(["scontrol", "update", f"JobId={jid.split('_')[0]}", f"Nice={new}"])[0] == 0:
+                n += 1
+        if not self.dry:
+            state_f.write_text("on" if on else "off")
+        self.log(f"yield_to {y['pattern']}: {'ON' if on else 'OFF'} ({len(other)} jobs) -> queued campaign jobs "
+                 f"nice {'+' if on else '-'}{extra} ({n} updated)", alert=True)
+
     # -- scratch file-quota guard
     def quota_guard(self) -> None:
         """Hold our pending train/eval jobs when $SCRATCH inodes reach ``hold_at`` %, release them
@@ -326,7 +361,9 @@ class Watchdog:
                 cmd.append("--merge-only")
             if self.dry:
                 cmd.append("--dry-run")
-            rc, out = run(cmd, env={k: str(v) for k, v in (g.get("env") or {}).items()})
+            env = {k: str(v) for k, v in (g.get("env") or {}).items()}
+            env["BARRIER_NICE_BASE"] = str(getattr(self, "nice_base", 0))
+            rc, out = run(cmd, env=env)
             keep = [ln for ln in out.splitlines() if re.search(r"submit |summary|BLOCK|rror|repair", ln)
                     and not ln.startswith("#")]
             subs = sum(1 for ln in keep if "submit " in ln)
@@ -422,7 +459,7 @@ class Watchdog:
 
     def tick(self) -> None:
         self.log(f"tick ({self.cluster})")
-        for step in (self.quota_guard, self.cleanup, self.maybe_select_grid, self.unblock_when, self.launch_groups,
+        for step in (self.yield_to, self.quota_guard, self.cleanup, self.maybe_select_grid, self.unblock_when, self.launch_groups,
                      self.fill_now_slot, self.report, self.backup):
             try:
                 step()

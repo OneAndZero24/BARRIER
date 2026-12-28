@@ -242,9 +242,9 @@ def test_mem_by_setting(by_id):
 
 def test_nice_by_ring(by_id):
     cfg = launch.load_cluster("helios")
-    base = int(cfg.get("nice_base") or 0)       # D40: the campaign yields to other Helios work
+    base = int(cfg.get("nice_base") or 0)       # D40: watchdog yield_to sets BARRIER_NICE_BASE at run time
     r1 = launch.render_sbatch(by_id["flux.eraseanything.B.s0"], "train", cfg, run_dir="/r", repo_dir="/repo")
-    assert f"#SBATCH --nice={base}" in r1
+    assert (f"#SBATCH --nice={base}" in r1) if base else ("--nice" not in r1)
     later = next(j for j in by_id.values() if j.ring == "R4" and j.cluster == "helios")
     assert f"#SBATCH --nice={base + 3 * cfg['nice_per_ring']}" in launch.render_sbatch(
         later, later.stages[0], cfg, run_dir="/r", repo_dir="/repo")
@@ -397,3 +397,12 @@ def test_quota_failure_any_log_since_submission(tmp_path):
     old = time.time() - 7200          # a storage error from BEFORE the submission does not count
     os.utime(tmp_path / "logs" / "eval-5_0.out", (old, old))
     assert not quota_failure(tmp_path)
+
+
+def test_nice_base_env_override(by_id, monkeypatch):
+    cfg = launch.load_cluster("helios")
+    job = by_id["flux.eraseanything.B.s0"]          # R1
+    monkeypatch.setenv("BARRIER_NICE_BASE", "3000")
+    assert "#SBATCH --nice=3000\n" in launch.render_sbatch(job, "train", cfg, run_dir="/r", repo_dir="/repo")
+    monkeypatch.setenv("BARRIER_NICE_BASE", "0")
+    assert "--nice" not in launch.render_sbatch(job, "train", cfg, run_dir="/r", repo_dir="/repo")

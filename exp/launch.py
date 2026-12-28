@@ -160,7 +160,7 @@ def render_sbatch(job: JobSpec, stage: str, cfg: dict, *, run_dir: str, repo_dir
     ]
     # nice_base: the whole campaign yields to the cluster user's other work (D40); nice_per_ring:
     # earlier rings first among our own jobs; merges skip the ring offset (they free files, D37)
-    nice = int(cfg.get("nice_base") or 0)
+    nice = int(os.environ.get("BARRIER_NICE_BASE", cfg.get("nice_base") or 0))   # watchdog `yield_to` sets it
     if stage != "merge":
         nice += int(cfg.get("nice_per_ring") or 0) * (int(job.ring.lstrip("R")) - 1)
     if nice > 0:

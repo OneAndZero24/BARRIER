@@ -13,6 +13,8 @@ defaults:
 
 helios:
   select_grid: true
+  # D40: the campaign yields to the user's razvan-* runs while any is queued/running; back to normal at once after
+  yield_to: {pattern: "razvan-*", nice: 3000}
   # cls.angles needs the CIFAR-10 ResNet-18 base, trained by a separate job (D39)
   unblock_when:
     - jobs: ["cls.angles.analysis.s0"]

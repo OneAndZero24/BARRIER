@@ -229,3 +229,23 @@ def test_prune_tolerates_concurrent_deletion(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "unlink", racing_unlink)
     prune_run(r, full=False)            # must not raise
     assert not list((r / "gen").glob("*.png")) if (r / "gen").exists() else True
+
+
+def test_yield_to_on_then_off(tmp_path, monkeypatch):
+    import exp.watchdog as W
+    calls, q = [], {"rows": "100_[0-3]|bx.sd.esdu.B.s0.eval|200|PENDING\n101|bx.ddpm.rl.B.s1.train|0|RUNNING\n"
+                            "300|razvan-in500-mas|0|PENDING\n"}
+
+    def fake_run(cmd, env=None, timeout=1800):
+        calls.append(cmd)
+        return (0, q["rows"]) if cmd[0] == "squeue" else (0, "")
+    monkeypatch.setattr(W, "run", fake_run)
+    w = W.Watchdog("helios", {"home": str(tmp_path), "yield_to": {"pattern": "razvan-*", "nice": 3000}})
+    w.yield_to()
+    assert w.nice_base == 3000 and ["scontrol", "update", "JobId=100", "Nice=3200"] in calls
+    assert not any("JobId=101" in " ".join(c) or "JobId=300" in " ".join(c) for c in calls)   # running / not ours
+    calls.clear(); w.yield_to()
+    assert not any(c[0] == "scontrol" for c in calls)        # no change while still on
+    q["rows"] = "100_[0-3]|bx.sd.esdu.B.s0.eval|3200|PENDING\n"   # razvan finished
+    w.yield_to()
+    assert w.nice_base == 0 and ["scontrol", "update", "JobId=100", "Nice=200"] in calls
