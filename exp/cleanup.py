@@ -52,13 +52,13 @@ def prune_run(rdir: Path, full: bool = True) -> tuple[int, int]:
     rdir = Path(rdir)
     n = size = 0
     for f in sorted(rdir.rglob("*")):
-        if (f.is_file() or f.is_symlink()) and not _keep(f) and (full or _is_sample(f, rdir)):
-            try:
+        try:   # a merge job's own cleanup and the watchdog may prune the same run concurrently
+            if (f.is_file() or f.is_symlink()) and not _keep(f) and (full or _is_sample(f, rdir)):
                 size += f.lstat().st_size
-            except OSError:
-                pass
-            f.unlink()
-            n += 1
+                f.unlink()
+                n += 1
+        except FileNotFoundError:
+            continue
     for d in sorted((d for d in Path(rdir).rglob("*") if d.is_dir()), key=lambda d: -len(d.parts)):
         try:
             d.rmdir()  # only empty dirs

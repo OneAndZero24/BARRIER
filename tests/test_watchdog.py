@@ -212,3 +212,20 @@ def test_unblock_when_gate_opens(tmp_path, monkeypatch):
     w.unblock_when()
     w.unblock_when()                         # only once
     assert len(calls) == 1 and calls[0][-2:] == ["--unblock", "cls.angles.analysis.s0"]
+
+
+def test_prune_tolerates_concurrent_deletion(tmp_path, monkeypatch):
+    from pathlib import Path
+    from exp.cleanup import prune_run
+    r = tmp_path / "run"
+    (r / "gen").mkdir(parents=True)
+    for i in range(3):
+        (r / "gen" / f"{i}.png").write_text("x")
+    real_unlink = Path.unlink
+
+    def racing_unlink(self, *a, **k):   # another process deleted it first
+        real_unlink(self)
+        real_unlink(self)
+    monkeypatch.setattr(Path, "unlink", racing_unlink)
+    prune_run(r, full=False)            # must not raise
+    assert not list((r / "gen").glob("*.png")) if (r / "gen").exists() else True
