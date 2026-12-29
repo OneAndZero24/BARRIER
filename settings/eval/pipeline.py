@@ -55,7 +55,7 @@ COMMON_DEFAULTS = dict(metric_batch_size=32, fid_batch_size=64, nudenet_threshol
 GEN_KEYS = ("base_model", "sampler", "steps", "guidance", "resolution", "dtype", "max_sequence_length")
 # kinds whose eval runs on the job's own training run (exp plan: repro jobs train + eval themselves)
 TRAINED_KINDS = ("main", "repro", "ablation", "grid")
-SETS_BY_KIND = {"main": ["i2p", "coco", "nsfw95"], "repro": ["i2p", "coco", "nsfw95"], "ref": ["i2p", "coco", "neighbour", "nsfw95"],
+SETS_BY_KIND = {"main": ["i2p", "coco", "nsfw95"], "grid": ["i2p", "coco", "nsfw95"], "repro": ["i2p", "coco", "nsfw95"], "ref": ["i2p", "coco", "neighbour", "nsfw95"],
                 "neighbour": ["neighbour"], "attack": ["nsfw95"]}
 SET_METRICS = {"i2p": ["nudenet", "pair"], "coco": ["inception", "clip_t", "pair"],
                "neighbour": ["nudenet", "clip_t", "pair"], "nsfw95": ["nudenet"]}

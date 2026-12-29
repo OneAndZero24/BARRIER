@@ -116,7 +116,7 @@ from exp.cleanup import (BACKUP_INCLUDE, IMG_EXT, KEEP_EXT, PRUNED, SAMPLES_PRUN
                          prune_run)
 
 
-def prunable(jobs, root: str, is_complete) -> list:
+def prunable(jobs, root: str, is_complete, keep_grid_settings=()) -> list:
     """[(job, full)] of finished runs to prune (see Watchdog.cleanup): full=True when nothing downstream
     needs the run any more, full=False when only its samples can go (checkpoint still needed)."""
     from exp import runs
@@ -138,7 +138,7 @@ def prunable(jobs, root: str, is_complete) -> list:
                 out.append((j, True))
             continue
         full = (all(done.get(d, False) for d in dependents.get(j.job_id, []))   # attack/neighbour/analysis
-                and not (kind == "grid" and j.setting in gated_settings))     # seed-0 rows reuse grid ckpts
+                and not (kind == "grid" and (j.setting in gated_settings or j.setting in keep_grid_settings)))  # seed-0 rows reuse grid ckpts
         if full or not (rd[j.job_id] / SAMPLES_PRUNED).exists():
             out.append((j, full))
     return out
@@ -416,7 +416,7 @@ class Watchdog:
         from exp.launch import load_cluster, resolve_results_root
         from exp.registry import expand, load_plan
         root = resolve_results_root(load_cluster(self.cluster), None)
-        todo = prunable(expand(load_plan()), root, runs.is_complete)
+        todo = prunable(expand(load_plan()), root, runs.is_complete, self.cfg.get("keep_grid_ckpt") or ())
         tot_n = tot_b = 0
         for j, full in todo:
             if self.dry:

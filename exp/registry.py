@@ -178,7 +178,8 @@ def _cluster_for(plan: dict, job_id: str, default: str) -> str:
 def _make_job(plan: dict, *, job_id: str, setting: str, method: str, variant: str, seed: int,
               kind: str, row: str | None, priority: str, ring: str | None, stages: list[str],
               overrides: dict, cost_override: Any, eval_shards: int | None, depends_on: list[str],
-              table_tags: list[str], entrypoint: dict | None, gate: str = "") -> JobSpec:
+              table_tags: list[str], entrypoint: dict | None, gate: str = "",
+              time_override: dict | None = None) -> JobSpec:
     scfg = plan["settings"][setting]
     if ring in (None, "auto"):
         ring = assign_ring(kind, setting, method, variant, seed, priority, plan.get("r1_methods", []))
@@ -186,7 +187,7 @@ def _make_job(plan: dict, *, job_id: str, setting: str, method: str, variant: st
     ep_all = deep_merge(plan.get("default_entrypoint", {}), scfg.get("entrypoint", {}))
     ep_all = deep_merge(ep_all, entrypoint or {})
     ep = {s: ep_all[s] for s in stages}
-    stage_time = scfg.get("time", {})
+    stage_time = {**scfg.get("time", {}), **(time_override or {})}   # generator `time` wins (not hashed)
     return JobSpec(
         job_id=job_id, setting=setting, method=method, variant=variant, seed=int(seed), kind=kind,
         row=row, ring=ring, priority=priority,
@@ -329,7 +330,8 @@ def _expand_secondary(plan: dict) -> list[JobSpec]:
                                 cost_override=cost, eval_shards=block.get("eval_shards"),
                                 depends_on=[d.format(**fmt) for d in block.get("depends_on", [])],
                                 table_tags=list(tags),
-                                entrypoint=deep_merge(block.get("entrypoint") or {}, mcfg.get("entrypoint") or {})))
+                                entrypoint=deep_merge(block.get("entrypoint") or {}, mcfg.get("entrypoint") or {}),
+                                time_override=block.get("time")))
     return jobs
 
 

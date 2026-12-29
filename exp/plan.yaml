@@ -532,6 +532,159 @@ secondary:
     grid: {param: preserver.mu_scale, values: [0.1, 0.3, 1.0, 3.0, 10.0]}   # mu = mu_cal x scale
     overrides: *ddpm_grid_ov
 
+  # D43 (2026-12-29): SD/Flux B lambda re-selection on seed 0 with the proxy eval (fixed subsets: SD 1000 I2P +
+  # 1000 COCO, Flux 500 + 500; plus nsfw95). proxy: true -> never in a paper table. Rule in DECISIONS D43.
+  - name: sd_grid_B
+    kind: grid
+    settings: [sd]
+    methods: [esdu, salun, strong]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 5.0
+    time: {eval: "03:00:00"}
+    table_tags: [sd_grid]
+    grid: {param: preserver.lambda, values: [2.0, 5.0, 20.0]}
+    overrides: &t2i_grid_ov {proxy: true, eval: {profile: proxy}}
+
+  - name: flux_grid_B_esd
+    kind: grid
+    settings: [flux]
+    methods: [esd]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 1
+    cost_gpu_h: 16.0
+    time: {eval: "02:00:00"}
+    table_tags: [flux_grid]
+    grid: {param: preserver.lambda, values: [0.05, 0.1, 0.2]}
+    overrides: *t2i_grid_ov
+
+  - name: flux_grid_B_ea
+    kind: grid
+    settings: [flux]
+    methods: [eraseanything]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 1
+    cost_gpu_h: 16.0
+    time: {eval: "02:00:00"}
+    table_tags: [flux_grid]
+    grid: {param: preserver.lambda, values: [0.1, 0.2]}
+    overrides: *t2i_grid_ov
+
+  - name: flux_grid_B_port
+    kind: grid
+    settings: [flux]
+    methods: [nsfw_port]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 1
+    cost_gpu_h: 16.0
+    time: {eval: "02:00:00"}
+    table_tags: [flux_grid]
+    grid: {param: preserver.lambda, values: [2.0, 5.0]}
+    overrides: *t2i_grid_ov
+
+  # D43: DDPM B knob tuning (seed 0, same proxy eval and selection rule as D15) at the selected lambda and the next
+  # grid value up: protected rank k, interval percentiles, actual bounds. Same R baselines; recipe unchanged.
+  - name: ddpm_tune_B_rl
+    kind: grid
+    settings: [ddpm]
+    methods: [rl]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 1.5
+    table_tags: [ddpm_tune]
+    rows: ["tune:l1-k64", "tune:l1-k128", "tune:l1-p1-99", "tune:l1-actual", "tune:l1-k128-p1-99", "tune:l2-k64", "tune:l2-k128", "tune:l2-p1-99", "tune:l2-actual", "tune:l2-k128-p1-99"]
+    overrides: {proxy: true, eval: {profile: proxy, fid_n_per_class: 100}}
+    row_overrides:
+      "tune:l1-k64": {preserver: {lambda: 1.0, k: 64}}
+      "tune:l1-k128": {preserver: {lambda: 1.0, k: 128}}
+      "tune:l1-p1-99": {preserver: {lambda: 1.0, percentiles: [1, 99]}}
+      "tune:l1-actual": {preserver: {lambda: 1.0, use_actual_bounds: true}}
+      "tune:l1-k128-p1-99": {preserver: {lambda: 1.0, k: 128, percentiles: [1, 99]}}
+      "tune:l2-k64": {preserver: {lambda: 2.0, k: 64}}
+      "tune:l2-k128": {preserver: {lambda: 2.0, k: 128}}
+      "tune:l2-p1-99": {preserver: {lambda: 2.0, percentiles: [1, 99]}}
+      "tune:l2-actual": {preserver: {lambda: 2.0, use_actual_bounds: true}}
+      "tune:l2-k128-p1-99": {preserver: {lambda: 2.0, k: 128, percentiles: [1, 99]}}
+
+  - name: ddpm_tune_B_salun
+    kind: grid
+    settings: [ddpm]
+    methods: [salun]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 1.5
+    table_tags: [ddpm_tune]
+    rows: ["tune:l1-k64", "tune:l1-k128", "tune:l1-p1-99", "tune:l1-actual", "tune:l1-k128-p1-99", "tune:l2-k64", "tune:l2-k128", "tune:l2-p1-99", "tune:l2-actual", "tune:l2-k128-p1-99"]
+    overrides: {proxy: true, eval: {profile: proxy, fid_n_per_class: 100}}
+    row_overrides:
+      "tune:l1-k64": {preserver: {lambda: 1.0, k: 64}}
+      "tune:l1-k128": {preserver: {lambda: 1.0, k: 128}}
+      "tune:l1-p1-99": {preserver: {lambda: 1.0, percentiles: [1, 99]}}
+      "tune:l1-actual": {preserver: {lambda: 1.0, use_actual_bounds: true}}
+      "tune:l1-k128-p1-99": {preserver: {lambda: 1.0, k: 128, percentiles: [1, 99]}}
+      "tune:l2-k64": {preserver: {lambda: 2.0, k: 64}}
+      "tune:l2-k128": {preserver: {lambda: 2.0, k: 128}}
+      "tune:l2-p1-99": {preserver: {lambda: 2.0, percentiles: [1, 99]}}
+      "tune:l2-actual": {preserver: {lambda: 2.0, use_actual_bounds: true}}
+      "tune:l2-k128-p1-99": {preserver: {lambda: 2.0, k: 128, percentiles: [1, 99]}}
+
+  - name: ddpm_tune_B_semu
+    kind: grid
+    settings: [ddpm]
+    methods: [semu]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 1.5
+    table_tags: [ddpm_tune]
+    rows: ["tune:l0.3-k64", "tune:l0.3-k128", "tune:l0.3-p1-99", "tune:l0.3-actual", "tune:l0.3-k128-p1-99", "tune:l1-k64", "tune:l1-k128", "tune:l1-p1-99", "tune:l1-actual", "tune:l1-k128-p1-99"]
+    overrides: {proxy: true, eval: {profile: proxy, fid_n_per_class: 100}}
+    row_overrides:
+      "tune:l0.3-k64": {preserver: {lambda: 0.3, k: 64}}
+      "tune:l0.3-k128": {preserver: {lambda: 0.3, k: 128}}
+      "tune:l0.3-p1-99": {preserver: {lambda: 0.3, percentiles: [1, 99]}}
+      "tune:l0.3-actual": {preserver: {lambda: 0.3, use_actual_bounds: true}}
+      "tune:l0.3-k128-p1-99": {preserver: {lambda: 0.3, k: 128, percentiles: [1, 99]}}
+      "tune:l1-k64": {preserver: {lambda: 1.0, k: 64}}
+      "tune:l1-k128": {preserver: {lambda: 1.0, k: 128}}
+      "tune:l1-p1-99": {preserver: {lambda: 1.0, percentiles: [1, 99]}}
+      "tune:l1-actual": {preserver: {lambda: 1.0, use_actual_bounds: true}}
+      "tune:l1-k128-p1-99": {preserver: {lambda: 1.0, k: 128, percentiles: [1, 99]}}
+
   - name: analyses
     kind: analysis
     settings: [cls]

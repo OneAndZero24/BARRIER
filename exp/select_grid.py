@@ -42,7 +42,8 @@ CSV_COLS = ["method", "variant", "param", "value", "ua", "ra", "fid", "fid_n_per
 
 
 def grid_jobs(jobs: Iterable[JobSpec], setting: str = SETTING) -> list[JobSpec]:
-    return [j for j in jobs if j.setting == setting and j.kind == "grid"]
+    # only the pre-registered D15 grids; D43 tune points (ddpm_tune) never re-select the main rows
+    return [j for j in jobs if j.setting == setting and j.kind == "grid" and "ddpm_grid" in j.table_tags]
 
 
 def _param_of(plan: dict, setting: str, variant: str) -> str:

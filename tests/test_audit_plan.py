@@ -86,7 +86,7 @@ def test_audit_c6_pairing_holds_with_grid_selection():
     for j in jobs:
         if j.kind == "grid" and j.variant in ("R", "B"):
             c = _flat(j.resolved["config"])
-            grids[(j.method,)].append({k: v for k, v in c.items() if not k.startswith("preserver.")})
+            grids[(j.setting, j.method)].append({k: v for k, v in c.items() if not k.startswith("preserver.")})
     for k, cfgs in grids.items():
         assert all(c == cfgs[0] for c in cfgs), k
 
