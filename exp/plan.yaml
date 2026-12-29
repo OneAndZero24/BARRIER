@@ -841,7 +841,7 @@ secondary:
   # D48 (2026-12-29, user: top priority): data-free BARRIER, the paper's DDPM "no remain" variant on every setting.
   # Outer bounds = forget bounds +- gamma (infinity_scale 20) instead of the observed retain range; no retain images
   # reach the update (DDPM/cls also stop drawing retain batches). lambda = the main B row's selected value (gated
-  # until selected); cls has no selection (lambda 1). Seed 0 first (R1), then seeds 1-2 (R2).
+  # until selected); cls has no selection (lambda 1). Spiral: seed 0 first (R1), seeds 1-2 in R3 (after every seed-0 row, before the other seeds 1-2 in R4/R5).
   - name: ddpm_datafree_s0
     kind: ablation
     settings: [ddpm]
@@ -864,7 +864,7 @@ secondary:
     seeds: [1, 2]
     job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
     priority: P0
-    ring: R2
+    ring: R3
     stages: [train, eval, merge]
     table_tags: [datafree]
     use_selection: true
@@ -892,7 +892,7 @@ secondary:
     seeds: [1, 2]
     job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
     priority: P0
-    ring: R2
+    ring: R3
     stages: [train, eval, merge]
     table_tags: [datafree]
     use_selection: true
@@ -920,7 +920,7 @@ secondary:
     seeds: [1, 2]
     job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
     priority: P0
-    ring: R2
+    ring: R3
     stages: [train, eval, merge]
     table_tags: [datafree]
     use_selection: true
@@ -948,7 +948,7 @@ secondary:
     seeds: [1, 2]
     job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
     priority: P0
-    ring: R2
+    ring: R3
     stages: [train, eval, merge]
     table_tags: [datafree]
     use_selection: true
