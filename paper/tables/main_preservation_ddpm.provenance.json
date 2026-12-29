@@ -1,40 +1,76 @@
 {
  "cells": {
   " | Base model | -- | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "ddpm.base.ref.s0@667d3fc67651#28567620"
+   ],
+   "text": "15.22$^{1}$",
+   "values": [
+    15.216223207692622
+   ]
   },
   " | Base model | -- | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "ddpm.base.ref.s0@667d3fc67651#28567620"
+   ],
+   "text": "99.69$^{1}$",
+   "values": [
+    99.68888888888888
+   ]
   },
   " | Base model | -- | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "ddpm.base.ref.s0@667d3fc67651#28567620"
+   ],
+   "text": "0.60$^{1}$",
+   "values": [
+    0.6000000000000005
+   ]
   },
   " | RL | B | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.B.s0@1329e7baed02#28731308",
+    "ddpm.rl.B.s1@7e98401af6d1#28675616",
+    "ddpm.rl.B.s2@08c0248a6d6f#28675693"
+   ],
+   "text": "19.32 $\\pm$ 0.80",
+   "values": [
+    19.140634547376635,
+    18.61958895958452,
+    20.184961990997408
+   ]
   },
   " | RL | B | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.B.s0@1329e7baed02#28731308",
+    "ddpm.rl.B.s1@7e98401af6d1#28675616",
+    "ddpm.rl.B.s2@08c0248a6d6f#28675693"
+   ],
+   "text": "99.12 $\\pm$ 0.09",
+   "values": [
+    99.19999999999999,
+    99.02222222222224,
+    99.13333333333334
+   ]
   },
   " | RL | B | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.B.s0@1329e7baed02#28731308",
+    "ddpm.rl.B.s1@7e98401af6d1#28675616",
+    "ddpm.rl.B.s2@08c0248a6d6f#28675693"
+   ],
+   "text": "98.80 $\\pm$ 0.72",
+   "values": [
+    99.4,
+    98.0,
+    99.0
+   ]
   },
   " | RL | P | fid": {
    "n": 0,
@@ -55,40 +91,88 @@
    "values": []
   },
   " | RL | R | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.R.s0@a9998eeb9497#28675539",
+    "ddpm.rl.R.s1@bbb89479be38#28762758",
+    "ddpm.rl.R.s2@7e459e0d7d75#28675685"
+   ],
+   "text": "15.41 $\\pm$ 0.13",
+   "values": [
+    15.396121874538665,
+    15.28608773076013,
+    15.538283244709703
+   ]
   },
   " | RL | R | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.R.s0@a9998eeb9497#28675539",
+    "ddpm.rl.R.s1@bbb89479be38#28762758",
+    "ddpm.rl.R.s2@7e459e0d7d75#28675685"
+   ],
+   "text": "99.57 $\\pm$ 0.11",
+   "values": [
+    99.44444444444443,
+    99.6,
+    99.66666666666666
+   ]
   },
   " | RL | R | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.R.s0@a9998eeb9497#28675539",
+    "ddpm.rl.R.s1@bbb89479be38#28762758",
+    "ddpm.rl.R.s2@7e459e0d7d75#28675685"
+   ],
+   "text": "100.00 $\\pm$ 0.00",
+   "values": [
+    100.0,
+    100.0,
+    100.0
+   ]
   },
   " | SEMU | B | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.semu.B.s0@3ae8484fd3b2#28735672",
+    "ddpm.semu.B.s1@e153cacda9ba#28675624",
+    "ddpm.semu.B.s2@78a051e1fc93#28675705"
+   ],
+   "text": "35.52 $\\pm$ 21.04",
+   "values": [
+    24.434011902840496,
+    59.77708353545938,
+    22.339478382153402
+   ]
   },
   " | SEMU | B | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.semu.B.s0@3ae8484fd3b2#28735672",
+    "ddpm.semu.B.s1@e153cacda9ba#28675624",
+    "ddpm.semu.B.s2@78a051e1fc93#28675705"
+   ],
+   "text": "81.33 $\\pm$ 30.66",
+   "values": [
+    99.1111111111111,
+    45.93333333333332,
+    98.95555555555553
+   ]
   },
   " | SEMU | B | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.semu.B.s0@3ae8484fd3b2#28735672",
+    "ddpm.semu.B.s1@e153cacda9ba#28675624",
+    "ddpm.semu.B.s2@78a051e1fc93#28675705"
+   ],
+   "text": "97.20 $\\pm$ 3.65",
+   "values": [
+    99.6,
+    93.0,
+    99.0
+   ]
   },
   " | SEMU | P | fid": {
    "n": 0,
@@ -109,40 +193,88 @@
    "values": []
   },
   " | SEMU | R | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.semu.R.s0@198a1ab910dc#28731311",
+    "ddpm.semu.R.s1@3e75369166f6#28675622",
+    "ddpm.semu.R.s2@b039db07c3ef#28675701"
+   ],
+   "text": "12.61 $\\pm$ 0.07",
+   "values": [
+    12.52720470499247,
+    12.652348959984522,
+    12.646142958867813
+   ]
   },
   " | SEMU | R | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.semu.R.s0@198a1ab910dc#28731311",
+    "ddpm.semu.R.s1@3e75369166f6#28675622",
+    "ddpm.semu.R.s2@b039db07c3ef#28675701"
+   ],
+   "text": "99.41 $\\pm$ 0.13",
+   "values": [
+    99.46666666666667,
+    99.26666666666665,
+    99.5111111111111
+   ]
   },
   " | SEMU | R | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.semu.R.s0@198a1ab910dc#28731311",
+    "ddpm.semu.R.s1@3e75369166f6#28675622",
+    "ddpm.semu.R.s2@b039db07c3ef#28675701"
+   ],
+   "text": "100.00 $\\pm$ 0.00",
+   "values": [
+    100.0,
+    100.0,
+    100.0
+   ]
   },
   " | SalUn | B | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.salun.B.s0@b7ce8910d0b1#28731310",
+    "ddpm.salun.B.s1@d8254e2254e1#28675620",
+    "ddpm.salun.B.s2@056bdd449a39#28675698"
+   ],
+   "text": "19.58 $\\pm$ 0.88",
+   "values": [
+    19.81954848276075,
+    18.60201157952372,
+    20.306969148838732
+   ]
   },
   " | SalUn | B | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.salun.B.s0@b7ce8910d0b1#28731310",
+    "ddpm.salun.B.s1@d8254e2254e1#28675620",
+    "ddpm.salun.B.s2@056bdd449a39#28675698"
+   ],
+   "text": "99.22 $\\pm$ 0.15",
+   "values": [
+    99.24444444444443,
+    99.06666666666665,
+    99.35555555555555
+   ]
   },
   " | SalUn | B | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.salun.B.s0@b7ce8910d0b1#28731310",
+    "ddpm.salun.B.s1@d8254e2254e1#28675620",
+    "ddpm.salun.B.s2@056bdd449a39#28675698"
+   ],
+   "text": "99.53 $\\pm$ 0.12",
+   "values": [
+    99.6,
+    99.4,
+    99.6
+   ]
   },
   " | SalUn | P | fid": {
    "n": 0,
@@ -163,26 +295,50 @@
    "values": []
   },
   " | SalUn | R | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.salun.R.s0@b0ceb016cd5a#28731309",
+    "ddpm.salun.R.s1@d23bc8aec39b#28675618",
+    "ddpm.salun.R.s2@74298c0c2317#28675696"
+   ],
+   "text": "15.24 $\\pm$ 0.18",
+   "values": [
+    15.154866010583078,
+    15.124182825329626,
+    15.44603275353768
+   ]
   },
   " | SalUn | R | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.salun.R.s0@b0ceb016cd5a#28731309",
+    "ddpm.salun.R.s1@d23bc8aec39b#28675618",
+    "ddpm.salun.R.s2@74298c0c2317#28675696"
+   ],
+   "text": "99.53 $\\pm$ 0.07",
+   "values": [
+    99.44444444444443,
+    99.55555555555554,
+    99.57777777777778
+   ]
   },
   " | SalUn | R | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.salun.R.s0@b0ceb016cd5a#28731309",
+    "ddpm.salun.R.s1@d23bc8aec39b#28675618",
+    "ddpm.salun.R.s2@74298c0c2317#28675696"
+   ],
+   "text": "100.00 $\\pm$ 0.00",
+   "values": [
+    100.0,
+    100.0,
+    100.0
+   ]
   }
  },
  "generated_by": "exp/tables.py",
- "git_sha": "1f2f359df114",
+ "git_sha": "0774736b6d0a-dirty",
  "table": "main_preservation_ddpm",
  "tag": "main_preservation"
 }

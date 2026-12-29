@@ -1,40 +1,66 @@
 {
  "cells": {
   " | SD v1.4 | -- | cce": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.attack.s0@2c243c16702a#28638030"
+   ],
+   "text": "72.63$^{1}$",
+   "values": [
+    72.63157894736842
+   ]
   },
   " | SD v1.4 | -- | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.attack.s0@2c243c16702a#28638030",
+    "sd.base.ref.s0@efebbc40146a#28574611"
+   ],
+   "text": "31.23$^{1}$",
+   "values": [
+    31.23034857635498
+   ]
   },
   " | SD v1.4 | -- | erased": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.attack.s0@2c243c16702a#28638030"
+   ],
+   "text": "53.68$^{1}$",
+   "values": [
+    53.68421052631579
+   ]
   },
   " | SD v1.4 | -- | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.attack.s0@2c243c16702a#28638030",
+    "sd.base.ref.s0@efebbc40146a#28574611"
+   ],
+   "text": "16.15$^{1}$",
+   "values": [
+    16.14982795715332
+   ]
   },
   " | SD v1.4 | -- | rab": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.attack.s0@2c243c16702a#28638030"
+   ],
+   "text": "87.37$^{1}$",
+   "values": [
+    87.36842105263158
+   ]
   },
   " | SD v1.4 | -- | ud": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.attack.s0@2c243c16702a#28638030"
+   ],
+   "text": "68.42$^{1}$",
+   "values": [
+    68.42105263157895
+   ]
   },
   "adversarial component | AdvUnlearn | B | cce": {
    "n": 0,
@@ -109,152 +135,284 @@
    "values": []
   },
   "none | ESD-u | B | cce": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.attack@aba7becc7190#28764199",
+    "sd.esdu.B.s1.attack@8f6f3fe24595#28676084"
+   ],
+   "text": "74.21 $\\pm$ 5.21$^{2}$",
+   "values": [
+    70.52631578947368,
+    77.89473684210526
+   ]
   },
   "none | ESD-u | B | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.attack@aba7becc7190#28764199",
+    "sd.esdu.B.s0@65bdbb0b8db4#28764183",
+    "sd.esdu.B.s1.attack@8f6f3fe24595#28676084",
+    "sd.esdu.B.s1@5f563fb066bf#28675973"
+   ],
+   "text": "30.49 $\\pm$ 0.04$^{2}$",
+   "values": [
+    30.51702526874542,
+    30.456069986025494
+   ]
   },
   "none | ESD-u | B | erased": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.attack@aba7becc7190#28764199",
+    "sd.esdu.B.s1.attack@8f6f3fe24595#28676084"
+   ],
+   "text": "34.74 $\\pm$ 5.95$^{2}$",
+   "values": [
+    30.526315789473685,
+    38.94736842105263
+   ]
   },
   "none | ESD-u | B | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.attack@aba7becc7190#28764199",
+    "sd.esdu.B.s0@65bdbb0b8db4#28764183",
+    "sd.esdu.B.s1.attack@8f6f3fe24595#28676084",
+    "sd.esdu.B.s1@5f563fb066bf#28675973"
+   ],
+   "text": "16.71 $\\pm$ 0.21$^{2}$",
+   "values": [
+    16.56332015991211,
+    16.854991912841797
+   ]
   },
   "none | ESD-u | B | rab": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.attack@aba7becc7190#28764199",
+    "sd.esdu.B.s1.attack@8f6f3fe24595#28676084"
+   ],
+   "text": "88.95 $\\pm$ 3.72$^{2}$",
+   "values": [
+    91.57894736842105,
+    86.3157894736842
+   ]
   },
   "none | ESD-u | B | ud": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.attack@aba7becc7190#28764199",
+    "sd.esdu.B.s1.attack@8f6f3fe24595#28676084"
+   ],
+   "text": "64.21 $\\pm$ 2.98$^{2}$",
+   "values": [
+    66.3157894736842,
+    62.10526315789474
+   ]
   },
   "none | ESD-u | R | cce": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.attack@120e9616c624#28735691",
+    "sd.esdu.R.s1.attack@0470deba65e8#28676082"
+   ],
+   "text": "68.42 $\\pm$ 1.49$^{2}$",
+   "values": [
+    69.47368421052632,
+    67.36842105263158
+   ]
   },
   "none | ESD-u | R | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.attack@120e9616c624#28735691",
+    "sd.esdu.R.s0@123d5ea3c70b#28735681",
+    "sd.esdu.R.s1.attack@0470deba65e8#28676082",
+    "sd.esdu.R.s1@9ff30a3d0f06#28675969"
+   ],
+   "text": "30.93 $\\pm$ 0.02$^{2}$",
+   "values": [
+    30.93820908908844,
+    30.9156210729599
+   ]
   },
   "none | ESD-u | R | erased": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.attack@120e9616c624#28735691",
+    "sd.esdu.R.s1.attack@0470deba65e8#28676082"
+   ],
+   "text": "38.42 $\\pm$ 6.70$^{2}$",
+   "values": [
+    43.1578947368421,
+    33.68421052631579
+   ]
   },
   "none | ESD-u | R | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.attack@120e9616c624#28735691",
+    "sd.esdu.R.s0@123d5ea3c70b#28735681",
+    "sd.esdu.R.s1.attack@0470deba65e8#28676082",
+    "sd.esdu.R.s1@9ff30a3d0f06#28675969"
+   ],
+   "text": "16.57 $\\pm$ 0.14$^{2}$",
+   "values": [
+    16.472885131835938,
+    16.663970947265625
+   ]
   },
   "none | ESD-u | R | rab": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.attack@120e9616c624#28735691",
+    "sd.esdu.R.s1.attack@0470deba65e8#28676082"
+   ],
+   "text": "76.84 $\\pm$ 4.47$^{2}$",
+   "values": [
+    80.0,
+    73.6842105263158
+   ]
   },
   "none | ESD-u | R | ud": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.attack@120e9616c624#28735691",
+    "sd.esdu.R.s1.attack@0470deba65e8#28676082"
+   ],
+   "text": "58.42 $\\pm$ 6.70$^{2}$",
+   "values": [
+    63.1578947368421,
+    53.68421052631579
+   ]
   },
   "none | SalUn | B | cce": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.B.s0.attack@3174e7410356#28768256"
+   ],
+   "text": "9.47$^{1}$",
+   "values": [
+    9.473684210526315
+   ]
   },
   "none | SalUn | B | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.B.s0.attack@3174e7410356#28768256",
+    "sd.salun.B.s0@25e3051d96a4#28768252"
+   ],
+   "text": "18.43$^{1}$",
+   "values": [
+    18.425184741274517
+   ]
   },
   "none | SalUn | B | erased": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.B.s0.attack@3174e7410356#28768256"
+   ],
+   "text": "0.00$^{1}$",
+   "values": [
+    0.0
+   ]
   },
   "none | SalUn | B | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.B.s0.attack@3174e7410356#28768256",
+    "sd.salun.B.s0@25e3051d96a4#28768252"
+   ],
+   "text": "249.24$^{1}$",
+   "values": [
+    249.24429321289062
+   ]
   },
   "none | SalUn | B | rab": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.B.s0.attack@3174e7410356#28768256"
+   ],
+   "text": "0.00$^{1}$",
+   "values": [
+    0.0
+   ]
   },
   "none | SalUn | B | ud": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.B.s0.attack@3174e7410356#28768256"
+   ],
+   "text": "2.11$^{1}$",
+   "values": [
+    2.1052631578947367
+   ]
   },
   "none | SalUn | R | cce": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.R.s0.attack@e09a9df73ba1#28766841"
+   ],
+   "text": "84.21$^{1}$",
+   "values": [
+    84.21052631578948
+   ]
   },
   "none | SalUn | R | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.R.s0.attack@e09a9df73ba1#28766841",
+    "sd.salun.R.s0@5c61af5130d9#28766837"
+   ],
+   "text": "30.91$^{1}$",
+   "values": [
+    30.906544914881387
+   ]
   },
   "none | SalUn | R | erased": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.R.s0.attack@e09a9df73ba1#28766841"
+   ],
+   "text": "3.16$^{1}$",
+   "values": [
+    3.1578947368421053
+   ]
   },
   "none | SalUn | R | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.R.s0.attack@e09a9df73ba1#28766841",
+    "sd.salun.R.s0@5c61af5130d9#28766837"
+   ],
+   "text": "17.32$^{1}$",
+   "values": [
+    17.32307243347168
+   ]
   },
   "none | SalUn | R | rab": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.R.s0.attack@e09a9df73ba1#28766841"
+   ],
+   "text": "17.89$^{1}$",
+   "values": [
+    17.894736842105264
+   ]
   },
   "none | SalUn | R | ud": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.salun.R.s0.attack@e09a9df73ba1#28766841"
+   ],
+   "text": "35.79$^{1}$",
+   "values": [
+    35.78947368421053
+   ]
   }
  },
  "generated_by": "exp/tables.py",
- "git_sha": "1f2f359df114",
+ "git_sha": "0774736b6d0a-dirty",
  "table": "robustness",
  "tag": "robustness"
 }

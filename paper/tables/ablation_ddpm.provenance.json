@@ -1,170 +1,428 @@
 {
  "cells": {
   " | $\\lambda$=0 | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-lam0.s0@bb047cc8c652#28731312",
+    "ddpm.rl.abl-lam0.s1@050cc73296e0#28675669",
+    "ddpm.rl.abl-lam0.s2@3aa107f3960b#28675831"
+   ],
+   "text": "30.12 $\\pm$ 1.67",
+   "values": [
+    32.045877968470336,
+    29.05426744345658,
+    29.25836374167443
+   ]
   },
   " | $\\lambda$=0 | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-lam0.s0@bb047cc8c652#28731312",
+    "ddpm.rl.abl-lam0.s1@050cc73296e0#28675669",
+    "ddpm.rl.abl-lam0.s2@3aa107f3960b#28675831"
+   ],
+   "text": "86.24 $\\pm$ 1.25",
+   "values": [
+    84.82222222222222,
+    86.73333333333333,
+    87.17777777777778
+   ]
   },
   " | $\\lambda$=0 | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-lam0.s0@bb047cc8c652#28731312",
+    "ddpm.rl.abl-lam0.s1@050cc73296e0#28675669",
+    "ddpm.rl.abl-lam0.s2@3aa107f3960b#28675831"
+   ],
+   "text": "80.13 $\\pm$ 4.80",
+   "values": [
+    75.4,
+    80.0,
+    85.0
+   ]
   },
   " | Centre only | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-centre_only.s0@1a8a6ac4c8e1#28675603",
+    "ddpm.rl.abl-centre_only.s1@4b0d882f3e25#28675662",
+    "ddpm.rl.abl-centre_only.s2@18412ff5099f#28675826"
+   ],
+   "text": "74.43 $\\pm$ 6.53",
+   "values": [
+    68.11120092492939,
+    81.14515791928653,
+    74.01904975224352
+   ]
   },
   " | Centre only | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-centre_only.s0@1a8a6ac4c8e1#28675603",
+    "ddpm.rl.abl-centre_only.s1@4b0d882f3e25#28675662",
+    "ddpm.rl.abl-centre_only.s2@18412ff5099f#28675826"
+   ],
+   "text": "63.48 $\\pm$ 3.00",
+   "values": [
+    66.35555555555555,
+    60.37777777777777,
+    63.71111111111111
+   ]
   },
   " | Centre only | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-centre_only.s0@1a8a6ac4c8e1#28675603",
+    "ddpm.rl.abl-centre_only.s1@4b0d882f3e25#28675662",
+    "ddpm.rl.abl-centre_only.s2@18412ff5099f#28675826"
+   ],
+   "text": "97.73 $\\pm$ 0.42",
+   "values": [
+    97.39999999999999,
+    98.2,
+    97.6
+   ]
+  },
+  " | Full BARRIER ($\\lambda$=1) | fid": {
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-lam1.s0@3b68d5d35eae#28675606",
+    "ddpm.rl.abl-lam1.s1@3a251a1eb2d6#28675672",
+    "ddpm.rl.abl-lam1.s2@09de6e037ae8#28675834"
+   ],
+   "text": "18.48 $\\pm$ 0.84",
+   "values": [
+    17.74600043480484,
+    18.291715297001303,
+    19.391369358505926
+   ]
+  },
+  " | Full BARRIER ($\\lambda$=1) | ra": {
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-lam1.s0@3b68d5d35eae#28675606",
+    "ddpm.rl.abl-lam1.s1@3a251a1eb2d6#28675672",
+    "ddpm.rl.abl-lam1.s2@09de6e037ae8#28675834"
+   ],
+   "text": "99.02 $\\pm$ 0.06",
+   "values": [
+    99.06666666666666,
+    99.04444444444445,
+    98.95555555555556
+   ]
+  },
+  " | Full BARRIER ($\\lambda$=1) | ua": {
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-lam1.s0@3b68d5d35eae#28675606",
+    "ddpm.rl.abl-lam1.s1@3a251a1eb2d6#28675672",
+    "ddpm.rl.abl-lam1.s2@09de6e037ae8#28675834"
+   ],
+   "text": "98.40 $\\pm$ 1.56",
+   "values": [
+    99.2,
+    96.6,
+    99.4
+   ]
   },
   " | Full BARRIER ($\\lambda$=2) | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.repro.B.s0@c36a090df1e0#28567623",
+    "ddpm.rl.abl-lam2.s1@2fbc85f43096#28675674",
+    "ddpm.rl.abl-lam2.s2@0fbc03449028#28675838"
+   ],
+   "text": "17.46 $\\pm$ 0.30",
+   "values": [
+    17.22679860967628,
+    17.36176518517658,
+    17.79962382574945
+   ]
   },
   " | Full BARRIER ($\\lambda$=2) | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.repro.B.s0@c36a090df1e0#28567623",
+    "ddpm.rl.abl-lam2.s1@2fbc85f43096#28675674",
+    "ddpm.rl.abl-lam2.s2@0fbc03449028#28675838"
+   ],
+   "text": "98.98 $\\pm$ 0.12",
+   "values": [
+    99.04444444444445,
+    98.84444444444443,
+    99.04444444444445
+   ]
   },
   " | Full BARRIER ($\\lambda$=2) | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.repro.B.s0@c36a090df1e0#28567623",
+    "ddpm.rl.abl-lam2.s1@2fbc85f43096#28675674",
+    "ddpm.rl.abl-lam2.s2@0fbc03449028#28675838"
+   ],
+   "text": "96.13 $\\pm$ 1.75",
+   "values": [
+    96.6,
+    94.19999999999999,
+    97.6
+   ]
   },
   " | IA only | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-ia_only.s0@330085f49e5a#28675604",
+    "ddpm.rl.abl-ia_only.s1@8913579221bb#28675665",
+    "ddpm.rl.abl-ia_only.s2@82963c83f860#28675828"
+   ],
+   "text": "14.91 $\\pm$ 0.01",
+   "values": [
+    14.904819628434382,
+    14.921640109175428,
+    14.911316270722011
+   ]
   },
   " | IA only | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-ia_only.s0@330085f49e5a#28675604",
+    "ddpm.rl.abl-ia_only.s1@8913579221bb#28675665",
+    "ddpm.rl.abl-ia_only.s2@82963c83f860#28675828"
+   ],
+   "text": "99.67 $\\pm$ 0.00",
+   "values": [
+    99.66666666666667,
+    99.66666666666667,
+    99.66666666666667
+   ]
   },
   " | IA only | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-ia_only.s0@330085f49e5a#28675604",
+    "ddpm.rl.abl-ia_only.s1@8913579221bb#28675665",
+    "ddpm.rl.abl-ia_only.s2@82963c83f860#28675828"
+   ],
+   "text": "1.33 $\\pm$ 0.31",
+   "values": [
+    1.4000000000000012,
+    1.0000000000000009,
+    1.6000000000000014
+   ]
   },
   " | Restricted ($\\lambda$=0) | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-restricted.s0@e842c2650cfd#28735677",
+    "ddpm.rl.abl-restricted.s1@daec6d447cea#28675678",
+    "ddpm.rl.abl-restricted.s2@de671c310b75#28675840"
+   ],
+   "text": "44.91 $\\pm$ 0.76",
+   "values": [
+    44.03090169310656,
+    45.4042192211632,
+    45.28289586729176
+   ]
   },
   " | Restricted ($\\lambda$=0) | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-restricted.s0@e842c2650cfd#28735677",
+    "ddpm.rl.abl-restricted.s1@daec6d447cea#28675678",
+    "ddpm.rl.abl-restricted.s2@de671c310b75#28675840"
+   ],
+   "text": "74.40 $\\pm$ 6.81",
+   "values": [
+    81.24444444444445,
+    67.62222222222222,
+    74.33333333333334
+   ]
   },
   " | Restricted ($\\lambda$=0) | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-restricted.s0@e842c2650cfd#28735677",
+    "ddpm.rl.abl-restricted.s1@daec6d447cea#28675678",
+    "ddpm.rl.abl-restricted.s2@de671c310b75#28675840"
+   ],
+   "text": "81.67 $\\pm$ 3.88",
+   "values": [
+    77.2,
+    83.6,
+    84.2
+   ]
   },
   " | SVD only | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-svd_only.s0@da465f221596#28731313",
+    "ddpm.rl.abl-svd_only.s1@c72e9301eac6#28675680",
+    "ddpm.rl.abl-svd_only.s2@253f248aa0a2#28675843"
+   ],
+   "text": "22.48 $\\pm$ 0.31",
+   "values": [
+    22.836184114583148,
+    22.249140603469982,
+    22.362824401263993
+   ]
   },
   " | SVD only | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-svd_only.s0@da465f221596#28731313",
+    "ddpm.rl.abl-svd_only.s1@c72e9301eac6#28675680",
+    "ddpm.rl.abl-svd_only.s2@253f248aa0a2#28675843"
+   ],
+   "text": "87.10 $\\pm$ 0.27",
+   "values": [
+    87.22222222222223,
+    87.28888888888888,
+    86.79999999999998
+   ]
   },
   " | SVD only | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-svd_only.s0@da465f221596#28731313",
+    "ddpm.rl.abl-svd_only.s1@c72e9301eac6#28675680",
+    "ddpm.rl.abl-svd_only.s2@253f248aa0a2#28675843"
+   ],
+   "text": "93.87 $\\pm$ 2.02",
+   "values": [
+    92.80000000000001,
+    96.2,
+    92.60000000000001
+   ]
   },
   " | Uniform widths | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-uniform.s0@270d9df910b2#28675905",
+    "ddpm.rl.abl-uniform.s1@85fe034f4f08#28675907",
+    "ddpm.rl.abl-uniform.s2@44c77a7a8e28#28675909"
+   ],
+   "text": "18.45 $\\pm$ 0.91",
+   "values": [
+    19.25112949352365,
+    17.45520420095761,
+    18.647251227649406
+   ]
   },
   " | Uniform widths | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-uniform.s0@270d9df910b2#28675905",
+    "ddpm.rl.abl-uniform.s1@85fe034f4f08#28675907",
+    "ddpm.rl.abl-uniform.s2@44c77a7a8e28#28675909"
+   ],
+   "text": "98.98 $\\pm$ 0.30",
+   "values": [
+    99.26666666666665,
+    98.66666666666666,
+    99.0
+   ]
   },
   " | Uniform widths | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-uniform.s0@270d9df910b2#28675905",
+    "ddpm.rl.abl-uniform.s1@85fe034f4f08#28675907",
+    "ddpm.rl.abl-uniform.s2@44c77a7a8e28#28675909"
+   ],
+   "text": "95.60 $\\pm$ 5.72",
+   "values": [
+    99.0,
+    89.0,
+    98.8
+   ]
   },
   " | Width only | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-width_only.s0@6db58c221140#28735679",
+    "ddpm.rl.abl-width_only.s1@9a024fdc347f#28675682",
+    "ddpm.rl.abl-width_only.s2@89e14f749cde#28675845"
+   ],
+   "text": "24.60 $\\pm$ 1.30",
+   "values": [
+    23.241324211200435,
+    25.826863265533746,
+    24.729775273917767
+   ]
   },
   " | Width only | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-width_only.s0@6db58c221140#28735679",
+    "ddpm.rl.abl-width_only.s1@9a024fdc347f#28675682",
+    "ddpm.rl.abl-width_only.s2@89e14f749cde#28675845"
+   ],
+   "text": "99.22 $\\pm$ 0.10",
+   "values": [
+    99.17777777777778,
+    99.33333333333336,
+    99.15555555555555
+   ]
   },
   " | Width only | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-width_only.s0@6db58c221140#28735679",
+    "ddpm.rl.abl-width_only.s1@9a024fdc347f#28675682",
+    "ddpm.rl.abl-width_only.s2@89e14f749cde#28675845"
+   ],
+   "text": "99.40 $\\pm$ 0.40",
+   "values": [
+    99.4,
+    99.8,
+    99.0
+   ]
   },
   " | cemb.dense.1 only | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-cemb_only.s0@d03d607517eb#28571251",
+    "ddpm.rl.abl-cemb_only.s1@5f180512fabf#28675658",
+    "ddpm.rl.abl-cemb_only.s2@7b19fefbd1f8#28675818"
+   ],
+   "text": "25.34 $\\pm$ 0.05",
+   "values": [
+    25.307638687610734,
+    25.399065625608955,
+    25.323148274485163
+   ]
   },
   " | cemb.dense.1 only | ra": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-cemb_only.s0@d03d607517eb#28571251",
+    "ddpm.rl.abl-cemb_only.s1@5f180512fabf#28675658",
+    "ddpm.rl.abl-cemb_only.s2@7b19fefbd1f8#28675818"
+   ],
+   "text": "99.29 $\\pm$ 0.02",
+   "values": [
+    99.28888888888889,
+    99.26666666666668,
+    99.31111111111109
+   ]
   },
   " | cemb.dense.1 only | ua": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "ddpm.rl.abl-cemb_only.s0@d03d607517eb#28571251",
+    "ddpm.rl.abl-cemb_only.s1@5f180512fabf#28675658",
+    "ddpm.rl.abl-cemb_only.s2@7b19fefbd1f8#28675818"
+   ],
+   "text": "98.40 $\\pm$ 0.20",
+   "values": [
+    98.6,
+    98.4,
+    98.2
+   ]
   }
  },
  "generated_by": "exp/tables.py",
- "git_sha": "1f2f359df114",
+ "git_sha": "0774736b6d0a-dirty",
  "table": "ablation_ddpm",
  "tag": "ablation_ddpm"
 }

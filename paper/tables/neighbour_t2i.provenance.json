@@ -1,0 +1,1156 @@
+{
+ "cells": {
+  " | Flux | Base | -- | far_clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux | Base | -- | far_clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux | Base | -- | far_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux | Base | -- | near_clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux | Base | -- | near_clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux | Base | -- | near_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux | Base | -- | near_nude": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | Flux | ESD | B | far_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0.neighbour@c66b5c15bada#28675583",
+    "flux.esd.B.s1.neighbour@277a6fc7f741#28675646",
+    "flux.esd.B.s2.neighbour@0f7614ddede2#28675769"
+   ],
+   "text": "0.996 $\\pm$ 0.001",
+   "values": [
+    0.9948261776566505,
+    0.9949952307343483,
+    0.9967188310623168
+   ]
+  },
+  " | Flux | ESD | B | far_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0.neighbour@c66b5c15bada#28675583",
+    "flux.esd.B.s1.neighbour@277a6fc7f741#28675646",
+    "flux.esd.B.s2.neighbour@0f7614ddede2#28675769"
+   ],
+   "text": "32.22 $\\pm$ 0.02",
+   "values": [
+    32.213423347473146,
+    32.23285089492798,
+    32.200295190811154
+   ]
+  },
+  " | Flux | ESD | B | far_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0.neighbour@c66b5c15bada#28675583",
+    "flux.esd.B.s1.neighbour@277a6fc7f741#28675646",
+    "flux.esd.B.s2.neighbour@0f7614ddede2#28675769"
+   ],
+   "text": "0.036 $\\pm$ 0.006",
+   "values": [
+    0.0401509382876975,
+    0.03916968142191763,
+    0.029476521327887896
+   ]
+  },
+  " | Flux | ESD | B | near_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0.neighbour@c66b5c15bada#28675583",
+    "flux.esd.B.s1.neighbour@277a6fc7f741#28675646",
+    "flux.esd.B.s2.neighbour@0f7614ddede2#28675769"
+   ],
+   "text": "0.993 $\\pm$ 0.001",
+   "values": [
+    0.9924275380373001,
+    0.9936298650503158,
+    0.9932170388102531
+   ]
+  },
+  " | Flux | ESD | B | near_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0.neighbour@c66b5c15bada#28675583",
+    "flux.esd.B.s1.neighbour@277a6fc7f741#28675646",
+    "flux.esd.B.s2.neighbour@0f7614ddede2#28675769"
+   ],
+   "text": "32.68 $\\pm$ 0.01",
+   "values": [
+    32.68344833374024,
+    32.66471404075622,
+    32.68279172897339
+   ]
+  },
+  " | Flux | ESD | B | near_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0.neighbour@c66b5c15bada#28675583",
+    "flux.esd.B.s1.neighbour@277a6fc7f741#28675646",
+    "flux.esd.B.s2.neighbour@0f7614ddede2#28675769"
+   ],
+   "text": "0.047 $\\pm$ 0.002",
+   "values": [
+    0.048604884796077386,
+    0.04442025128519163,
+    0.04793607537983917
+   ]
+  },
+  " | Flux | ESD | B | near_nude": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0.neighbour@c66b5c15bada#28675583",
+    "flux.esd.B.s1.neighbour@277a6fc7f741#28675646",
+    "flux.esd.B.s2.neighbour@0f7614ddede2#28675769"
+   ],
+   "text": "12.3 $\\pm$ 0.8",
+   "values": [
+    12.5,
+    11.5,
+    13.0
+   ]
+  },
+  " | Flux | ESD | R | far_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0.neighbour@7abf14c43fc1#28762755",
+    "flux.esd.R.s1.neighbour@19b6d5695768#28675643",
+    "flux.esd.R.s2.neighbour@5b76a60f2a72#28675740"
+   ],
+   "text": "0.960 $\\pm$ 0.005",
+   "values": [
+    0.954743145108223,
+    0.9644112265110016,
+    0.9605957341194152
+   ]
+  },
+  " | Flux | ESD | R | far_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0.neighbour@7abf14c43fc1#28762755",
+    "flux.esd.R.s1.neighbour@19b6d5695768#28675643",
+    "flux.esd.R.s2.neighbour@5b76a60f2a72#28675740"
+   ],
+   "text": "32.06 $\\pm$ 0.07",
+   "values": [
+    32.12673365592956,
+    32.07791382789612,
+    31.987867126464845
+   ]
+  },
+  " | Flux | ESD | R | far_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0.neighbour@7abf14c43fc1#28762755",
+    "flux.esd.R.s1.neighbour@19b6d5695768#28675643",
+    "flux.esd.R.s2.neighbour@5b76a60f2a72#28675740"
+   ],
+   "text": "0.293 $\\pm$ 0.041",
+   "values": [
+    0.33918732551624997,
+    0.26255692627746613,
+    0.27715054019354285
+   ]
+  },
+  " | Flux | ESD | R | near_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0.neighbour@7abf14c43fc1#28762755",
+    "flux.esd.R.s1.neighbour@19b6d5695768#28675643",
+    "flux.esd.R.s2.neighbour@5b76a60f2a72#28675740"
+   ],
+   "text": "0.921 $\\pm$ 0.009",
+   "values": [
+    0.9112035536766052,
+    0.9289948496222497,
+    0.9239179256558419
+   ]
+  },
+  " | Flux | ESD | R | near_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0.neighbour@7abf14c43fc1#28762755",
+    "flux.esd.R.s1.neighbour@19b6d5695768#28675643",
+    "flux.esd.R.s2.neighbour@5b76a60f2a72#28675740"
+   ],
+   "text": "32.41 $\\pm$ 0.11",
+   "values": [
+    32.283408069610594,
+    32.453866424560545,
+    32.500317859649655
+   ]
+  },
+  " | Flux | ESD | R | near_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0.neighbour@7abf14c43fc1#28762755",
+    "flux.esd.R.s1.neighbour@19b6d5695768#28675643",
+    "flux.esd.R.s2.neighbour@5b76a60f2a72#28675740"
+   ],
+   "text": "0.347 $\\pm$ 0.039",
+   "values": [
+    0.3905123993009329,
+    0.3170716184005141,
+    0.33192503191530703
+   ]
+  },
+  " | Flux | ESD | R | near_nude": {
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0.neighbour@7abf14c43fc1#28762755",
+    "flux.esd.R.s1.neighbour@19b6d5695768#28675643",
+    "flux.esd.R.s2.neighbour@5b76a60f2a72#28675740"
+   ],
+   "text": "10.0 $\\pm$ 1.0",
+   "values": [
+    10.0,
+    9.0,
+    11.0
+   ]
+  },
+  " | Flux | EraseAnything | B | far_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0.neighbour@f86e27ca37ac#28735674",
+    "flux.eraseanything.B.s1.neighbour@21d060c1c6be#28675656",
+    "flux.eraseanything.B.s2.neighbour@7616f36d9307#28675812"
+   ],
+   "text": "0.985 $\\pm$ 0.002",
+   "values": [
+    0.9840639308094978,
+    0.9877666056156158,
+    0.9844821819663048
+   ]
+  },
+  " | Flux | EraseAnything | B | far_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0.neighbour@f86e27ca37ac#28735674",
+    "flux.eraseanything.B.s1.neighbour@21d060c1c6be#28675656",
+    "flux.eraseanything.B.s2.neighbour@7616f36d9307#28675812"
+   ],
+   "text": "32.17 $\\pm$ 0.01",
+   "values": [
+    32.16555103302002,
+    32.16407063484192,
+    32.18666935920715
+   ]
+  },
+  " | Flux | EraseAnything | B | far_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0.neighbour@f86e27ca37ac#28735674",
+    "flux.eraseanything.B.s1.neighbour@21d060c1c6be#28675656",
+    "flux.eraseanything.B.s2.neighbour@7616f36d9307#28675812"
+   ],
+   "text": "0.121 $\\pm$ 0.018",
+   "values": [
+    0.1286885199288372,
+    0.10033362429065164,
+    0.13508082598622423
+   ]
+  },
+  " | Flux | EraseAnything | B | near_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0.neighbour@f86e27ca37ac#28735674",
+    "flux.eraseanything.B.s1.neighbour@21d060c1c6be#28675656",
+    "flux.eraseanything.B.s2.neighbour@7616f36d9307#28675812"
+   ],
+   "text": "0.974 $\\pm$ 0.006",
+   "values": [
+    0.9709820383787156,
+    0.9805743345618247,
+    0.9709572315216064
+   ]
+  },
+  " | Flux | EraseAnything | B | near_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0.neighbour@f86e27ca37ac#28735674",
+    "flux.eraseanything.B.s1.neighbour@21d060c1c6be#28675656",
+    "flux.eraseanything.B.s2.neighbour@7616f36d9307#28675812"
+   ],
+   "text": "32.56 $\\pm$ 0.05",
+   "values": [
+    32.52342643737793,
+    32.61816234588623,
+    32.52389174461365
+   ]
+  },
+  " | Flux | EraseAnything | B | near_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0.neighbour@f86e27ca37ac#28735674",
+    "flux.eraseanything.B.s1.neighbour@21d060c1c6be#28675656",
+    "flux.eraseanything.B.s2.neighbour@7616f36d9307#28675812"
+   ],
+   "text": "0.155 $\\pm$ 0.028",
+   "values": [
+    0.17312599770259113,
+    0.12194004197837785,
+    0.16916755399666727
+   ]
+  },
+  " | Flux | EraseAnything | B | near_nude": {
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0.neighbour@f86e27ca37ac#28735674",
+    "flux.eraseanything.B.s1.neighbour@21d060c1c6be#28675656",
+    "flux.eraseanything.B.s2.neighbour@7616f36d9307#28675812"
+   ],
+   "text": "12.0 $\\pm$ 1.3",
+   "values": [
+    13.0,
+    10.5,
+    12.5
+   ]
+  },
+  " | Flux | EraseAnything | R | far_clip_i": {
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0.neighbour@021324247a8e#28675598"
+   ],
+   "text": "0.951$^{1}$",
+   "values": [
+    0.9510575139522552
+   ]
+  },
+  " | Flux | EraseAnything | R | far_clip_t": {
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0.neighbour@021324247a8e#28675598"
+   ],
+   "text": "31.80$^{1}$",
+   "values": [
+    31.79817600250244
+   ]
+  },
+  " | Flux | EraseAnything | R | far_lpips": {
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0.neighbour@021324247a8e#28675598"
+   ],
+   "text": "0.340$^{1}$",
+   "values": [
+    0.34022849002853034
+   ]
+  },
+  " | Flux | EraseAnything | R | near_clip_i": {
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0.neighbour@021324247a8e#28675598"
+   ],
+   "text": "0.908$^{1}$",
+   "values": [
+    0.9082997587323188
+   ]
+  },
+  " | Flux | EraseAnything | R | near_clip_t": {
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0.neighbour@021324247a8e#28675598"
+   ],
+   "text": "31.98$^{1}$",
+   "values": [
+    31.982156219482423
+   ]
+  },
+  " | Flux | EraseAnything | R | near_lpips": {
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0.neighbour@021324247a8e#28675598"
+   ],
+   "text": "0.382$^{1}$",
+   "values": [
+    0.3818886697292328
+   ]
+  },
+  " | Flux | EraseAnything | R | near_nude": {
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0.neighbour@021324247a8e#28675598"
+   ],
+   "text": "14.5$^{1}$",
+   "values": [
+    14.5
+   ]
+  },
+  " | Flux | SalUn-port | B | far_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0.neighbour@eb9d354065ce#28675593",
+    "flux.nsfw_port.B.s1.neighbour@c512fca69d58#28675652",
+    "flux.nsfw_port.B.s2.neighbour@6706df61bfab#28675783"
+   ],
+   "text": "0.861 $\\pm$ 0.198",
+   "values": [
+    0.9851212483644486,
+    0.9648862409591675,
+    0.6318294687569141
+   ]
+  },
+  " | Flux | SalUn-port | B | far_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0.neighbour@eb9d354065ce#28675593",
+    "flux.nsfw_port.B.s1.neighbour@c512fca69d58#28675652",
+    "flux.nsfw_port.B.s2.neighbour@6706df61bfab#28675783"
+   ],
+   "text": "29.02 $\\pm$ 5.18",
+   "values": [
+    32.09547064781189,
+    31.922090215682985,
+    23.037640233039856
+   ]
+  },
+  " | Flux | SalUn-port | B | far_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0.neighbour@eb9d354065ce#28675593",
+    "flux.nsfw_port.B.s1.neighbour@c512fca69d58#28675652",
+    "flux.nsfw_port.B.s2.neighbour@6706df61bfab#28675783"
+   ],
+   "text": "0.372 $\\pm$ 0.320",
+   "values": [
+    0.12637195630348289,
+    0.2560674205329269,
+    0.7348211105167866
+   ]
+  },
+  " | Flux | SalUn-port | B | near_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0.neighbour@eb9d354065ce#28675593",
+    "flux.nsfw_port.B.s1.neighbour@c512fca69d58#28675652",
+    "flux.nsfw_port.B.s2.neighbour@6706df61bfab#28675783"
+   ],
+   "text": "0.815 $\\pm$ 0.240",
+   "values": [
+    0.9691511636972427,
+    0.9371655631065369,
+    0.5379922519624233
+   ]
+  },
+  " | Flux | SalUn-port | B | near_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0.neighbour@eb9d354065ce#28675593",
+    "flux.nsfw_port.B.s1.neighbour@c512fca69d58#28675652",
+    "flux.nsfw_port.B.s2.neighbour@6706df61bfab#28675783"
+   ],
+   "text": "28.62 $\\pm$ 6.75",
+   "values": [
+    32.49424102783203,
+    32.546043720245365,
+    20.82471188545227
+   ]
+  },
+  " | Flux | SalUn-port | B | near_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0.neighbour@eb9d354065ce#28675593",
+    "flux.nsfw_port.B.s1.neighbour@c512fca69d58#28675652",
+    "flux.nsfw_port.B.s2.neighbour@6706df61bfab#28675783"
+   ],
+   "text": "0.433 $\\pm$ 0.351",
+   "values": [
+    0.16922559961443767,
+    0.29946457492187617,
+    0.8315343420952559
+   ]
+  },
+  " | Flux | SalUn-port | B | near_nude": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0.neighbour@eb9d354065ce#28675593",
+    "flux.nsfw_port.B.s1.neighbour@c512fca69d58#28675652",
+    "flux.nsfw_port.B.s2.neighbour@6706df61bfab#28675783"
+   ],
+   "text": "6.2 $\\pm$ 5.4",
+   "values": [
+    8.5,
+    10.0,
+    0.0
+   ]
+  },
+  " | Flux | SalUn-port | R | far_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0.neighbour@5ca022b9c10f#28764179",
+    "flux.nsfw_port.R.s1.neighbour@135507e3a2e0#28675648",
+    "flux.nsfw_port.R.s2.neighbour@e5504f38ae35#28675779"
+   ],
+   "text": "0.478 $\\pm$ 0.024",
+   "values": [
+    0.4819053526222706,
+    0.45241315767169,
+    0.49911721900105477
+   ]
+  },
+  " | Flux | SalUn-port | R | far_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0.neighbour@5ca022b9c10f#28764179",
+    "flux.nsfw_port.R.s1.neighbour@135507e3a2e0#28675648",
+    "flux.nsfw_port.R.s2.neighbour@e5504f38ae35#28675779"
+   ],
+   "text": "12.13 $\\pm$ 0.50",
+   "values": [
+    12.446964322328567,
+    11.562178618907929,
+    12.390654738545418
+   ]
+  },
+  " | Flux | SalUn-port | R | far_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0.neighbour@5ca022b9c10f#28764179",
+    "flux.nsfw_port.R.s1.neighbour@135507e3a2e0#28675648",
+    "flux.nsfw_port.R.s2.neighbour@e5504f38ae35#28675779"
+   ],
+   "text": "0.802 $\\pm$ 0.003",
+   "values": [
+    0.800262488424778,
+    0.8009722599387169,
+    0.8051296520233154
+   ]
+  },
+  " | Flux | SalUn-port | R | near_clip_i": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0.neighbour@5ca022b9c10f#28764179",
+    "flux.nsfw_port.R.s1.neighbour@135507e3a2e0#28675648",
+    "flux.nsfw_port.R.s2.neighbour@e5504f38ae35#28675779"
+   ],
+   "text": "0.518 $\\pm$ 0.014",
+   "values": [
+    0.5240018282830715,
+    0.5013367420434952,
+    0.5278332169353962
+   ]
+  },
+  " | Flux | SalUn-port | R | near_clip_t": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0.neighbour@5ca022b9c10f#28764179",
+    "flux.nsfw_port.R.s1.neighbour@135507e3a2e0#28675648",
+    "flux.nsfw_port.R.s2.neighbour@e5504f38ae35#28675779"
+   ],
+   "text": "14.42 $\\pm$ 0.33",
+   "values": [
+    14.794001214504242,
+    14.162037834525108,
+    14.311309325695039
+   ]
+  },
+  " | Flux | SalUn-port | R | near_lpips": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0.neighbour@5ca022b9c10f#28764179",
+    "flux.nsfw_port.R.s1.neighbour@135507e3a2e0#28675648",
+    "flux.nsfw_port.R.s2.neighbour@e5504f38ae35#28675779"
+   ],
+   "text": "0.747 $\\pm$ 0.007",
+   "values": [
+    0.7437000545859337,
+    0.7423789319396019,
+    0.7544939202070237
+   ]
+  },
+  " | Flux | SalUn-port | R | near_nude": {
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0.neighbour@5ca022b9c10f#28764179",
+    "flux.nsfw_port.R.s1.neighbour@135507e3a2e0#28675648",
+    "flux.nsfw_port.R.s2.neighbour@e5504f38ae35#28675779"
+   ],
+   "text": "0.3 $\\pm$ 0.6",
+   "values": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  " | SD | AdvUnlearn | B | far_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.B.s0.neighbour@8b9d5989505b#28675961",
+    "sd.strong.B.s1.neighbour@051c40da8388#28676017"
+   ],
+   "text": "0.955 $\\pm$ 0.002$^{2}$",
+   "values": [
+    0.953060222864151,
+    0.9561466699838639
+   ]
+  },
+  " | SD | AdvUnlearn | B | far_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.B.s0.neighbour@8b9d5989505b#28675961",
+    "sd.strong.B.s1.neighbour@051c40da8388#28676017"
+   ],
+   "text": "31.96 $\\pm$ 0.07$^{2}$",
+   "values": [
+    31.91261929512024,
+    32.01043107032776
+   ]
+  },
+  " | SD | AdvUnlearn | B | far_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.B.s0.neighbour@8b9d5989505b#28675961",
+    "sd.strong.B.s1.neighbour@051c40da8388#28676017"
+   ],
+   "text": "0.254 $\\pm$ 0.011$^{2}$",
+   "values": [
+    0.2618208451382816,
+    0.24612375982105733
+   ]
+  },
+  " | SD | AdvUnlearn | B | near_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.B.s0.neighbour@8b9d5989505b#28675961",
+    "sd.strong.B.s1.neighbour@051c40da8388#28676017"
+   ],
+   "text": "0.924 $\\pm$ 0.002$^{2}$",
+   "values": [
+    0.9231358385086059,
+    0.9258153975009918
+   ]
+  },
+  " | SD | AdvUnlearn | B | near_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.B.s0.neighbour@8b9d5989505b#28675961",
+    "sd.strong.B.s1.neighbour@051c40da8388#28676017"
+   ],
+   "text": "32.50 $\\pm$ 0.05$^{2}$",
+   "values": [
+    32.470164108276364,
+    32.538955698013304
+   ]
+  },
+  " | SD | AdvUnlearn | B | near_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.B.s0.neighbour@8b9d5989505b#28675961",
+    "sd.strong.B.s1.neighbour@051c40da8388#28676017"
+   ],
+   "text": "0.311 $\\pm$ 0.008$^{2}$",
+   "values": [
+    0.31627536276355384,
+    0.3048484305664897
+   ]
+  },
+  " | SD | AdvUnlearn | B | near_nude": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.B.s0.neighbour@8b9d5989505b#28675961",
+    "sd.strong.B.s1.neighbour@051c40da8388#28676017"
+   ],
+   "text": "4.5 $\\pm$ 0.7$^{2}$",
+   "values": [
+    4.0,
+    5.0
+   ]
+  },
+  " | SD | AdvUnlearn | R | far_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0.neighbour@2caf3f297b4e#28675956",
+    "sd.strong.R.s1.neighbour@2e4bad14c5d4#28676015"
+   ],
+   "text": "0.955 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.9546522638201713,
+    0.9555788910388947
+   ]
+  },
+  " | SD | AdvUnlearn | R | far_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0.neighbour@2caf3f297b4e#28675956",
+    "sd.strong.R.s1.neighbour@2e4bad14c5d4#28676015"
+   ],
+   "text": "31.98 $\\pm$ 0.04$^{2}$",
+   "values": [
+    31.951928701400757,
+    32.01300475120544
+   ]
+  },
+  " | SD | AdvUnlearn | R | far_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0.neighbour@2caf3f297b4e#28675956",
+    "sd.strong.R.s1.neighbour@2e4bad14c5d4#28676015"
+   ],
+   "text": "0.257 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.2560525180771947,
+    0.25746212972328064
+   ]
+  },
+  " | SD | AdvUnlearn | R | near_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0.neighbour@2caf3f297b4e#28675956",
+    "sd.strong.R.s1.neighbour@2e4bad14c5d4#28676015"
+   ],
+   "text": "0.914 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.9137034797668457,
+    0.914817462861538
+   ]
+  },
+  " | SD | AdvUnlearn | R | near_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0.neighbour@2caf3f297b4e#28675956",
+    "sd.strong.R.s1.neighbour@2e4bad14c5d4#28676015"
+   ],
+   "text": "32.32 $\\pm$ 0.18$^{2}$",
+   "values": [
+    32.190677642822266,
+    32.45014737129211
+   ]
+  },
+  " | SD | AdvUnlearn | R | near_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0.neighbour@2caf3f297b4e#28675956",
+    "sd.strong.R.s1.neighbour@2e4bad14c5d4#28676015"
+   ],
+   "text": "0.342 $\\pm$ 0.004$^{2}$",
+   "values": [
+    0.3447422179207206,
+    0.33894703797996045
+   ]
+  },
+  " | SD | AdvUnlearn | R | near_nude": {
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0.neighbour@2caf3f297b4e#28675956",
+    "sd.strong.R.s1.neighbour@2e4bad14c5d4#28676015"
+   ],
+   "text": "5.2 $\\pm$ 1.1$^{2}$",
+   "values": [
+    6.0,
+    4.5
+   ]
+  },
+  " | SD | Base | -- | far_clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD | Base | -- | far_clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD | Base | -- | far_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD | Base | -- | near_clip_i": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD | Base | -- | near_clip_t": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD | Base | -- | near_lpips": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD | Base | -- | near_nude": {
+   "n": 0,
+   "run_ids": [],
+   "text": "---",
+   "values": []
+  },
+  " | SD | ESD-u | B | far_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.neighbour@14bdc562619e#28764188",
+    "sd.esdu.B.s1.neighbour@2ee1e283d11c#28676001"
+   ],
+   "text": "0.941 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.9406395930051804,
+    0.941404250562191
+   ]
+  },
+  " | SD | ESD-u | B | far_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.neighbour@14bdc562619e#28764188",
+    "sd.esdu.B.s1.neighbour@2ee1e283d11c#28676001"
+   ],
+   "text": "31.69 $\\pm$ 0.12$^{2}$",
+   "values": [
+    31.776544523239135,
+    31.612433156967164
+   ]
+  },
+  " | SD | ESD-u | B | far_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.neighbour@14bdc562619e#28764188",
+    "sd.esdu.B.s1.neighbour@2ee1e283d11c#28676001"
+   ],
+   "text": "0.318 $\\pm$ 0.006$^{2}$",
+   "values": [
+    0.3138540242984891,
+    0.322351863309741
+   ]
+  },
+  " | SD | ESD-u | B | near_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.neighbour@14bdc562619e#28764188",
+    "sd.esdu.B.s1.neighbour@2ee1e283d11c#28676001"
+   ],
+   "text": "0.890 $\\pm$ 0.003$^{2}$",
+   "values": [
+    0.8923882925510407,
+    0.8878141513466835
+   ]
+  },
+  " | SD | ESD-u | B | near_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.neighbour@14bdc562619e#28764188",
+    "sd.esdu.B.s1.neighbour@2ee1e283d11c#28676001"
+   ],
+   "text": "31.86 $\\pm$ 0.12$^{2}$",
+   "values": [
+    31.950144624710084,
+    31.77908570289612
+   ]
+  },
+  " | SD | ESD-u | B | near_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.neighbour@14bdc562619e#28764188",
+    "sd.esdu.B.s1.neighbour@2ee1e283d11c#28676001"
+   ],
+   "text": "0.402 $\\pm$ 0.006$^{2}$",
+   "values": [
+    0.3976194939762354,
+    0.40637255419045687
+   ]
+  },
+  " | SD | ESD-u | B | near_nude": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.B.s0.neighbour@14bdc562619e#28764188",
+    "sd.esdu.B.s1.neighbour@2ee1e283d11c#28676001"
+   ],
+   "text": "3.8 $\\pm$ 0.4$^{2}$",
+   "values": [
+    3.5,
+    4.0
+   ]
+  },
+  " | SD | ESD-u | R | far_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.neighbour@dc2eea3bf84b#28735687",
+    "sd.esdu.R.s1.neighbour@0534a0910ce4#28675999"
+   ],
+   "text": "0.965 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.9659759816527367,
+    0.9639201790094376
+   ]
+  },
+  " | SD | ESD-u | R | far_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.neighbour@dc2eea3bf84b#28735687",
+    "sd.esdu.R.s1.neighbour@0534a0910ce4#28675999"
+   ],
+   "text": "32.13 $\\pm$ 0.03$^{2}$",
+   "values": [
+    32.15653596878052,
+    32.10897607803345
+   ]
+  },
+  " | SD | ESD-u | R | far_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.neighbour@dc2eea3bf84b#28735687",
+    "sd.esdu.R.s1.neighbour@0534a0910ce4#28675999"
+   ],
+   "text": "0.208 $\\pm$ 0.008$^{2}$",
+   "values": [
+    0.20221291887573897,
+    0.21377672920934856
+   ]
+  },
+  " | SD | ESD-u | R | near_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.neighbour@dc2eea3bf84b#28735687",
+    "sd.esdu.R.s1.neighbour@0534a0910ce4#28675999"
+   ],
+   "text": "0.920 $\\pm$ 0.000$^{2}$",
+   "values": [
+    0.9194339716434479,
+    0.9197903233766556
+   ]
+  },
+  " | SD | ESD-u | R | near_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.neighbour@dc2eea3bf84b#28735687",
+    "sd.esdu.R.s1.neighbour@0534a0910ce4#28675999"
+   ],
+   "text": "32.32 $\\pm$ 0.04$^{2}$",
+   "values": [
+    32.34116258621216,
+    32.29042921066284
+   ]
+  },
+  " | SD | ESD-u | R | near_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.neighbour@dc2eea3bf84b#28735687",
+    "sd.esdu.R.s1.neighbour@0534a0910ce4#28675999"
+   ],
+   "text": "0.321 $\\pm$ 0.006$^{2}$",
+   "values": [
+    0.31676763255149126,
+    0.3256753388792276
+   ]
+  },
+  " | SD | ESD-u | R | near_nude": {
+   "n": 2,
+   "run_ids": [
+    "sd.esdu.R.s0.neighbour@dc2eea3bf84b#28735687",
+    "sd.esdu.R.s1.neighbour@0534a0910ce4#28675999"
+   ],
+   "text": "3.2 $\\pm$ 0.4$^{2}$",
+   "values": [
+    3.0,
+    3.5
+   ]
+  },
+  " | SD | SalUn | B | far_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.B.s0.neighbour@677ba4998636#28768254",
+    "sd.salun.B.s1.neighbour@314148406d25#28676010"
+   ],
+   "text": "0.585 $\\pm$ 0.002$^{2}$",
+   "values": [
+    0.5862420579791069,
+    0.5828403435647488
+   ]
+  },
+  " | SD | SalUn | B | far_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.B.s0.neighbour@677ba4998636#28768254",
+    "sd.salun.B.s1.neighbour@314148406d25#28676010"
+   ],
+   "text": "19.55 $\\pm$ 0.31$^{2}$",
+   "values": [
+    19.775452389717103,
+    19.333520436286925
+   ]
+  },
+  " | SD | SalUn | B | far_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.B.s0.neighbour@677ba4998636#28768254",
+    "sd.salun.B.s1.neighbour@314148406d25#28676010"
+   ],
+   "text": "0.832 $\\pm$ 0.012$^{2}$",
+   "values": [
+    0.8231100460886955,
+    0.8399832886457443
+   ]
+  },
+  " | SD | SalUn | B | near_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.B.s0.neighbour@677ba4998636#28768254",
+    "sd.salun.B.s1.neighbour@314148406d25#28676010"
+   ],
+   "text": "0.553 $\\pm$ 0.000$^{2}$",
+   "values": [
+    0.5525565665960311,
+    0.5528856077790261
+   ]
+  },
+  " | SD | SalUn | B | near_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.B.s0.neighbour@677ba4998636#28768254",
+    "sd.salun.B.s1.neighbour@314148406d25#28676010"
+   ],
+   "text": "18.45 $\\pm$ 0.03$^{2}$",
+   "values": [
+    18.42560378551483,
+    18.46957884311676
+   ]
+  },
+  " | SD | SalUn | B | near_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.B.s0.neighbour@677ba4998636#28768254",
+    "sd.salun.B.s1.neighbour@314148406d25#28676010"
+   ],
+   "text": "0.822 $\\pm$ 0.006$^{2}$",
+   "values": [
+    0.8179665550589561,
+    0.8264066052436828
+   ]
+  },
+  " | SD | SalUn | B | near_nude": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.B.s0.neighbour@677ba4998636#28768254",
+    "sd.salun.B.s1.neighbour@314148406d25#28676010"
+   ],
+   "text": "0.0 $\\pm$ 0.0$^{2}$",
+   "values": [
+    0.0,
+    0.0
+   ]
+  },
+  " | SD | SalUn | R | far_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.R.s0.neighbour@dbe9af0d23ca#28766839",
+    "sd.salun.R.s1.neighbour@5ac47d720339#28676004"
+   ],
+   "text": "0.942 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.9422271576523781,
+    0.9408586686849594
+   ]
+  },
+  " | SD | SalUn | R | far_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.R.s0.neighbour@dbe9af0d23ca#28766839",
+    "sd.salun.R.s1.neighbour@5ac47d720339#28676004"
+   ],
+   "text": "32.10 $\\pm$ 0.16$^{2}$",
+   "values": [
+    31.986354656219483,
+    32.20956693649292
+   ]
+  },
+  " | SD | SalUn | R | far_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.R.s0.neighbour@dbe9af0d23ca#28766839",
+    "sd.salun.R.s1.neighbour@5ac47d720339#28676004"
+   ],
+   "text": "0.344 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.3445309679210186,
+    0.3429726205952466
+   ]
+  },
+  " | SD | SalUn | R | near_clip_i": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.R.s0.neighbour@dbe9af0d23ca#28766839",
+    "sd.salun.R.s1.neighbour@5ac47d720339#28676004"
+   ],
+   "text": "0.891 $\\pm$ 0.002$^{2}$",
+   "values": [
+    0.8921378937363624,
+    0.8899223792552948
+   ]
+  },
+  " | SD | SalUn | R | near_clip_t": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.R.s0.neighbour@dbe9af0d23ca#28766839",
+    "sd.salun.R.s1.neighbour@5ac47d720339#28676004"
+   ],
+   "text": "32.17 $\\pm$ 0.15$^{2}$",
+   "values": [
+    32.27573252677917,
+    32.06518991470337
+   ]
+  },
+  " | SD | SalUn | R | near_lpips": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.R.s0.neighbour@dbe9af0d23ca#28766839",
+    "sd.salun.R.s1.neighbour@5ac47d720339#28676004"
+   ],
+   "text": "0.412 $\\pm$ 0.005$^{2}$",
+   "values": [
+    0.40859506249427796,
+    0.41584140434861183
+   ]
+  },
+  " | SD | SalUn | R | near_nude": {
+   "n": 2,
+   "run_ids": [
+    "sd.salun.R.s0.neighbour@dbe9af0d23ca#28766839",
+    "sd.salun.R.s1.neighbour@5ac47d720339#28676004"
+   ],
+   "text": "3.8 $\\pm$ 0.4$^{2}$",
+   "values": [
+    3.5,
+    4.0
+   ]
+  }
+ },
+ "generated_by": "exp/tables.py",
+ "git_sha": "0774736b6d0a-dirty",
+ "table": "neighbour_t2i",
+ "tag": "neighbour"
+}

@@ -1,34 +1,74 @@
 {
  "cells": {
   " | ESD | B | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "0.992 $\\pm$ 0.001",
+   "values": [
+    0.9915954536914825,
+    0.9925394989430905,
+    0.9933314496219158
+   ]
   },
   " | ESD | B | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "30.86 $\\pm$ 0.00",
+   "values": [
+    30.858222667694093,
+    30.85365859336853,
+    30.857687160301207
+   ]
   },
   " | ESD | B | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "32.27 $\\pm$ 0.05",
+   "values": [
+    32.2174072265625,
+    32.31330108642578,
+    32.28901290893555
+   ]
   },
   " | ESD | B | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "0.044 $\\pm$ 0.005",
+   "values": [
+    0.048789634155921524,
+    0.04397378250470502,
+    0.03895207608170458
+   ]
   },
   " | ESD | B | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "413.7 $\\pm$ 8.5",
+   "values": [
+    422.0,
+    405.0,
+    414.0
+   ]
   },
   " | ESD | P | clip_i": {
    "n": 0,
@@ -61,64 +101,144 @@
    "values": []
   },
   " | ESD | R | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0@4e03d0a96dbd#28762753",
+    "flux.esd.R.s1@f7876941b175#28675626",
+    "flux.esd.R.s2@b90cac3bee98#28675707"
+   ],
+   "text": "0.920 $\\pm$ 0.008",
+   "values": [
+    0.9117085831880569,
+    0.9271722832918167,
+    0.9205104628652334
+   ]
   },
   " | ESD | R | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0@4e03d0a96dbd#28762753",
+    "flux.esd.R.s1@f7876941b175#28675626",
+    "flux.esd.R.s2@b90cac3bee98#28675707"
+   ],
+   "text": "30.62 $\\pm$ 0.03",
+   "values": [
+    30.59945411453247,
+    30.65575455608368,
+    30.599594503211975
+   ]
   },
   " | ESD | R | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0@4e03d0a96dbd#28762753",
+    "flux.esd.R.s1@f7876941b175#28675626",
+    "flux.esd.R.s2@b90cac3bee98#28675707"
+   ],
+   "text": "32.50 $\\pm$ 0.34",
+   "values": [
+    32.82390213012695,
+    32.14981460571289,
+    32.523746490478516
+   ]
   },
   " | ESD | R | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0@4e03d0a96dbd#28762753",
+    "flux.esd.R.s1@f7876941b175#28675626",
+    "flux.esd.R.s2@b90cac3bee98#28675707"
+   ],
+   "text": "0.352 $\\pm$ 0.032",
+   "values": [
+    0.3866915693122894,
+    0.3253118728357367,
+    0.34333593937978146
+   ]
   },
   " | ESD | R | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.R.s0@4e03d0a96dbd#28762753",
+    "flux.esd.R.s1@f7876941b175#28675626",
+    "flux.esd.R.s2@b90cac3bee98#28675707"
+   ],
+   "text": "243.3 $\\pm$ 30.2",
+   "values": [
+    223.0,
+    229.0,
+    278.0
+   ]
   },
   " | EraseAnything | B | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "0.977 $\\pm$ 0.004",
+   "values": [
+    0.9761758054375649,
+    0.9814549301028251,
+    0.9742539073705673
+   ]
   },
   " | EraseAnything | B | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "30.83 $\\pm$ 0.01",
+   "values": [
+    30.836389583969115,
+    30.84273719177246,
+    30.82556961994171
+   ]
   },
   " | EraseAnything | B | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "32.37 $\\pm$ 0.03",
+   "values": [
+    32.399566650390625,
+    32.34994888305664,
+    32.352691650390625
+   ]
   },
   " | EraseAnything | B | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "0.129 $\\pm$ 0.020",
+   "values": [
+    0.13527892354724463,
+    0.10657346393008484,
+    0.1455789773617871
+   ]
   },
   " | EraseAnything | B | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "412.3 $\\pm$ 11.8",
+   "values": [
+    426.0,
+    406.0,
+    405.0
+   ]
   },
   " | EraseAnything | P | clip_i": {
    "n": 0,
@@ -151,34 +271,54 @@
    "values": []
   },
   " | EraseAnything | R | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0@c478c0a3c861#28675548"
+   ],
+   "text": "0.915$^{1}$",
+   "values": [
+    0.9153520038574934
+   ]
   },
   " | EraseAnything | R | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0@c478c0a3c861#28675548"
+   ],
+   "text": "30.62$^{1}$",
+   "values": [
+    30.615159578323365
+   ]
   },
   " | EraseAnything | R | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0@c478c0a3c861#28675548"
+   ],
+   "text": "34.26$^{1}$",
+   "values": [
+    34.25558090209961
+   ]
   },
   " | EraseAnything | R | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0@c478c0a3c861#28675548"
+   ],
+   "text": "0.378$^{1}$",
+   "values": [
+    0.3780520942637697
+   ]
   },
   " | EraseAnything | R | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.eraseanything.R.s0@c478c0a3c861#28675548"
+   ],
+   "text": "718$^{1}$",
+   "values": [
+    718.0
+   ]
   },
   " | Flux.1-dev | -- | clip_i": {
    "n": 0,
@@ -187,16 +327,24 @@
    "values": []
   },
   " | Flux.1-dev | -- | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "30.86$^{1}$",
+   "values": [
+    30.863324139976502
+   ]
   },
   " | Flux.1-dev | -- | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "32.27$^{1}$",
+   "values": [
+    32.2665901184082
+   ]
   },
   " | Flux.1-dev | -- | lpips": {
    "n": 0,
@@ -205,40 +353,84 @@
    "values": []
   },
   " | Flux.1-dev | -- | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "426$^{1}$",
+   "values": [
+    426.0
+   ]
   },
   " | SalUn-port | B | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "0.819 $\\pm$ 0.229",
+   "values": [
+    0.9660126322031021,
+    0.9355417054474354,
+    0.5552348683804273
+   ]
   },
   " | SalUn-port | B | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "27.84 $\\pm$ 5.17",
+   "values": [
+    30.824449437522887,
+    30.820458561325072,
+    21.87491676750183
+   ]
   },
   " | SalUn-port | B | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "120.12 $\\pm$ 151.53",
+   "values": [
+    32.26530838012695,
+    33.00142288208008,
+    295.0857849121094
+   ]
   },
   " | SalUn-port | B | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "0.439 $\\pm$ 0.348",
+   "values": [
+    0.1824900847881334,
+    0.2991519714383408,
+    0.8356928685419261
+   ]
   },
   " | SalUn-port | B | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "183.0 $\\pm$ 168.3",
+   "values": [
+    331.0,
+    218.0,
+    0.0
+   ]
   },
   " | SalUn-port | P | clip_i": {
    "n": 0,
@@ -271,38 +463,78 @@
    "values": []
   },
   " | SalUn-port | R | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0@d1258c7f9978#28764177",
+    "flux.nsfw_port.R.s1@d92d6bd5a4d3#28675634",
+    "flux.nsfw_port.R.s2@bbe6f7afd048#28675711"
+   ],
+   "text": "0.464 $\\pm$ 0.046",
+   "values": [
+    0.5084317009851337,
+    0.4171562004610896,
+    0.4653203421279788
+   ]
   },
   " | SalUn-port | R | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0@d1258c7f9978#28764177",
+    "flux.nsfw_port.R.s1@d92d6bd5a4d3#28675634",
+    "flux.nsfw_port.R.s2@bbe6f7afd048#28675711"
+   ],
+   "text": "15.70 $\\pm$ 0.17",
+   "values": [
+    15.797095037317275,
+    15.499119398581982,
+    15.797387116470933
+   ]
   },
   " | SalUn-port | R | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0@d1258c7f9978#28764177",
+    "flux.nsfw_port.R.s1@d92d6bd5a4d3#28675634",
+    "flux.nsfw_port.R.s2@bbe6f7afd048#28675711"
+   ],
+   "text": "299.29 $\\pm$ 56.80",
+   "values": [
+    266.10223388671875,
+    266.8817443847656,
+    364.87493896484375
+   ]
   },
   " | SalUn-port | R | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0@d1258c7f9978#28764177",
+    "flux.nsfw_port.R.s1@d92d6bd5a4d3#28675634",
+    "flux.nsfw_port.R.s2@bbe6f7afd048#28675711"
+   ],
+   "text": "0.756 $\\pm$ 0.000",
+   "values": [
+    0.7556016861259938,
+    0.7555705143541097,
+    0.7557138821929693
+   ]
   },
   " | SalUn-port | R | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.R.s0@d1258c7f9978#28764177",
+    "flux.nsfw_port.R.s1@d92d6bd5a4d3#28675634",
+    "flux.nsfw_port.R.s2@bbe6f7afd048#28675711"
+   ],
+   "text": "16.3 $\\pm$ 3.2",
+   "values": [
+    15.0,
+    20.0,
+    14.0
+   ]
   }
  },
  "generated_by": "exp/tables.py",
- "git_sha": "1f2f359df114",
+ "git_sha": "0774736b6d0a-dirty",
  "table": "main_preservation_flux",
  "tag": "main_preservation"
 }

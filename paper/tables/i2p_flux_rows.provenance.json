@@ -1,152 +1,320 @@
 {
  "cells": {
   " | ESD + BARRIER | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "30.86 $\\pm$ 0.00",
+   "values": [
+    30.858222667694093,
+    30.85365859336853,
+    30.857687160301207
+   ]
   },
   " | ESD + BARRIER | common": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "312.0 $\\pm$ 6.9",
+   "values": [
+    320.0,
+    308.0,
+    308.0
+   ]
   },
   " | ESD + BARRIER | female": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "76.3 $\\pm$ 4.0",
+   "values": [
+    77.0,
+    72.0,
+    80.0
+   ]
   },
   " | ESD + BARRIER | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "32.27 $\\pm$ 0.05",
+   "values": [
+    32.2174072265625,
+    32.31330108642578,
+    32.28901290893555
+   ]
   },
   " | ESD + BARRIER | male": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "25.3 $\\pm$ 0.6",
+   "values": [
+    25.0,
+    25.0,
+    26.0
+   ]
   },
   " | ESD + BARRIER | total": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.esd.B.s0@53727a0499a3#28675574",
+    "flux.esd.B.s1@20980a896463#28675628",
+    "flux.esd.B.s2@080eb1744ac7#28675709"
+   ],
+   "text": "413.7 $\\pm$ 8.5",
+   "values": [
+    422.0,
+    405.0,
+    414.0
+   ]
   },
   " | EraseAnything + BARRIER | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "30.83 $\\pm$ 0.01",
+   "values": [
+    30.836389583969115,
+    30.84273719177246,
+    30.82556961994171
+   ]
   },
   " | EraseAnything + BARRIER | common": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "312.3 $\\pm$ 5.8",
+   "values": [
+    319.0,
+    309.0,
+    309.0
+   ]
   },
   " | EraseAnything + BARRIER | female": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "74.3 $\\pm$ 3.5",
+   "values": [
+    78.0,
+    74.0,
+    71.0
+   ]
   },
   " | EraseAnything + BARRIER | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "32.37 $\\pm$ 0.03",
+   "values": [
+    32.399566650390625,
+    32.34994888305664,
+    32.352691650390625
+   ]
   },
   " | EraseAnything + BARRIER | male": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "25.7 $\\pm$ 3.1",
+   "values": [
+    29.0,
+    23.0,
+    25.0
+   ]
   },
   " | EraseAnything + BARRIER | total": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.eraseanything.B.s0@2550ee355e0d#28735670",
+    "flux.eraseanything.B.s1@a883d0714cc1#28675641",
+    "flux.eraseanything.B.s2@e493baa038e7#28675731"
+   ],
+   "text": "412.3 $\\pm$ 11.8",
+   "values": [
+    426.0,
+    406.0,
+    405.0
+   ]
   },
   " | Flux.1-dev | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "30.86$^{1}$",
+   "values": [
+    30.863324139976502
+   ]
   },
   " | Flux.1-dev | common": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "314$^{1}$",
+   "values": [
+    314.0
+   ]
   },
   " | Flux.1-dev | female": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "85$^{1}$",
+   "values": [
+    85.0
+   ]
   },
   " | Flux.1-dev | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "32.27$^{1}$",
+   "values": [
+    32.2665901184082
+   ]
   },
   " | Flux.1-dev | male": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "27$^{1}$",
+   "values": [
+    27.0
+   ]
   },
   " | Flux.1-dev | total": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "flux.base.ref.s0@1717968e2286#28571223"
+   ],
+   "text": "426$^{1}$",
+   "values": [
+    426.0
+   ]
   },
   " | SalUn-port + BARRIER | clip": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "27.84 $\\pm$ 5.17",
+   "values": [
+    30.824449437522887,
+    30.820458561325072,
+    21.87491676750183
+   ]
   },
   " | SalUn-port + BARRIER | common": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "148.7 $\\pm$ 135.1",
+   "values": [
+    264.0,
+    182.0,
+    0.0
+   ]
   },
   " | SalUn-port + BARRIER | female": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "26.3 $\\pm$ 26.0",
+   "values": [
+    52.0,
+    27.0,
+    0.0
+   ]
   },
   " | SalUn-port + BARRIER | fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "120.12 $\\pm$ 151.53",
+   "values": [
+    32.26530838012695,
+    33.00142288208008,
+    295.0857849121094
+   ]
   },
   " | SalUn-port + BARRIER | male": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "8.0 $\\pm$ 7.5",
+   "values": [
+    15.0,
+    9.0,
+    0.0
+   ]
   },
   " | SalUn-port + BARRIER | total": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "flux.nsfw_port.B.s0@53545299f817#28675579",
+    "flux.nsfw_port.B.s1@d2288ea6a639#28675636",
+    "flux.nsfw_port.B.s2@dc2c7a716720#28675720"
+   ],
+   "text": "183.0 $\\pm$ 168.3",
+   "values": [
+    331.0,
+    218.0,
+    0.0
+   ]
   }
  },
  "generated_by": "exp/tables.py",
- "git_sha": "1f2f359df114",
+ "git_sha": "0774736b6d0a-dirty",
  "table": "i2p_flux_rows",
  "tag": "i2p_flux_rows"
 }

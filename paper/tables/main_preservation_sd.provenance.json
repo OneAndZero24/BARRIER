@@ -1,34 +1,74 @@
 {
  "cells": {
   " | AdvUnlearn | B | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.strong.B.s0@15c779e4a50c#28675936",
+    "sd.strong.B.s1@43e69c674a56#28675997",
+    "sd.strong.B.s2@d4e9be452837#3659234"
+   ],
+   "text": "0.915 $\\pm$ 0.005",
+   "values": [
+    0.915163049669067,
+    0.9191523072232802,
+    0.9099798360417286
+   ]
   },
   " | AdvUnlearn | B | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.strong.B.s0@15c779e4a50c#28675936",
+    "sd.strong.B.s1@43e69c674a56#28675997",
+    "sd.strong.B.s2@d4e9be452837#3659234"
+   ],
+   "text": "30.75 $\\pm$ 0.05",
+   "values": [
+    30.773440346781413,
+    30.784169517834982,
+    30.686710273106893
+   ]
   },
   " | AdvUnlearn | B | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.strong.B.s0@15c779e4a50c#28675936",
+    "sd.strong.B.s1@43e69c674a56#28675997",
+    "sd.strong.B.s2@d4e9be452837#3659234"
+   ],
+   "text": "16.35 $\\pm$ 0.05",
+   "values": [
+    16.353519439697266,
+    16.30267333984375,
+    16.401344299316406
+   ]
   },
   " | AdvUnlearn | B | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.strong.B.s0@15c779e4a50c#28675936",
+    "sd.strong.B.s1@43e69c674a56#28675997",
+    "sd.strong.B.s2@d4e9be452837#3659234"
+   ],
+   "text": "0.332 $\\pm$ 0.015",
+   "values": [
+    0.33070675456648074,
+    0.3180334281352504,
+    0.3478496223485408
+   ]
   },
   " | AdvUnlearn | B | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.strong.B.s0@15c779e4a50c#28675936",
+    "sd.strong.B.s1@43e69c674a56#28675997",
+    "sd.strong.B.s2@d4e9be452837#3659234"
+   ],
+   "text": "357.7 $\\pm$ 15.5",
+   "values": [
+    369.0,
+    364.0,
+    340.0
+   ]
   },
   " | AdvUnlearn | P | clip_i": {
    "n": 0,
@@ -61,64 +101,134 @@
    "values": []
   },
   " | AdvUnlearn | R | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0@80ee29a774b9#28675934",
+    "sd.strong.R.s1@779570a37346#28675993"
+   ],
+   "text": "0.917 $\\pm$ 0.001$^{2}$",
+   "values": [
+    0.9169165856877963,
+    0.9179766019751628
+   ]
   },
   " | AdvUnlearn | R | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0@80ee29a774b9#28675934",
+    "sd.strong.R.s1@779570a37346#28675993"
+   ],
+   "text": "30.73 $\\pm$ 0.01$^{2}$",
+   "values": [
+    30.733879412587484,
+    30.725257428677878
+   ]
   },
   " | AdvUnlearn | R | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0@80ee29a774b9#28675934",
+    "sd.strong.R.s1@779570a37346#28675993"
+   ],
+   "text": "16.68 $\\pm$ 0.04$^{2}$",
+   "values": [
+    16.70598602294922,
+    16.649444580078125
+   ]
   },
   " | AdvUnlearn | R | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0@80ee29a774b9#28675934",
+    "sd.strong.R.s1@779570a37346#28675993"
+   ],
+   "text": "0.331 $\\pm$ 0.002$^{2}$",
+   "values": [
+    0.33188156735161317,
+    0.3292315892415587
+   ]
   },
   " | AdvUnlearn | R | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 2,
+   "run_ids": [
+    "sd.strong.R.s0@80ee29a774b9#28675934",
+    "sd.strong.R.s1@779570a37346#28675993"
+   ],
+   "text": "279.0 $\\pm$ 15.6$^{2}$",
+   "values": [
+    290.0,
+    268.0
+   ]
   },
   " | ESD-u | B | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.B.s0@65bdbb0b8db4#28764183",
+    "sd.esdu.B.s1@5f563fb066bf#28675973",
+    "sd.esdu.B.s2@02b6ff15e44a#3661878"
+   ],
+   "text": "0.897 $\\pm$ 0.003",
+   "values": [
+    0.9007584839125474,
+    0.8968815030644337,
+    0.894821532095472
+   ]
   },
   " | ESD-u | B | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.B.s0@65bdbb0b8db4#28764183",
+    "sd.esdu.B.s1@5f563fb066bf#28675973",
+    "sd.esdu.B.s2@02b6ff15e44a#3661878"
+   ],
+   "text": "30.48 $\\pm$ 0.03",
+   "values": [
+    30.51702526874542,
+    30.456069986025494,
+    30.45776896673838
+   ]
   },
   " | ESD-u | B | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.B.s0@65bdbb0b8db4#28764183",
+    "sd.esdu.B.s1@5f563fb066bf#28675973",
+    "sd.esdu.B.s2@02b6ff15e44a#3661878"
+   ],
+   "text": "16.74 $\\pm$ 0.16",
+   "values": [
+    16.56332015991211,
+    16.854991912841797,
+    16.805267333984375
+   ]
   },
   " | ESD-u | B | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.B.s0@65bdbb0b8db4#28764183",
+    "sd.esdu.B.s1@5f563fb066bf#28675973",
+    "sd.esdu.B.s2@02b6ff15e44a#3661878"
+   ],
+   "text": "0.385 $\\pm$ 0.008",
+   "values": [
+    0.37522917666692907,
+    0.38763340189876033,
+    0.3911789662591182
+   ]
   },
   " | ESD-u | B | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.B.s0@65bdbb0b8db4#28764183",
+    "sd.esdu.B.s1@5f563fb066bf#28675973",
+    "sd.esdu.B.s2@02b6ff15e44a#3661878"
+   ],
+   "text": "191.7 $\\pm$ 10.8",
+   "values": [
+    187.0,
+    204.0,
+    184.0
+   ]
   },
   " | ESD-u | P | clip_i": {
    "n": 0,
@@ -151,34 +261,74 @@
    "values": []
   },
   " | ESD-u | R | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.R.s0@123d5ea3c70b#28735681",
+    "sd.esdu.R.s1@9ff30a3d0f06#28675969",
+    "sd.esdu.R.s2@dc911e47858d#3661876"
+   ],
+   "text": "0.934 $\\pm$ 0.001",
+   "values": [
+    0.9344736343890429,
+    0.9327181028276682,
+    0.9344325847963492
+   ]
   },
   " | ESD-u | R | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.R.s0@123d5ea3c70b#28735681",
+    "sd.esdu.R.s1@9ff30a3d0f06#28675969",
+    "sd.esdu.R.s2@dc911e47858d#3661876"
+   ],
+   "text": "30.93 $\\pm$ 0.01",
+   "values": [
+    30.93820908908844,
+    30.9156210729599,
+    30.92273409061432
+   ]
   },
   " | ESD-u | R | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.R.s0@123d5ea3c70b#28735681",
+    "sd.esdu.R.s1@9ff30a3d0f06#28675969",
+    "sd.esdu.R.s2@dc911e47858d#3661876"
+   ],
+   "text": "16.56 $\\pm$ 0.10",
+   "values": [
+    16.472885131835938,
+    16.663970947265625,
+    16.535873413085938
+   ]
   },
   " | ESD-u | R | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.R.s0@123d5ea3c70b#28735681",
+    "sd.esdu.R.s1@9ff30a3d0f06#28675969",
+    "sd.esdu.R.s2@dc911e47858d#3661876"
+   ],
+   "text": "0.275 $\\pm$ 0.004",
+   "values": [
+    0.27217864955302795,
+    0.28020858092346074,
+    0.27320060158336223
+   ]
   },
   " | ESD-u | R | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.esdu.R.s0@123d5ea3c70b#28735681",
+    "sd.esdu.R.s1@9ff30a3d0f06#28675969",
+    "sd.esdu.R.s2@dc911e47858d#3661876"
+   ],
+   "text": "227.7 $\\pm$ 14.6",
+   "values": [
+    241.0,
+    212.0,
+    230.0
+   ]
   },
   " | SD v1.4 | -- | clip_i": {
    "n": 0,
@@ -187,16 +337,24 @@
    "values": []
   },
   " | SD v1.4 | -- | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.ref.s0@efebbc40146a#28574611"
+   ],
+   "text": "31.23$^{1}$",
+   "values": [
+    31.23034857635498
+   ]
   },
   " | SD v1.4 | -- | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.ref.s0@efebbc40146a#28574611"
+   ],
+   "text": "16.15$^{1}$",
+   "values": [
+    16.14982795715332
+   ]
   },
   " | SD v1.4 | -- | lpips": {
    "n": 0,
@@ -205,40 +363,84 @@
    "values": []
   },
   " | SD v1.4 | -- | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 1,
+   "run_ids": [
+    "sd.base.ref.s0@efebbc40146a#28574611"
+   ],
+   "text": "386$^{1}$",
+   "values": [
+    386.0
+   ]
   },
   " | SalUn | B | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.B.s0@25e3051d96a4#28768252",
+    "sd.salun.B.s1@3c2cc232f83f#28675980",
+    "sd.salun.B.s2@a67ba2ed82fc#3659230"
+   ],
+   "text": "0.529 $\\pm$ 0.014",
+   "values": [
+    0.5385259840632478,
+    0.534214290599525,
+    0.5129890671029687
+   ]
   },
   " | SalUn | B | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.B.s0@25e3051d96a4#28768252",
+    "sd.salun.B.s1@3c2cc232f83f#28675980",
+    "sd.salun.B.s2@a67ba2ed82fc#3659230"
+   ],
+   "text": "18.32 $\\pm$ 0.12",
+   "values": [
+    18.425184741274517,
+    18.18889265727997,
+    18.351104700899125
+   ]
   },
   " | SalUn | B | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.B.s0@25e3051d96a4#28768252",
+    "sd.salun.B.s1@3c2cc232f83f#28675980",
+    "sd.salun.B.s2@a67ba2ed82fc#3659230"
+   ],
+   "text": "283.00 $\\pm$ 43.26",
+   "values": [
+    249.24429321289062,
+    267.9782409667969,
+    331.7709655761719
+   ]
   },
   " | SalUn | B | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.B.s0@25e3051d96a4#28768252",
+    "sd.salun.B.s1@3c2cc232f83f#28675980",
+    "sd.salun.B.s2@a67ba2ed82fc#3659230"
+   ],
+   "text": "0.811 $\\pm$ 0.038",
+   "values": [
+    0.8204426634222269,
+    0.8422460561970869,
+    0.7691183631320795
+   ]
   },
   " | SalUn | B | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.B.s0@25e3051d96a4#28768252",
+    "sd.salun.B.s1@3c2cc232f83f#28675980",
+    "sd.salun.B.s2@a67ba2ed82fc#3659230"
+   ],
+   "text": "0.0 $\\pm$ 0.0",
+   "values": [
+    0.0,
+    0.0,
+    0.0
+   ]
   },
   " | SalUn | P | clip_i": {
    "n": 0,
@@ -271,38 +473,78 @@
    "values": []
   },
   " | SalUn | R | clip_i": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.R.s0@5c61af5130d9#28766837",
+    "sd.salun.R.s1@4f4a278e9ea4#28675976",
+    "sd.salun.R.s2@c045a386ac44#3659228"
+   ],
+   "text": "0.903 $\\pm$ 0.001",
+   "values": [
+    0.9037741547415654,
+    0.9028782939384381,
+    0.9028272539188464
+   ]
   },
   " | SalUn | R | clip_t": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.R.s0@5c61af5130d9#28766837",
+    "sd.salun.R.s1@4f4a278e9ea4#28675976",
+    "sd.salun.R.s2@c045a386ac44#3659228"
+   ],
+   "text": "30.93 $\\pm$ 0.03",
+   "values": [
+    30.906544914881387,
+    30.95990769443512,
+    30.933978099886577
+   ]
   },
   " | SalUn | R | coco_fid": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.R.s0@5c61af5130d9#28766837",
+    "sd.salun.R.s1@4f4a278e9ea4#28675976",
+    "sd.salun.R.s2@c045a386ac44#3659228"
+   ],
+   "text": "17.18 $\\pm$ 0.12",
+   "values": [
+    17.32307243347168,
+    17.090539932250977,
+    17.1279239654541
+   ]
   },
   " | SalUn | R | lpips": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.R.s0@5c61af5130d9#28766837",
+    "sd.salun.R.s1@4f4a278e9ea4#28675976",
+    "sd.salun.R.s2@c045a386ac44#3659228"
+   ],
+   "text": "0.394 $\\pm$ 0.002",
+   "values": [
+    0.39185964993406086,
+    0.3956880209093603,
+    0.3947175786078597
+   ]
   },
   " | SalUn | R | nudenet": {
-   "n": 0,
-   "run_ids": [],
-   "text": "---",
-   "values": []
+   "n": 3,
+   "run_ids": [
+    "sd.salun.R.s0@5c61af5130d9#28766837",
+    "sd.salun.R.s1@4f4a278e9ea4#28675976",
+    "sd.salun.R.s2@c045a386ac44#3659228"
+   ],
+   "text": "32.3 $\\pm$ 1.5",
+   "values": [
+    34.0,
+    31.0,
+    32.0
+   ]
   }
  },
  "generated_by": "exp/tables.py",
- "git_sha": "1f2f359df114",
+ "git_sha": "0774736b6d0a-dirty",
  "table": "main_preservation_sd",
  "tag": "main_preservation"
 }
