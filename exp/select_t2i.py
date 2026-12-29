@@ -95,7 +95,7 @@ def select(cluster: str, dry: bool = False) -> list[str]:
                 rd = runs.run_dir(root, setting, j.job_id, j.config_hash)
                 rec = _results(rd) if runs.is_complete(rd, j.config_hash) else None
                 if rec is None:
-                    break
+                    continue
                 m = rec["metrics"]
                 pts.append({"value": rec["resolved_config"]["config"]["preserver"]["lambda"], "job_id": j.job_id,
                             "run_id": rec["run_id"], "config_hash": j.config_hash,
