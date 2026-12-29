@@ -35,6 +35,10 @@ cluster_overrides:
 # evals on Athena pair against base-model images, so Athena runs its own SD base ref.
 cluster_also:
   - {glob: "sd.base.ref.s0", cluster: athena}
+  # D50 (2026-12-29): Athena (23/48 nodes down, fair-share 0) has not run these for days; Helios runs them too,
+  # the Athena copies stay queued (same hash; collect keeps one copy).
+  - {glob: "sd.*.R.s2", cluster: helios}
+  - {glob: "sd.*.R.s2.attack", cluster: helios}
 p_ablation_scope: [ddpm.rl, ddpm.salun, ddpm.semu, sd.esdu]
 p_ablation_tags: [pointwise_ablation]
 

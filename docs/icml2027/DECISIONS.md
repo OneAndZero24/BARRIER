@@ -196,3 +196,6 @@ By the user's decision (marked "really important"): the paper's DDPM "no remain"
 
 ## D49 (2026-12-29): DDPM P kept, spiral order restated
 By the user's decision: P stays on DDPM (all 9 runs are complete; only SD P remains dropped). Attacks and neighbours run on the new-lambda B models (their configs include the new B main run's hash). Spiral order, so every point in time leaves usable partial tables: seed 0 of every row first (R1/R2), then seed-0 secondary jobs and data-free seeds 1-2 (R3), then seed 1 (R4), seed 2 (R5), the remaining ablations (R6) and the FID curve last (R7).
+
+## D50 (2026-12-29): SD R seed 2 also on Helios
+Athena still has not run sd.strong.R.s2 (merge), sd.esdu.R.s2.attack and sd.salun.R.s2.attack (23 of 48 nodes down, group fair-share 0). By the user's decision Helios runs the SD R seed-2 rows and their attacks from scratch now (~45 GPU-h, ring R5 per the spiral), and the Athena copies stay queued; whichever finishes first is used (same config hash). No data is relayed between clusters.

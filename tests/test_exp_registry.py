@@ -107,7 +107,7 @@ def test_select_table_pulls_dependencies(jobs):
     assert not any(j.startswith("ddpm.") for j in sel)
     assert {j.job_id for j in select(jobs, only=["ddpm.rl.?.s0"])} == {"ddpm.rl.R.s0", "ddpm.rl.P.s0", "ddpm.rl.B.s0"}  # rl is in the P ablation scope
     assert all(ring_num(j.ring) <= 2 for j in select(jobs, max_ring="<=R2"))
-    assert all(j.cluster == "helios" for j in select(jobs, cluster="helios"))
+    assert all(j.cluster == "helios" or "helios" in j.also_clusters for j in select(jobs, cluster="helios"))   # D50: cluster_also
 
 
 def test_upstream_hash_propagates():
