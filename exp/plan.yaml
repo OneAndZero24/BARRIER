@@ -29,8 +29,8 @@ priority:
 # Job-level cluster placement (first match wins; not hashed). Helios capacity/grant is shared, so SD seed 2
 # (main rows, attacks, P) runs on Athena (D31). Neighbour jobs stay with their base ref on Helios.
 cluster_overrides:
-  - {glob: "sd.*.s2", cluster: athena}
-  - {glob: "sd.*.s2.attack", cluster: athena}
+  - {glob: "sd.*.R.s2", cluster: athena}          # D45: re-selected B s2 runs on Helios (Athena mostly down)
+  - {glob: "sd.*.R.s2.attack", cluster: athena}
 # Deterministic jobs that ALSO run on another cluster (same config hash; collect keeps one copy): the SD seed-2
 # evals on Athena pair against base-model images, so Athena runs its own SD base ref.
 cluster_also:
@@ -95,6 +95,10 @@ settings:
           train: {lr: 1.0e-3, batch_size: 64}         # cifar10_semu_unlearn.yml (steps 1000 = ddpm default)
 
   sd:
+    selection:   # D43: per-method B lambda from the sd_grid_B* proxy grids; B main rows gated until selected
+      file: exp/selected_hparams_sd.yaml
+      methods: [esdu, salun, strong]
+      params: {B: preserver.lambda}
     cluster: helios   # D25: Athena A100 unavailable before ~Dec 29; Helios envs verified (FID_EQUIVALENCE.md)
     base_config: SD/configs/pipeline_nsfw_fulleval.yaml   # inlined; settings/sd/train.py reads only its paths
     entrypoint:
@@ -149,6 +153,10 @@ settings:
           # diffusers_unet_partial over CompVis/stable-diffusion-v1-4, see settings/attacks/README.md)
 
   flux:
+    selection:   # D43: per-method B lambda from the flux_grid_B_* proxy grids; B main rows gated until selected
+      file: exp/selected_hparams_flux.yaml
+      methods: [esd, nsfw_port, eraseanything]
+      params: {B: preserver.lambda}
     cluster: helios
     base_config: Flux/configs/intact/pipeline_nsfw_10k.yaml
     entrypoint:
@@ -550,6 +558,41 @@ secondary:
     table_tags: [sd_grid]
     grid: {param: preserver.lambda, values: [2.0, 5.0, 20.0]}
     overrides: &t2i_grid_ov {proxy: true, eval: {profile: proxy}}
+
+  # D45: one more point where the D43 winner sat at a grid edge (ESD-u) or between a pass and a fail (SalUn)
+  - name: sd_grid_B_esdu_refine
+    kind: grid
+    settings: [sd]
+    methods: [esdu]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 5.0
+    time: {eval: "03:00:00"}
+    table_tags: [sd_grid]
+    grid: {param: preserver.lambda, values: [1.0]}
+    overrides: *t2i_grid_ov
+
+  - name: sd_grid_B_salun_refine
+    kind: grid
+    settings: [sd]
+    methods: [salun]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 5.0
+    time: {eval: "03:00:00"}
+    table_tags: [sd_grid]
+    grid: {param: preserver.lambda, values: [10.0]}
+    overrides: *t2i_grid_ov
 
   - name: flux_grid_B_esd
     kind: grid

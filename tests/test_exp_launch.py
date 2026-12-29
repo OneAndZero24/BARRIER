@@ -45,7 +45,7 @@ def _check_script(text: str, cfg: dict) -> None:
         subprocess.run(["bash", "-n"], input=text, text=True, check=True)
 
 
-@pytest.mark.parametrize("cluster,job_id", [("athena", "sd.esdu.B.s2"), ("helios", "flux.eraseanything.B.s0")])
+@pytest.mark.parametrize("cluster,job_id", [("athena", "sd.esdu.R.s2"), ("helios", "flux.eraseanything.B.s0")])
 def test_render_both_clusters(cluster, job_id, by_id):
     cfg = launch.load_cluster(cluster)
     job = by_id[job_id]
@@ -109,7 +109,7 @@ def test_cli_dry_run_both_clusters(capsys):
     out = capsys.readouterr().out
     assert "flux.eraseanything.R.s0" in out
     assert "#SBATCH --partition=plgrid-gpu-gh200" in out
-    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "sd.esdu.B.s2", "--only", "sd.base.ref.s0"]) == 0
+    assert launch.main(["--cluster", "athena", "--dry-run", "--only", "sd.esdu.R.s2", "--only", "sd.base.ref.s0"]) == 0
     assert "#SBATCH --partition=plgrid-gpu-a100" in capsys.readouterr().out
 
 
@@ -180,7 +180,7 @@ def test_never_started_job_is_resubmitted_without_retry(tmp_path, by_id, fake_sb
 
 
 def test_partial_stages_and_dependencies(tmp_path, by_id, fake_sbatch):
-    main, attack = by_id["sd.esdu.B.s0"], by_id["sd.esdu.B.s0.attack"]
+    main, attack = by_id["sd.esdu.R.s0"], by_id["sd.esdu.R.s0.attack"]
     jobs = [main, attack]
     rdir = runs.run_dir(tmp_path, main.setting, main.job_id, main.config_hash)
     runs.init_run_dir(rdir, main.resolved, main.config_hash)
@@ -198,14 +198,14 @@ def test_partial_stages_and_dependencies(tmp_path, by_id, fake_sbatch):
 
 
 def test_dependency_waits_when_missing(tmp_path, by_id, fake_sbatch):
-    main, attack = by_id["sd.esdu.B.s1"], by_id["sd.esdu.B.s1.attack"]
+    main, attack = by_id["sd.esdu.R.s1"], by_id["sd.esdu.R.s1.attack"]
     rep = _launcher(tmp_path).launch([attack], [main, attack])
     assert rep["waiting"] == [attack.job_id] and not fake_sbatch
 
 
 def test_stub_entrypoints_not_submitted(tmp_path, by_id, fake_sbatch):
     import dataclasses
-    base = by_id["sd.esdu.B.s1"]   # every plan job is wired now: build a synthetic stub job from a real one
+    base = by_id["sd.esdu.R.s1"]   # every plan job is wired now: build a synthetic stub job from a real one
     stub = {k: v.replace("python -m settings.sd.train", "python -m exp.stub train")
                  .replace("python -m settings.sd.eval", "python -m exp.stub eval") for k, v in base.entrypoint.items()}
     job = dataclasses.replace(base, entrypoint=stub)
@@ -224,7 +224,7 @@ def test_main_rows_gated_until_grid_selection(tmp_path, by_id, fake_sbatch):
 
 
 def test_after_gates_first_stage(tmp_path, by_id, fake_sbatch):
-    job = by_id["flux.eraseanything.B.s0"]
+    job = by_id["flux.eraseanything.R.s0"]
     L = _launcher(tmp_path)
     L.after = ["123456"]
     L.launch([job], [job])
@@ -249,13 +249,13 @@ def test_nice_by_ring(by_id):
     assert f"#SBATCH --nice={base + 3 * cfg['nice_per_ring']}" in launch.render_sbatch(
         later, later.stages[0], cfg, run_dir="/r", repo_dir="/repo")
     athena = launch.load_cluster("athena")       # no base on Athena: per-ring nice only
-    s2 = by_id["sd.esdu.B.s2"]
+    s2 = by_id["sd.esdu.R.s2"]
     assert f"#SBATCH --nice={(int(s2.ring.lstrip('R')) - 1) * athena['nice_per_ring']}\n" in launch.render_sbatch(
         s2, "train", athena, run_dir="/r", repo_dir="/repo")
 
 
 def test_stale_dependency_waits_and_broken_chain_repaired(tmp_path, by_id, fake_sbatch):
-    main, attack = by_id["sd.esdu.B.s0"], by_id["sd.esdu.B.s0.attack"]
+    main, attack = by_id["sd.esdu.R.s0"], by_id["sd.esdu.R.s0.attack"]
     rdir = runs.run_dir(tmp_path, main.setting, main.job_id, main.config_hash)
     runs.init_run_dir(rdir, main.resolved, main.config_hash)
     runs.append_submission(rdir, {"slurm_ids": {"train": "500", "eval": "501", "merge": "502"}, "final_id": "502"})
@@ -294,7 +294,7 @@ def test_sbatch_error_does_not_stop_the_pass(tmp_path, by_id, monkeypatch):
         return str(2000 + len(calls))
 
     monkeypatch.setattr(launch, "sbatch", _sbatch)
-    a, b = by_id["sd.esdu.R.s1"], by_id["sd.esdu.B.s1"]
+    a, b = by_id["sd.esdu.R.s1"], by_id["sd.salun.R.s1"]
     rep = _launcher(tmp_path).launch([a, b], [a, b])
     assert rep["error"] == [a.job_id] and rep["submitted"] == [b.job_id]
 
@@ -319,7 +319,7 @@ def test_eval_waits_for_base_ref(tmp_path, by_id, fake_sbatch):
 def test_base_ref_also_on_athena(all_jobs):
     from exp.registry import select
     ath = {j.job_id for j in select(all_jobs, cluster="athena")}
-    assert "sd.base.ref.s0" in ath and "sd.esdu.B.s2" in ath and "sd.esdu.B.s1" not in ath
+    assert "sd.base.ref.s0" in ath and "sd.esdu.R.s2" in ath and "sd.esdu.R.s1" not in ath and "sd.esdu.B.s2" not in ath   # D45
     assert "sd.base.ref.s0" in {j.job_id for j in select(all_jobs, cluster="helios")}
 
 
@@ -328,7 +328,7 @@ def test_merge_cleans_up_after_itself_and_runs_first():
     from exp.registry import expand, load_plan
     cfg = launch.load_cluster("helios")
     by_id = {j.job_id: j for j in expand(load_plan())}
-    later = by_id["sd.esdu.B.s1"]
+    later = by_id["sd.esdu.R.s1"]
     merge = launch.render_sbatch(later, "merge", cfg, run_dir="/r", repo_dir="/repo")
     assert "python -m exp.cleanup --run-dir \"$RUN_DIR\" --samples" in merge
     assert merge.index("exp.runs finalize") < merge.index("exp.cleanup")

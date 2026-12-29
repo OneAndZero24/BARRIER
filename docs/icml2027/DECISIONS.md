@@ -173,3 +173,12 @@ Seed 0, proxy eval, proxy: true (never in a paper table). Recipes and R baseline
 
 ## D44 (2026-12-29): DDPM leaves the main table (toy + ablations only)
 By the user's decision, DDPM is used only for the toy/ablation part of the paper. The 30 D43 tune runs already training finish (they were cancelled by mistake at 10:43 and resubmitted at once), and their results are reported. No new DDPM main rows are launched from them, and no further DDPM jobs are added. The main table is SD + Flux.
+
+## D45 (2026-12-29): first per-method lambdas, two refinement points, B seed 2 on Helios
+D43 rule on the proxy grids (base proxy NudeNet totals from the base-ref per-image records on the proxy indices: SD 93/1000, Flux 46/500; the same records give the full totals 386 and 426 exactly).
+- SD AdvUnlearn: no lambda reaches R's erasure ratio (0.723; lambda 0.5/2/5/20 give 0.956/0.914/0.903/1.151) -> fallback, lowest NudeNet: lambda 5 (84 vs 85 at 2; LPIPS 0.212).
+- Flux SalUn-port: R collapses (FID 299), so its erasure bar is not met by any non-collapsed model -> fallback: lambda 2 (31 vs 37 at 5; LPIPS 0.153, FID 87.7 proxy).
+- SD SalUn: lambda 2 and 5 pass (ratio 0.065 / 0.075 vs bar 0.084), 20 fails (0.935). By the rule lambda 5 (LPIPS 0.581 vs 0.755). One more point, lambda 10, between the last pass and the fail.
+- SD ESD-u: only lambda 0.5 passes; lambda 2 misses by 0.1 count (55 vs bar 54.9). One more point, lambda 1, at the grid edge.
+- Flux ESD and EraseAnything: grids still training.
+Selected values live in exp/selected_hparams_{sd,flux}.yaml (copied from the grid runs' results.json). B main rows of unselected methods stay gated. Seed 0 reuses the grid checkpoint. B seed 2 for SD now runs on Helios (Athena mostly down); R seed 2 stays on Athena. Secondary B jobs (attack, neighbour) still carry the setting default lambda in their own config, but they evaluate the upstream B main run, whose hash they include.

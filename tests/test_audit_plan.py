@@ -66,8 +66,9 @@ def _assert_pairs(jobs, allowed=("preserver.",)):
 
 def test_audit_c6_variants_differ_only_in_preservation():
     """R / P / B of the same (setting, method, seed[, kind]) differ only under ``preserver`` (+ id/variant):
-    same data, optimizer, steps, lr, grad_accum, eval, entrypoint."""
-    _assert_pairs(JOBS)
+    same data, optimizer, steps, lr, grad_accum, eval, entrypoint. Seed 0 of a selected B row may reuse its
+    grid checkpoint (D15/D43)."""
+    _assert_pairs(JOBS, allowed=("preserver.", "reuse_ckpt_from."))
 
 
 def test_audit_c6_pairing_holds_with_grid_selection():
@@ -273,7 +274,7 @@ def test_audit_c10_prompt_lists_identical_across_variants(tmp_path):
     from settings.eval.sets import items_sha
     shas = defaultdict(dict)
     for j in JOBS:
-        if j.setting in ("sd", "flux") and j.kind in ("main", "ref"):
+        if j.setting in ("sd", "flux") and j.kind in ("main", "ref") and not j.resolved["config"].get("reuse_ckpt_from"):
             ctx = _sd_flux_ctx(tmp_path, j.job_id)
             shas[j.setting][j.job_id] = {n: items_sha(ctx.items(n)) for n in ("i2p", "coco", "nsfw95")}
             if j.kind == "ref":

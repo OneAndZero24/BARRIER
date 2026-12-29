@@ -53,8 +53,8 @@ def test_spiral_rings(jobs, by_id):
     explicit_r1 = {"ddpm.repro.B.s0", "ddpm.repro_legacy.B.s0"} | {f"ddpm.{m}.calib.s0" for m in ("rl", "salun", "semu")} | {j.job_id for j in jobs if j.kind in ("repro", "ref")}  # base refs in R1 (paired metrics)
     grid_r1 = {j.job_id for j in jobs if j.kind == "grid" and j.variant in ("R", "B")}  # D18
     assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"} | explicit_r1 | grid_r1
-    grid = [j for j in jobs if j.kind == "grid"]   # D15 ddpm grids + D43 sd (9) / flux (7) lambda grids + ddpm tune (30)
-    assert len(grid) == 3 * (5 + 7 + 5) + 9 + 7 + 30 and all(j.ring == ("R6" if j.variant == "P" else "R1") and j.priority == "P0" for j in grid)
+    grid = [j for j in jobs if j.kind == "grid"]   # D15 ddpm grids + D43 sd (9) / flux (7) lambda grids (+2 D45 refine) + ddpm tune (30)
+    assert len(grid) == 3 * (5 + 7 + 5) + 9 + 2 + 7 + 30 and all(j.ring == ("R6" if j.variant == "P" else "R1") and j.priority == "P0" for j in grid)
     for j in jobs:
         if j.job_id in explicit_r1 or j.kind == "grid":
             continue

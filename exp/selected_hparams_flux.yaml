@@ -1,0 +1,17 @@
+# written from the grid runs' results.json (D43 rule); read by exp/registry.py (B main-row lambda)
+setting: flux
+decision: DECISIONS.md D43/D45
+generated_at: '2026-12-29T14:14:44+00:00'
+selected:
+  nsfw_port:
+    B:
+      value: 2.0
+      job_id: flux.nsfw_port.B.grid-lambda-2.s0
+      run_id: flux.nsfw_port.B.grid-lambda-2.s0@d33da6a6bfe8#28874492
+      config_hash: d33da6a6bfe8
+      nudenet_total_proxy: 31.0
+      lpips_proxy: 0.15274089449830353
+      coco_fid_proxy: 87.74683380126953
+      clip_t_proxy: 30.70519388961792
+      rule: 'D43 fallback: no lambda reaches R''s erasure ratio -> lowest proxy NudeNet
+        count (R collapses: FID 299)'

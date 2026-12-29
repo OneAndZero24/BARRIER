@@ -39,12 +39,13 @@ def test_config_parses_for_both_clusters():
 
 def test_cluster_overrides_and_fallback(monkeypatch):
     by = {j.job_id: j for j in expand(load_plan())}
-    assert by["sd.esdu.B.s2"].cluster == "athena" and by["sd.esdu.B.s2.attack"].cluster == "athena"
-    assert by["sd.esdu.B.s1"].cluster == "helios" and by["sd.esdu.B.s2.neighbour"].cluster == "helios"
-    h = by["sd.esdu.B.s2"].config_hash
+    assert by["sd.esdu.R.s2"].cluster == "athena" and by["sd.esdu.R.s2.attack"].cluster == "athena"
+    assert by["sd.esdu.B.s2"].cluster == "helios"     # D45: re-selected B s2 on Helios
+    assert by["sd.esdu.R.s1"].cluster == "helios" and by["sd.esdu.R.s2.neighbour"].cluster == "helios"
+    h = by["sd.esdu.R.s2"].config_hash
     monkeypatch.setenv("BARRIER_IGNORE_CLUSTER_OVERRIDES", "1")
     by2 = {j.job_id: j for j in expand(load_plan())}
-    assert by2["sd.esdu.B.s2"].cluster == "helios" and by2["sd.esdu.B.s2"].config_hash == h   # same run either way
+    assert by2["sd.esdu.R.s2"].cluster == "helios" and by2["sd.esdu.R.s2"].config_hash == h   # same run either way
 
 
 def test_attack_jobs_only_in_attack_groups():
@@ -53,7 +54,7 @@ def test_attack_jobs_only_in_attack_groups():
     from exp.registry import expand, load_plan
     from exp.watchdog import load_cfg
     ids = [j.job_id for j in expand(load_plan())]
-    paused = ("*.P.*", "sd.*.B.s*", "flux.*.B.s*")   # D42: excluded everywhere until the lambda re-selection
+    paused = ("*.P.*",)   # D42: P excluded everywhere
     attack = {j.job_id for j in expand(load_plan()) if j.resolved["job"]["kind"] == "attack"
               and "legacy" not in j.job_id and not any(fnmatch.fnmatch(j.job_id, p) for p in paused)}
     for cl in ("helios", "athena"):
