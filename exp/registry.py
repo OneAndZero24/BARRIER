@@ -289,8 +289,9 @@ def _expand_main(plan: dict, selection: dict | None = None) -> list[JobSpec]:
     return jobs
 
 
-def _expand_secondary(plan: dict) -> list[JobSpec]:
+def _expand_secondary(plan: dict, selection: dict | None = None) -> list[JobSpec]:
     jobs = []
+    selection = selection or {}
     for block in plan.get("secondary", []) or []:
         settings = block.get("settings") or [block["setting"]]
         for setting in settings:
@@ -317,6 +318,9 @@ def _expand_secondary(plan: dict) -> list[JobSpec]:
                             ov = deep_merge(ov, block.get("overrides", {}))
                             if row:
                                 ov = deep_merge(ov, row_ov.get(row, {}))
+                            gate = ""
+                            if block.get("use_selection"):   # D48: the main B row's selected value, no ckpt reuse
+                                ov, _, gate = _apply_selection(scfg, selection.get(setting, {}), method, cfg_variant, 1, ov)
                             tags = block.get("table_tags", [])
                             tags = tags.get(setting, []) if isinstance(tags, dict) else tags
                             cost = block.get("cost_gpu_h")
@@ -331,7 +335,7 @@ def _expand_secondary(plan: dict) -> list[JobSpec]:
                                 depends_on=[d.format(**fmt) for d in block.get("depends_on", [])],
                                 table_tags=list(tags),
                                 entrypoint=deep_merge(block.get("entrypoint") or {}, mcfg.get("entrypoint") or {}),
-                                time_override=block.get("time")))
+                                gate=gate, time_override=block.get("time")))
     return jobs
 
 
@@ -345,7 +349,7 @@ def expand(plan: dict | None = None, repo_root: Path | str = REPO_ROOT,
     repo_root = Path(repo_root)
     if selection is None:
         selection = load_selection(plan, repo_root)
-    jobs = _expand_main(plan, selection) + _expand_secondary(plan)
+    jobs = _expand_main(plan, selection) + _expand_secondary(plan, selection)
     by_id: dict[str, JobSpec] = {}
     for j in jobs:
         if j.job_id in by_id:

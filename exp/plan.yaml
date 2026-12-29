@@ -838,6 +838,122 @@ secondary:
     grid: {param: preserver.lambda, values: [2.0, 5.0]}
     overrides: {eval: {sets: [coco]}}
 
+  # D48 (2026-12-29, user: top priority): data-free BARRIER, the paper's DDPM "no remain" variant on every setting.
+  # Outer bounds = forget bounds +- gamma (infinity_scale 20) instead of the observed retain range; no retain images
+  # reach the update (DDPM/cls also stop drawing retain batches). lambda = the main B row's selected value (gated
+  # until selected); cls has no selection (lambda 1). Seed 0 first (R1), then seeds 1-2 (R2).
+  - name: ddpm_datafree_s0
+    kind: ablation
+    settings: [ddpm]
+    methods: [rl, salun, semu]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}, train: {draw_retain: false}}
+
+  - name: ddpm_datafree_s12
+    kind: ablation
+    settings: [ddpm]
+    methods: [rl, salun, semu]
+    variants: [B]
+    seeds: [1, 2]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R2
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}, train: {draw_retain: false}}
+
+  - name: sd_datafree_s0
+    kind: ablation
+    settings: [sd]
+    methods: [esdu, salun, strong]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}}
+
+  - name: sd_datafree_s12
+    kind: ablation
+    settings: [sd]
+    methods: [esdu, salun, strong]
+    variants: [B]
+    seeds: [1, 2]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R2
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}}
+
+  - name: flux_datafree_s0
+    kind: ablation
+    settings: [flux]
+    methods: [esd, nsfw_port, eraseanything]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}}
+
+  - name: flux_datafree_s12
+    kind: ablation
+    settings: [flux]
+    methods: [esd, nsfw_port, eraseanything]
+    variants: [B]
+    seeds: [1, 2]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R2
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}}
+
+  - name: cls_datafree_s0
+    kind: ablation
+    settings: [cls]
+    methods: [rl, salun]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}, train: {draw_retain: false}}
+
+  - name: cls_datafree_s12
+    kind: ablation
+    settings: [cls]
+    methods: [rl, salun]
+    variants: [B]
+    seeds: [1, 2]
+    job_id: "{setting}.{method}.{variant}.datafree.s{seed}"
+    priority: P0
+    ring: R2
+    stages: [train, eval, merge]
+    table_tags: [datafree]
+    use_selection: true
+    overrides: {preserver: {use_actual_bounds: false}, train: {draw_retain: false}}
+
   - name: analyses
     kind: analysis
     settings: [cls]
