@@ -244,6 +244,15 @@ class Watchdog:
                 if not self.dry:
                     flag.write_text(now())
 
+    def maybe_select_t2i(self) -> None:
+        """D47: per-method SD/Flux B lambda as soon as that method's proxy grid is complete (exp/select_t2i.py)."""
+        if not self.cfg.get("select_t2i"):
+            return
+        rc, out = run([self.py, "exp/select_t2i.py", "--cluster", self.cluster] + (["--dry-run"] if self.dry else []))
+        new = [ln for ln in out.splitlines() if ln.startswith("selected ")]
+        if new or rc != 0:
+            self.log(f"select_t2i rc={rc}: " + " | ".join(new or out.splitlines()[-3:]), alert=True)
+
     # -- yield to the user's other work
     def yield_to(self) -> None:
         """While any job of ours matching ``yield_to.pattern`` (e.g. razvan-*) is pending and eligible (waiting
@@ -462,7 +471,7 @@ class Watchdog:
 
     def tick(self) -> None:
         self.log(f"tick ({self.cluster})")
-        for step in (self.yield_to, self.quota_guard, self.cleanup, self.maybe_select_grid, self.unblock_when, self.launch_groups,
+        for step in (self.yield_to, self.quota_guard, self.cleanup, self.maybe_select_grid, self.maybe_select_t2i, self.unblock_when, self.launch_groups,
                      self.fill_now_slot, self.report, self.backup):
             try:
                 step()

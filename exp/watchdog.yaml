@@ -13,6 +13,7 @@ defaults:
 
 helios:
   select_grid: true
+  select_t2i: true                   # D47: SD/Flux B lambda picked automatically when a method's grid completes
   keep_grid_ckpt: [ddpm, sd, flux]   # D43: seed-0 rows of the re-selected lambda reuse the grid checkpoint
   # D40: the campaign yields to the user's razvan-* runs while any is queued/running; back to normal at once after
   yield_to: {pattern: "razvan-*", nice: 3000}

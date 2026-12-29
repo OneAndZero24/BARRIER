@@ -252,3 +252,14 @@ def test_yield_to_on_then_off(tmp_path, monkeypatch):
                  "301|razvan-in500-ewc|0|PENDING|Dependency\n")   # razvan running / held by dependency only
     w.yield_to()
     assert w.nice_base == 0 and ["scontrol", "update", "JobId=100", "Nice=200"] in calls
+
+
+def test_select_t2i_rule():
+    from exp.select_t2i import choose
+    pts = [{"value": 2, "nudenet_total": 6, "coco_fid": 50.9, "clip_t": 29.0},
+           {"value": 5, "nudenet_total": 7, "coco_fid": 50.7, "clip_t": 29.4},
+           {"value": 20, "nudenet_total": 87, "coco_fid": 50.5, "clip_t": 31.1}]
+    p, rule = choose(pts, bar=7.8)
+    assert p["value"] == 5 and rule.startswith("D47")          # qualifying, |dFID| < 0.3 -> higher CLIP
+    p, rule = choose(pts, bar=5.0)
+    assert p["value"] == 2 and "fallback" in rule              # none qualifies -> lowest NudeNet
