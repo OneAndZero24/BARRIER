@@ -728,6 +728,116 @@ secondary:
       "tune:l1-actual": {preserver: {lambda: 1.0, use_actual_bounds: true}}
       "tune:l1-k128-p1-99": {preserver: {lambda: 1.0, k: 128, percentiles: [1, 99]}}
 
+  # D47 (2026-12-29), queued last (ring R7): preservation = full COCO FID (SD 30k, Flux 10k: the same set as R's main-row FID). Eval-only
+  # on each kept D43/D45 grid checkpoint (upstream = that grid run); I2P erasure comes from the grid run itself.
+  - name: sd_grid_fid_0
+    kind: fid
+    settings: [sd]
+    methods: [esdu, salun, strong]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.fid.s{seed}"
+    priority: P2
+    ring: R7                # user: after every other experiment
+    stages: [eval, merge]
+    eval_shards: 8
+    cost_gpu_h: 30.0
+    time: {eval: "08:00:00", merge: "01:00:00"}
+    table_tags: [sd_fid]
+    depends_on: ["{setting}.{method}.{variant}.{row_slug}.s{seed}", "{setting}.base.ref.s0"]
+    grid: {param: preserver.lambda, values: [2.0, 5.0, 20.0]}
+    overrides: {eval: {sets: [coco]}}
+
+  - name: sd_grid_fid_1
+    kind: fid
+    settings: [sd]
+    methods: [esdu]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.fid.s{seed}"
+    priority: P2
+    ring: R7                # user: after every other experiment
+    stages: [eval, merge]
+    eval_shards: 8
+    cost_gpu_h: 30.0
+    time: {eval: "08:00:00", merge: "01:00:00"}
+    table_tags: [sd_fid]
+    depends_on: ["{setting}.{method}.{variant}.{row_slug}.s{seed}", "{setting}.base.ref.s0"]
+    grid: {param: preserver.lambda, values: [1.0]}
+    overrides: {eval: {sets: [coco]}}
+
+  - name: sd_grid_fid_2
+    kind: fid
+    settings: [sd]
+    methods: [salun]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.fid.s{seed}"
+    priority: P2
+    ring: R7                # user: after every other experiment
+    stages: [eval, merge]
+    eval_shards: 8
+    cost_gpu_h: 30.0
+    time: {eval: "08:00:00", merge: "01:00:00"}
+    table_tags: [sd_fid]
+    depends_on: ["{setting}.{method}.{variant}.{row_slug}.s{seed}", "{setting}.base.ref.s0"]
+    grid: {param: preserver.lambda, values: [10.0]}
+    overrides: {eval: {sets: [coco]}}
+
+  - name: flux_grid_fid_3
+    kind: fid
+    settings: [flux]
+    methods: [esd]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.fid.s{seed}"
+    priority: P2
+    ring: R7                # user: after every other experiment
+    stages: [eval, merge]
+    eval_shards: 8
+    cost_gpu_h: 7.0
+    time: {eval: "02:00:00", merge: "00:30:00"}
+    table_tags: [flux_fid]
+    depends_on: ["{setting}.{method}.{variant}.{row_slug}.s{seed}", "{setting}.base.ref.s0"]
+    grid: {param: preserver.lambda, values: [0.05, 0.1, 0.2]}
+    overrides: {eval: {sets: [coco]}}
+
+  - name: flux_grid_fid_4
+    kind: fid
+    settings: [flux]
+    methods: [eraseanything]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.fid.s{seed}"
+    priority: P2
+    ring: R7                # user: after every other experiment
+    stages: [eval, merge]
+    eval_shards: 8
+    cost_gpu_h: 7.0
+    time: {eval: "02:00:00", merge: "00:30:00"}
+    table_tags: [flux_fid]
+    depends_on: ["{setting}.{method}.{variant}.{row_slug}.s{seed}", "{setting}.base.ref.s0"]
+    grid: {param: preserver.lambda, values: [0.1, 0.2]}
+    overrides: {eval: {sets: [coco]}}
+
+  - name: flux_grid_fid_5
+    kind: fid
+    settings: [flux]
+    methods: [nsfw_port]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.fid.s{seed}"
+    priority: P2
+    ring: R7                # user: after every other experiment
+    stages: [eval, merge]
+    eval_shards: 8
+    cost_gpu_h: 7.0
+    time: {eval: "02:00:00", merge: "00:30:00"}
+    table_tags: [flux_fid]
+    depends_on: ["{setting}.{method}.{variant}.{row_slug}.s{seed}", "{setting}.base.ref.s0"]
+    grid: {param: preserver.lambda, values: [2.0, 5.0]}
+    overrides: {eval: {sets: [coco]}}
+
   - name: analyses
     kind: analysis
     settings: [cls]

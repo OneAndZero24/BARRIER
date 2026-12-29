@@ -56,7 +56,7 @@ def test_spiral_rings(jobs, by_id):
     grid = [j for j in jobs if j.kind == "grid"]   # D15 ddpm grids + D43 sd (9) / flux (7) lambda grids (+2 D45 refine) + ddpm tune (30)
     assert len(grid) == 3 * (5 + 7 + 5) + 9 + 2 + 7 + 30 and all(j.ring == ("R6" if j.variant == "P" else "R1") and j.priority == "P0" for j in grid)
     for j in jobs:
-        if j.job_id in explicit_r1 or j.kind == "grid":
+        if j.job_id in explicit_r1 or j.kind in ("grid", "fid"):
             continue
         if j.kind == "main" and j.variant == "P":
             assert j.ring == "R6"
@@ -70,7 +70,7 @@ def test_spiral_rings(jobs, by_id):
             assert j.ring == "R4"
         elif j.seed == 2:
             assert j.ring == "R5"
-    assert not any(j.ring == "R7" for j in jobs)  # R7 only by explicit ring
+    assert not any(j.ring == "R7" and j.kind != "fid" for j in jobs)  # R7 only by explicit ring (D47 FID curve)
     assert assign_ring("main", "sd", "esdu", "B", 0, "P0", ["sd.esdu"]) == "R1"
 
 

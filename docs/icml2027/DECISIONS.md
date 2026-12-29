@@ -185,3 +185,8 @@ Selected values live in exp/selected_hparams_{sd,flux}.yaml (copied from the gri
 
 ## D46 (2026-12-29): R keeps the published defaults on SD/Flux
 By the user's decision, R on SD and Flux is each method's published retain weight, untuned: R is "the method as its authors released it", and B replaces that term. B's lambda is selected per method (D43/D45) because no published value exists for these methods. The paper states this asymmetry. On DDPM (toy/ablations), alpha and lambda were both grid-selected (D15).
+
+## D47 (2026-12-29): preservation is measured by FID, not LPIPS; FID curve queued last
+By the user's decision:
+- Preservation = COCO FID. The lambda rule (D43) becomes: B must reach R's erasure ratio (unchanged); among qualifying lambdas, lowest FID; |dFID| < 0.3 -> higher CLIP-T. The fallback is unchanged (lowest NudeNet count), so the D45 picks (AdvUnlearn 5, SalUn-port 2) stand. The remaining picks (SD ESD-u, SD SalUn, Flux ESD, Flux EraseAnything) use the grid runs' proxy FID (1000 / 500 COCO images, noisy), because the full-FID curve runs last and the main rows cannot wait for it.
+- FID trade-off curve: an eval-only `fid` job (COCO only, SD 30k / Flux 10k, the same set as R's main-row FID) on every kept grid checkpoint, 18 jobs, ~380 GPU-h. Ring R7, priority P2: after every other experiment (they start only when no other campaign job of ours is eligible). Plot: erasure (I2P, proxy subset) vs full FID, B per lambda, R at its published alpha.
