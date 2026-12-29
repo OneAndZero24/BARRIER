@@ -53,8 +53,9 @@ def test_attack_jobs_only_in_attack_groups():
     from exp.registry import expand, load_plan
     from exp.watchdog import load_cfg
     ids = [j.job_id for j in expand(load_plan())]
+    paused = ("*.P.*", "sd.*.B.*", "flux.*.B.*")   # D42: excluded everywhere until the lambda re-selection
     attack = {j.job_id for j in expand(load_plan()) if j.resolved["job"]["kind"] == "attack"
-              and "legacy" not in j.job_id}
+              and "legacy" not in j.job_id and not any(fnmatch.fnmatch(j.job_id, p) for p in paused)}
     for cl in ("helios", "athena"):
         for g in load_cfg(cl)["groups"]:
             hit = {i for i in ids if any(fnmatch.fnmatch(i, o) for o in g["only"])
