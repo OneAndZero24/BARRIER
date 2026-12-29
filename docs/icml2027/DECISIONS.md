@@ -182,3 +182,6 @@ D43 rule on the proxy grids (base proxy NudeNet totals from the base-ref per-ima
 - SD ESD-u: only lambda 0.5 passes; lambda 2 misses by 0.1 count (55 vs bar 54.9). One more point, lambda 1, at the grid edge.
 - Flux ESD and EraseAnything: grids still training.
 Selected values live in exp/selected_hparams_{sd,flux}.yaml (copied from the grid runs' results.json). B main rows of unselected methods stay gated. Seed 0 reuses the grid checkpoint. B seed 2 for SD now runs on Helios (Athena mostly down); R seed 2 stays on Athena. Secondary B jobs (attack, neighbour) still carry the setting default lambda in their own config, but they evaluate the upstream B main run, whose hash they include.
+
+## D46 (2026-12-29): R keeps the published defaults on SD/Flux
+By the user's decision, R on SD and Flux is each method's published retain weight, untuned: R is "the method as its authors released it", and B replaces that term. B's lambda is selected per method (D43/D45) because no published value exists for these methods. The paper states this asymmetry. On DDPM (toy/ablations), alpha and lambda were both grid-selected (D15).
