@@ -86,4 +86,5 @@ def test_end_to_end_selection_and_registry(tmp_path, plan):
     before = {j.job_id: j.config_hash for j in jobs}
     changed = {k for k, j in jobs2.items() if j.config_hash != before[k]}
     assert changed == ({f"ddpm.rl.{v}.s{s}" for v in "RPB" for s in range(3)}
+                       | {f"ddpm.rl.B.datafree.s{s}" for s in range(3)}   # D48: data-free takes the selected lambda
 )  # DDPM neighbour = per-class metrics of the main runs (no jobs)

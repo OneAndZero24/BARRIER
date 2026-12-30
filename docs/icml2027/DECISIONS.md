@@ -208,3 +208,9 @@ By the user's decision. AdvUnlearn B does not erase at the selected lambda (full
 - Port (settings/sd/train.py `sfron`): the forget term is SalUn's nsfw term (identical code upstream); mask = forget/remain Fisher ratio >= 1.0 (Fisher c_guidance 7.5, batch 2) on the attn2 q/k/v targets; per iteration a masked forget Adam step and then the preservation term as its own unmasked Adam step. R = alpha_r (1.0) * shared_step on not-nsfw (upstream); B = lambda * L_BARRIER in that second step. 1000 iterations, batch 2, lr 1e-5 (upstream README).
 - B lambda grid {0.5, 2, 5, 20} (seed 0, proxy eval), picked automatically by the D47 rule like the other methods; R, B (3 seeds), attacks, neighbours, data-free and the FID curve as for ESD-u / SalUn. All SFR-on jobs run on Helios.
 - Note for data-free: SFR-on's own mask uses the remain set's Fisher, so `sd.sfron.B.datafree` still sees remain data through the method's mask (inherent to SFR-on, not to BARRIER).
+
+## D53 (2026-12-30): health check fixes
+- exp/sync.sh no longer copies exp/selected_hparams*.yaml: the watchdog writes them on Helios, and every sync had replaced them with the laptop's one-entry copies. The watchdog re-derived the same picks each time (no wrong lambda was used), but a changed R-seed count could have moved a bar. The Helios copies are now committed as the record.
+- Flux ESD: B did not erase at lambda 0.05 / 0.1 / 0.2 (proxy I2P NudeNet 46 / 50 / 40, base 46, R's bar 26.3); the fallback had picked 0.2. Its B campaign at 0.2 was cancelled (30 jobs), the pick cleared, and lambda 0.001 / 0.003 / 0.01 added to the grid; the watchdog re-picks over all six points.
+- Flux proxy-grid and FID-curve evals: limit 2 h -> 3 h (flux.esd.B.grid-lambda-0-2 eval timed out at 2 h and passed on retry).
+- Tables: AdvUnlearn rows -> SFR-on (main, I2P rows, robustness; SFR-on is attacked like ESD-u and SalUn).

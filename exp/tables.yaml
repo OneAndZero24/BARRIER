@@ -80,7 +80,7 @@ tables:
       - title: null
         rows:
           - {label: [SD v1.4, "--"], match: {setting: sd, kind: ref}, optional: [lpips, clip_i]}
-          - grid: {method: {esdu: ESD-u, salun: SalUn, strong: AdvUnlearn}, variant: {R: R, P: P, B: B}}
+          - grid: {method: {esdu: ESD-u, salun: SalUn, sfron: SFR-on}, variant: {R: R, P: P, B: B}}
             match: {setting: sd, kind: main}
 
   main_preservation_flux:
@@ -105,7 +105,7 @@ tables:
           - {label: [SD v1.4], match: {setting: sd, kind: ref}}
           - {label: ["ESD-u + BARRIER"], match: {setting: sd, kind: main, method: esdu, variant: B}}
           - {label: ["SalUn + BARRIER"], match: {setting: sd, kind: main, method: salun, variant: B}}
-          - {label: ["AdvUnlearn + BARRIER"], match: {setting: sd, kind: main, method: strong, variant: B}}
+          - {label: ["SFR-on + BARRIER"], match: {setting: sd, kind: main, method: sfron, variant: B}}
 
   i2p_flux_rows:
     caption: "Rows for paper Table 2 (I2P NudeNet counts, COCO-10K FID, CLIP). EraseAnything: its R term uses the concept images + InfoNCE, not retain images, so its R and B do not share retain data (inherent to EA; D27(a))."
@@ -135,13 +135,9 @@ tables:
           - label: [SD v1.4, "--"]
             match: {setting: sd, kind: attack, method: base}
             from_overrides: {kind: ref}     # base model: FID/CLIP come from the reference run
-      - title: adversarial component
+      - title: null
         rows:
-          - grid: {method: {strong: AdvUnlearn}, variant: {R: R, B: B}}
-            match: {setting: sd, kind: attack}
-      - title: none
-        rows:
-          - grid: {method: {esdu: ESD-u, salun: SalUn}, variant: {R: R, B: B}}
+          - grid: {method: {esdu: ESD-u, salun: SalUn, sfron: SFR-on}, variant: {R: R, B: B}}
             match: {setting: sd, kind: attack}
 
   neighbour:
@@ -197,7 +193,7 @@ tables:
           - label: [SD, Base, "--"]
             match: {setting: sd, kind: ref}
             optional: [near_lpips, near_clip_i, far_lpips, far_clip_i]
-          - grid: {setting: {sd: SD}, method: {esdu: ESD-u, salun: SalUn, strong: AdvUnlearn}, variant: {R: R, B: B}}
+          - grid: {setting: {sd: SD}, method: {esdu: ESD-u, salun: SalUn, sfron: SFR-on}, variant: {R: R, B: B}}
             match: {kind: neighbour}
           - label: [Flux, Base, "--"]
             match: {setting: flux, kind: ref}

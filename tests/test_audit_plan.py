@@ -178,7 +178,7 @@ def _sd_flux_ctx(tmp_path, job_id):
     return ctx
 
 
-@pytest.mark.parametrize("job_id", ["sd.esdu.B.s0", "sd.esdu.R.s1", "sd.salun.B.s2", "sd.strong.R.s0",
+@pytest.mark.parametrize("job_id", ["sd.esdu.B.s1", "sd.esdu.R.s1", "sd.salun.B.s2", "sd.strong.R.s0",
                                     "sd.base.ref.s0"])
 def test_audit_c5_sd_eval_protocol_reaches_the_code(tmp_path, job_id):
     """SD: LMS 100 steps fp32 guidance 7.5 512 px, per-prompt CSV evaluation_seed, NudeNet > 0.6, FID 2048."""

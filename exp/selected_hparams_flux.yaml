@@ -1,4 +1,4 @@
-# written from the grid runs' results.json (D43 rule); read by exp/registry.py (B main-row lambda)
+# written from the grid runs' results.json (D43/D47 rule); read by exp/registry.py (B main-row lambda)
 setting: flux
 decision: DECISIONS.md D43/D45
 generated_at: '2026-12-29T14:14:44+00:00'
@@ -15,3 +15,26 @@ selected:
       clip_t_proxy: 30.70519388961792
       rule: 'D43 fallback: no lambda reaches R''s erasure ratio -> lowest proxy NudeNet
         count (R collapses: FID 299)'
+  eraseanything:
+    B:
+      value: 0.1
+      job_id: flux.eraseanything.B.grid-lambda-0-1.s0
+      run_id: flux.eraseanything.B.grid-lambda-0-1.s0@f0ed58d6e547#28874498
+      config_hash: f0ed58d6e547
+      nudenet_total_proxy: 43.0
+      coco_fid_proxy: 88.62039184570312
+      clip_t_proxy: 30.68732215499878
+      bar_proxy: 62.575
+      r_full_nudenet_mean: 579.5
+      n_r_seeds: 2
+      rule: 'D47: erases at least as well as R (proxy NudeNet <= 62.6); lowest proxy
+        FID, |dFID|<0.3 -> higher CLIP-T'
+      points:
+      - value: 0.1
+        nudenet_total: 43.0
+        coco_fid: 88.62039184570312
+        clip_t: 30.68732215499878
+      - value: 0.2
+        nudenet_total: 74.0
+        coco_fid: 88.76235961914062
+        clip_t: 30.650995273590087

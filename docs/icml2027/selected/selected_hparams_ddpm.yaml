@@ -1,0 +1,128 @@
+# written by exp/select_grid.py; read by exp/registry.py (main-row hyper-parameters)
+decision: DECISIONS.md D15
+fid_tie: 0.3
+generated_at: '2026-12-30T07:45:03+00:00'
+notes: []
+selected:
+  rl:
+    B:
+      complete: true
+      config_hash: bcadef91cb99
+      fid: 47.8549172911184
+      job_id: ddpm.rl.B.grid-lambda-1.s0
+      n_points: 7
+      param: preserver.lambda
+      ra: 99.19999999999999
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.rl.B.grid-lambda-1.s0@bcadef91cb99#28567651
+      ua: 99.4
+      ua_ref: 100.0
+      value: 1.0
+    P:
+      complete: true
+      config_hash: d07195151f94
+      fid: 43.865886794556104
+      job_id: ddpm.rl.P.grid-mu_scale-0-3.s0
+      n_points: 5
+      param: preserver.mu
+      ra: 99.73333333333332
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.rl.P.grid-mu_scale-0-3.s0@d07195151f94#28675849
+      ua: 100.0
+      ua_ref: 100.0
+      value: 40423.280976726855
+    R:
+      complete: true
+      config_hash: 984ccfce57ad
+      fid: 44.17016356684002
+      job_id: ddpm.rl.R.grid-alpha-0-01.s0
+      n_points: 5
+      param: preserver.alpha
+      ra: 99.44444444444443
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.rl.R.grid-alpha-0-01.s0@984ccfce57ad#28567632
+      ua: 100.0
+      ua_ref: 100.0
+      value: 0.01
+  salun:
+    B:
+      complete: true
+      config_hash: 51224872b1ac
+      fid: 48.432158000696006
+      job_id: ddpm.salun.B.grid-lambda-1.s0
+      n_points: 7
+      param: preserver.lambda
+      ra: 99.24444444444443
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.salun.B.grid-lambda-1.s0@51224872b1ac#28567689
+      ua: 99.6
+      ua_ref: 100.0
+      value: 1.0
+    P:
+      complete: true
+      config_hash: a30c6b81decb
+      fid: 43.85049572539492
+      job_id: ddpm.salun.P.grid-mu_scale-1.s0
+      n_points: 5
+      param: preserver.mu
+      ra: 99.75555555555556
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.salun.P.grid-mu_scale-1.s0@a30c6b81decb#28675868
+      ua: 100.0
+      ua_ref: 100.0
+      value: 162415.44701601422
+    R:
+      complete: true
+      config_hash: 8a3917c122ab
+      fid: 44.008377812031654
+      job_id: ddpm.salun.R.grid-alpha-0-01.s0
+      n_points: 5
+      param: preserver.alpha
+      ra: 99.44444444444443
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.salun.R.grid-alpha-0-01.s0@8a3917c122ab#28567672
+      ua: 100.0
+      ua_ref: 100.0
+      value: 0.01
+  semu:
+    B:
+      complete: true
+      config_hash: e4f57d96abdc
+      fid: 51.763251153291606
+      job_id: ddpm.semu.B.grid-lambda-0-3.s0
+      n_points: 7
+      param: preserver.lambda
+      ra: 99.1111111111111
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.semu.B.grid-lambda-0-3.s0@e4f57d96abdc#28567726
+      ua: 99.6
+      ua_ref: 100.0
+      value: 0.3
+    P:
+      complete: true
+      config_hash: ecf4a00ede00
+      fid: 43.9420976682776
+      job_id: ddpm.semu.P.grid-mu_scale-1.s0
+      n_points: 5
+      param: preserver.mu
+      ra: 99.79999999999998
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.semu.P.grid-mu_scale-1.s0@ecf4a00ede00#28675894
+      ua: 100.0
+      ua_ref: 100.0
+      value: 1670.5218111894164
+    R:
+      complete: true
+      config_hash: dcb46b5b0951
+      fid: 41.94273086684086
+      job_id: ddpm.semu.R.grid-alpha-0-01.s0
+      n_points: 5
+      param: preserver.alpha
+      ra: 99.46666666666667
+      rule: lowest proxy FID with UA >= UA_ref-2 (|dFID|<0.3 -> higher RA)
+      run_id: ddpm.semu.R.grid-alpha-0-01.s0@dcb46b5b0951#28567711
+      ua: 100.0
+      ua_ref: 100.0
+      value: 0.01
+setting: ddpm
+ua_tol: 2.0

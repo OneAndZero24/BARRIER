@@ -115,12 +115,13 @@ def test_provenance(generated, synthetic):
 def test_robustness_from_main_and_groups(generated):
     _, tex_dir, _ = generated
     tex = (tex_dir / "robustness.tex").read_text()
-    assert r"\emph{adversarial component}" in tex and r"\emph{none}" in tex
+    assert "SFR-on & R" in tex and "SFR-on & B" in tex      # D53: one section, ESD-u / SalUn / SFR-on
     row = _row(tex, "ESD-u", "B")
     assert "3.15$^{1}$" in row and "16.61$^{1}$" in row and "30.39$^{1}$" in row
     assert _row(tex, "SalUn", "B").endswith("--- \\\\")                 # no main run -> FID missing -> absent
     prov = json.loads((tex_dir / "robustness.provenance.json").read_text())
-    ids = prov["cells"]["none | ESD-u | B | fid"]["run_ids"]
+    key = next(k for k in prov["cells"] if k.endswith("ESD-u | B | fid"))   # D53: untitled section
+    ids = prov["cells"][key]["run_ids"]
     assert any(i.startswith("sd.esdu.B.s0.attack@") for i in ids) and any(i.startswith("sd.esdu.B.s0@") for i in ids)
 
 

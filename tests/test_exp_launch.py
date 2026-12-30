@@ -142,7 +142,7 @@ def test_launch_queue_limit_and_skips(tmp_path, all_jobs, by_id, fake_sbatch):
     assert "ddpm.rl.B.s0" in rep["queued"]
     assert len(rep["submitted"]) == 2  # 1 already queued + 2 = 3
     assert rep["submitted"] == [j.job_id for j in jobs if j.job_id not in ("ddpm.rl.R.s0", "ddpm.rl.B.s0")
-                                and not j.gate][:2]
+                                and not j.gate and not j.depends_on][:2]   # seed-0 B rows wait on their grid run
     first = by_id[rep["submitted"][0]]
     rdir = runs.run_dir(tmp_path, first.setting, first.job_id, first.config_hash)
     assert (rdir / "config.resolved.yaml").exists()

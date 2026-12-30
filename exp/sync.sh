@@ -10,6 +10,7 @@ case "${1:?athena|helios}" in
 esac
 DIRTY=false; [ -n "$(git status --porcelain --untracked-files=no)" ] && DIRTY=true
 printf '{"git_sha": "%s", "git_dirty": %s, "synced_at": "%s"}\n' "$(git rev-parse HEAD)" "$DIRTY" "$(date -u +%FT%TZ)" > .barrier_revision.json
-rsync -a --exclude .git --exclude .claude --exclude 'docs/*.pdf' --exclude '__pycache__' --exclude DDPM.pth ./ "$DEST"
+# selected_hparams*.yaml are written on the cluster by the watchdog (D15/D47): never overwrite them from here
+rsync -a --exclude .git --exclude .claude --exclude 'exp/selected_hparams*.yaml' --exclude 'docs/*.pdf' --exclude '__pycache__' --exclude DDPM.pth ./ "$DEST"
 [ "$1" = helios ] && rsync -a DDPM.pth "$DEST" || true
 echo "synced $(git rev-parse --short HEAD) (dirty=$DIRTY) -> $1"
