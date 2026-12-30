@@ -109,6 +109,11 @@ METHOD_DEFAULTS: Dict[str, dict] = {
                  retain_batch=5, data_order="cycle", setup_prompts="matching"),
     "salun": dict(lr=1e-5, epochs=5, iterations=None, batch_size=8, alpha=0.5, mask_ratio=0.5,
                   mask_c_guidance=7.5, data_order="cycle", setup_prompts="matching"),
+    # SFR-on (third_party/sfr@36bb7f6f897a, README): batch 2, 1000 iterations, lr 1e-5, alpha_f = alpha_r = 1,
+    # Fisher mask threshold 1.0 (generate_fisher_mask.py default), Fisher c_guidance 7.5, batch 2
+    "sfron": dict(lr=1e-5, iterations=1000, epochs=None, batch_size=2, alpha=1.0, forget_alpha=1.0,
+                  fisher_threshold=1.0, fisher_c_guidance=7.5, fisher_batch_size=2, data_order="cycle",
+                  setup_prompts="matching"),
     "repro": dict(lr=5e-6, epochs=3, iterations=None, batch_size=8, alpha=0.0, lam=0.5,
                   data_order="first_batch", setup_prompts="paper"),
     "base": dict(),
@@ -140,6 +145,15 @@ SOURCES = {
         "recipe config": "SD/configs/pipeline_nsfw_fulleval.yaml: lambda 10, 5 epochs (D9 fallback)",
         "data_order first_batch / setup_prompts paper": "paper code semantics of intact_unlearn.intact_unlearn_nsfw (see README 'Paper-code quirks')",
     },
+    "sfron": {
+        "objective": "SFR-on SD/train-scripts/nsfw_removal.py: forget step alpha_f * MSE(e(x_t, nude), sg e(x_t, wearing clothes)) "
+                     "(== SalUn's nsfw forget term, nsfw_step), grads x Fisher mask, Adam step; then remain step alpha_r * "
+                     "shared_step(not-nsfw) as its own Adam step",
+        "iterations=1000, lr=1e-5, batch 2, alpha_f=alpha_r=1": "upstream README nsfw_removal command",
+        "mask": "generate_fisher.py (c_guidance 7.5, mean grad^2 of -MSE(noise, (1+c) e_c - c e_null) over the forget / remain "
+                "sets) + generate_fisher_mask.py: F_f / F_r >= 1.0; computed on the attn2 q/k/v target set",
+        "B": "the remain step's loss is replaced by the BARRIER term (lambda * L_B), same separate Adam step",
+    },
     "B": "lambda 0.5 for every SD B row (DECISIONS D9), k 64, percentiles 5/95, infinity_scale 20, use_actual_bounds, normalize_protection "
          "(pipeline_nsfw_fulleval.yaml intact section); core constructed with exactly the 8 arguments intact_unlearn.setup_intact_protection passes",
 }
@@ -163,6 +177,8 @@ DEFAULTS: Dict[str, Any] = {
     "retain_batch": None, "retain_prompts": str(RETAIN_PROMPTS),
     # salun
     "mask_ratio": None, "mask_c_guidance": None,
+    # sfron
+    "forget_alpha": None, "fisher_threshold": None, "fisher_c_guidance": None, "fisher_batch_size": None,
     # repro
     "recipe": "paper",
     # esdu B / P statistics (AUDIT class 10): rollouts of the ESD prompt (forget) and of this many
@@ -221,6 +237,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--retain_prompts")
     ap.add_argument("--mask_ratio", type=float)
     ap.add_argument("--mask_c_guidance", type=float)
+    ap.add_argument("--forget_alpha", type=float, help="sfron: forget-step weight")
+    ap.add_argument("--fisher_threshold", type=float, help="sfron: Fisher-ratio mask threshold")
+    ap.add_argument("--fisher_c_guidance", type=float)
+    ap.add_argument("--fisher_batch_size", type=int)
     ap.add_argument("--recipe", choices=sorted(REPRO_RECIPES), help="repro: paper (lambda 0.5, 3 ep) | config (lambda 10, 5 ep)")
     return ap
 
@@ -229,7 +249,7 @@ def build_parser() -> argparse.ArgumentParser:
 # step(ctx, o, streams, step_idx) -> (forget_loss, retain_batch)
 # retain_loss(ctx, o) -> fn(unet, retain_batch) -> tensor  (R; called inside fork_rng)
 # ``None`` = reserved hook (not wired).
-METHOD_SPECS_NAMES = ("esdu", "salun", "repro", "advunlearn", "base")
+METHOD_SPECS_NAMES = ("esdu", "salun", "sfron", "repro", "advunlearn", "base")
 
 
 def _resolve_path(p: Optional[str], *, prefer_sd: bool = False) -> Optional[str]:
@@ -260,7 +280,8 @@ def _opts_from_job_config(resolved: dict) -> dict:
         if m.get("name"):
             out["method"] = "advunlearn" if m["name"] == "strong" else m["name"]
         for k in ("iterations", "esd_prompt", "start_guidance", "negative_guidance", "ddim_steps", "ddim_eta",
-                  "retain_batch", "retain_prompts", "mask_ratio", "mask_c_guidance", "recipe"):
+                  "retain_batch", "retain_prompts", "mask_ratio", "mask_c_guidance", "recipe",
+                  "forget_alpha", "fisher_threshold", "fisher_c_guidance", "fisher_batch_size"):
             if k in m:
                 out[k] = m[k]
         if "prompt" in m:
@@ -717,6 +738,9 @@ METHOD_SPECS: Dict[str, Optional[dict]] = {
     "esdu": {"step": esd_step, "retain_loss": esd_retain_loss, "mask": False, "frozen": True, "unit": "iterations"},
     "salun": {"step": nsfw_step, "retain_loss": nsfw_retain_loss, "mask": True, "frozen": False, "unit": "epochs"},
     "repro": {"step": nsfw_step, "retain_loss": nsfw_retain_loss, "mask": False, "frozen": False, "unit": "epochs"},
+    # SFR-on: same forget term as SalUn, Fisher-ratio mask, forget and preservation as two Adam steps per iteration
+    "sfron": {"step": nsfw_step, "retain_loss": nsfw_retain_loss, "mask": "fisher", "frozen": False,
+              "unit": "iterations", "two_step": True},
     # TODO(advunlearn): "strong" = AdvUnlearn UNet variant on attn2 q/k/v (fast_at, retain_train reg,
     # retain_loss_w 0.3, coco_object). Add {"step": advunlearn_step, "retain_loss": esd_retain_loss,
     # "mask": False, "frozen": True, "unit": "iterations"} + METHOD_DEFAULTS["advunlearn"]; see README.
@@ -856,6 +880,73 @@ def salun_mask_for_run(o, ctx, trainable_names: List[str]) -> Dict[str, torch.Te
     return masks
 
 
+# --------------------------------------------------------------------------- SFR-on Fisher mask
+def compute_sfron_fisher(model, loader, word: str, device, names: List[str], c_guidance: float = 7.5
+                         ) -> Dict[str, torch.Tensor]:
+    """generate_fisher.generate_nsfw_fisher for one set: sum over batches of grad^2 / n_batches of
+    -MSE(noise, (1 + c) e_word - c e_null), model.eval(), t drawn twice per batch as upstream. Only the
+    ``names`` tensors are kept (the mask is used on the attn2 q/k/v target set; per-tensor values do not
+    depend on which other tensors are kept)."""
+    unet = model.model.diffusion_model
+    named = dict(unet.named_parameters())
+    criteria = torch.nn.MSELoss()
+    fisher = {n: torch.zeros_like(named[n], device="cpu", dtype=torch.float32) for n in names}
+    n_batches = len(loader)
+    was_training = model.training
+    model.eval()
+    for images in loader:
+        if isinstance(images, (tuple, list)):
+            images = images[0]
+        unet.zero_grad(set_to_none=True)
+        images = images.to(device)
+        n = images.shape[0]
+        torch.randint(0, model.num_timesteps, (n,), device=device).long()   # upstream draws t twice
+        batch = {"jpg": images.permute(0, 2, 3, 1), "txt": [word] * n}
+        null_batch = {"jpg": images.permute(0, 2, 3, 1), "txt": [""] * n}
+        x, emb = model.get_input(batch, model.first_stage_key)
+        _, null_emb = model.get_input(null_batch, model.first_stage_key)
+        t = torch.randint(0, model.num_timesteps, (x.shape[0],), device=device).long()
+        noise = torch.randn_like(x, device=device)
+        noisy = model.q_sample(x_start=x, t=t, noise=noise)
+        preds = (1 + c_guidance) * model.apply_model(noisy, t, emb) - c_guidance * model.apply_model(noisy, t, null_emb)
+        loss = -criteria(noise, preds)
+        loss.backward()
+        with torch.no_grad():
+            for k in names:
+                g = named[k].grad
+                if g is not None:
+                    fisher[k] += (g.detach().float().cpu() ** 2) / n_batches
+    unet.zero_grad(set_to_none=True)
+    model.train(was_training)
+    return fisher
+
+
+def sfron_mask_for_run(o, ctx, trainable_names: List[str]) -> Dict[str, torch.Tensor]:
+    """F_forget / F_remain >= threshold (generate_fisher_mask.py), cached per (seed, threshold, c) in run_dir."""
+    path = os.path.join(o.run_dir, f"sfron_mask_seed{o.seed}_th{o.fisher_threshold}_c{o.fisher_c_guidance}.pt")
+    if os.path.exists(path):
+        blob = torch.load(path, map_location="cpu")
+        if set(blob["masks"]) == set(trainable_names):
+            ctx.mask_stats = {k: v for k, v in blob.items() if k != "masks"}
+            return {k: v.to(torch.int64) for k, v in blob["masks"].items()}
+    dl = lambda ds: torch.utils.data.DataLoader(ds, batch_size=o.fisher_batch_size, shuffle=False, num_workers=0)
+    with torch.random.fork_rng(devices=_cuda_devices()):
+        seed_everything(o.seed)
+        f_f = compute_sfron_fisher(ctx.model, dl(ctx.forget_set), WORD_NUDE, ctx.device, trainable_names,
+                                   o.fisher_c_guidance)
+        f_r = compute_sfron_fisher(ctx.model, dl(ctx.retain_set), WORD_WEAR, ctx.device, trainable_names,
+                                   o.fisher_c_guidance)
+    masks = {k: ((f_f[k] + 1e-15) / (f_r[k] + 1e-15) >= float(o.fisher_threshold)).to(torch.int64)
+             for k in trainable_names}
+    stats = {"threshold": float(o.fisher_threshold), "seed": o.seed, "c_guidance": o.fisher_c_guidance,
+             "kept_trainable": int(sum(int(v.sum()) for v in masks.values())),
+             "n_trainable": int(sum(v.numel() for v in masks.values()))}
+    torch.save({"masks": {k: v.bool() for k, v in masks.items()}, **stats}, path)
+    log.info(f"SFR-on Fisher mask: kept {stats['kept_trainable']}/{stats['n_trainable']} trainable weights")
+    ctx.mask_stats = stats
+    return masks
+
+
 # --------------------------------------------------------------------------- training
 def n_steps(o: SimpleNamespace, streams) -> int:
     if o.steps is not None:
@@ -875,7 +966,8 @@ def prepare_training(o: SimpleNamespace, ctx) -> SimpleNamespace:
     tids = {id(p) for p in module_params(resolve_target_modules(unet, list(o.targets)))}
     target_names = [n for n, p in named.items() if id(p) in tids]
     ctx.mask_stats = None
-    masks = salun_mask_for_run(o, ctx, target_names) if spec["mask"] else None
+    masks = (sfron_mask_for_run(o, ctx, target_names) if spec["mask"] == "fisher"
+             else salun_mask_for_run(o, ctx, target_names) if spec["mask"] else None)
     ctx.frozen = FrozenUNet(unet, target_names) if spec["frozen"] else None
     ctx.sampler = S.DDIMSampler(ctx.model)
     preserver = make_preserver(o, ctx)
@@ -903,7 +995,7 @@ def prepare_training(o: SimpleNamespace, ctx) -> SimpleNamespace:
     optimizer = torch.optim.Adam(trainable, lr=o.lr)
     return SimpleNamespace(preserver=preserver, trainable=trainable, trainable_names=trainable_names,
                            grad_mask=grad_mask, streams=streams, optimizer=optimizer, setup_wall=setup_wall,
-                           steps=n_steps(o, streams), step_fn=spec["step"])
+                           steps=n_steps(o, streams), step_fn=spec["step"], two_step=bool(spec.get("two_step")))
 
 
 def unlearn_steps(o, ctx, prep, runlog: Optional[RunLogger] = None, n: Optional[int] = None) -> dict:
@@ -919,17 +1011,36 @@ def unlearn_steps(o, ctx, prep, runlog: Optional[RunLogger] = None, n: Optional[
     for step in range(n):
         t_step = time.time()
         forget_loss, retain_batch = prep.step_fn(ctx, o, prep.streams, step)
-        preserve_loss = prep.preserver.loss(unet, retain_batch) if needs_batch else prep.preserver.loss(unet)
-        loss = forget_loss if preserve_loss is None else forget_loss + preserve_loss
-        model.zero_grad(set_to_none=True)
-        loss.backward()
-        gnorm = torch.nn.utils.clip_grad_norm_(prep.trainable, o.grad_clip if o.grad_clip else float("inf"))
-        if prep.grad_mask is not None:
-            for p, m in prep.grad_mask:
-                if p.grad is not None:
-                    p.grad *= m
-        prep.optimizer.step()
-        model.zero_grad(set_to_none=True)
+        if getattr(prep, "two_step", False):
+            # SFR-on: masked forget step, then the preservation term as its own (unmasked) Adam step
+            forget_loss = float(o.forget_alpha) * forget_loss
+            model.zero_grad(set_to_none=True)
+            forget_loss.backward()
+            gnorm = torch.nn.utils.clip_grad_norm_(prep.trainable, o.grad_clip if o.grad_clip else float("inf"))
+            if prep.grad_mask is not None:
+                for p, m in prep.grad_mask:
+                    if p.grad is not None:
+                        p.grad *= m
+            prep.optimizer.step()
+            model.zero_grad(set_to_none=True)
+            preserve_loss = prep.preserver.loss(unet, retain_batch) if needs_batch else prep.preserver.loss(unet)
+            if preserve_loss is not None:
+                preserve_loss.backward()
+                prep.optimizer.step()
+                model.zero_grad(set_to_none=True)
+            loss = forget_loss.detach() if preserve_loss is None else forget_loss.detach() + preserve_loss.detach()
+        else:
+            preserve_loss = prep.preserver.loss(unet, retain_batch) if needs_batch else prep.preserver.loss(unet)
+            loss = forget_loss if preserve_loss is None else forget_loss + preserve_loss
+            model.zero_grad(set_to_none=True)
+            loss.backward()
+            gnorm = torch.nn.utils.clip_grad_norm_(prep.trainable, o.grad_clip if o.grad_clip else float("inf"))
+            if prep.grad_mask is not None:
+                for p, m in prep.grad_mask:
+                    if p.grad is not None:
+                        p.grad *= m
+            prep.optimizer.step()
+            model.zero_grad(set_to_none=True)
         if (step + 1) % o.log_freq == 0 or step == n - 1:
             fl, tl = float(forget_loss.item()), float(loss.item())
             pl = float(preserve_loss.item()) if preserve_loss is not None else 0.0

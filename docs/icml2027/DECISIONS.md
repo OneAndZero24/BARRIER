@@ -202,3 +202,9 @@ Athena still has not run sd.strong.R.s2 (merge), sd.esdu.R.s2.attack and sd.salu
 
 ## D51 (2026-12-30): AdvUnlearn dropped from SD; SFR-on replaces it
 By the user's decision. AdvUnlearn B does not erase at the selected lambda (full eval: NudeNet 398 vs base 386; data-free 383). All queued and running sd.strong jobs were cancelled (25 on Helios, 1 on Athena); finished results stay on disk. The watchdog excludes `sd.strong.*`. Replacement: SFR-on (NeurIPS'24, BASELINES_SURVEY 2.4), the survey's fallback "strong" SD method: an explicit remain step alpha_r * L_simple on the not-nsfw set, which B replaces; its SD NSFW pipeline uses the same SalUn-style nsfw / not-nsfw data we already have.
+
+## D52 (2026-12-30): SFR-on wired in for SD, with its own lambda grid
+- Vendored by the user's decision: third_party/sfr@36bb7f6f897a (SD train scripts unmodified; the upstream repo declares no licence, noted in VENDOR.md).
+- Port (settings/sd/train.py `sfron`): the forget term is SalUn's nsfw term (identical code upstream); mask = forget/remain Fisher ratio >= 1.0 (Fisher c_guidance 7.5, batch 2) on the attn2 q/k/v targets; per iteration a masked forget Adam step and then the preservation term as its own unmasked Adam step. R = alpha_r (1.0) * shared_step on not-nsfw (upstream); B = lambda * L_BARRIER in that second step. 1000 iterations, batch 2, lr 1e-5 (upstream README).
+- B lambda grid {0.5, 2, 5, 20} (seed 0, proxy eval), picked automatically by the D47 rule like the other methods; R, B (3 seeds), attacks, neighbours, data-free and the FID curve as for ESD-u / SalUn. All SFR-on jobs run on Helios.
+- Note for data-free: SFR-on's own mask uses the remain set's Fisher, so `sd.sfron.B.datafree` still sees remain data through the method's mask (inherent to SFR-on, not to BARRIER).

@@ -24,7 +24,7 @@ if str(TESTS) not in sys.path:
 
 import sd_tiny_ldm as T  # noqa: E402
 
-METHODS = ("repro", "salun", "esdu")
+METHODS = ("repro", "salun", "esdu", "sfron")
 VARIANTS = ("R", "P", "B", "none")
 
 
@@ -66,7 +66,7 @@ def _train(env, tmp_path, method, variant, *extra):
 
 
 # --------------------------------------------------------------------------- invariants
-@pytest.mark.parametrize("method", ["salun", "esdu"])
+@pytest.mark.parametrize("method", ["salun", "esdu", "sfron"])
 def test_trainable_set_and_rng_identical_across_variants(env, tmp_path, method):
     runs = {v: _train(env, tmp_path, method, v) for v in VARIANTS}
     ref_ctx, ref_stats, ref_rng, ref_py = runs["none"]
@@ -303,3 +303,20 @@ def test_nsfw_sets_seeds_and_sharding(tmp_path):
     (b / "manifests" / "shard_2_of_3.csv").unlink()
     with pytest.raises(SystemExit):
         M.merge_manifests(b, n=10)
+
+
+def test_sfron_fisher_mask_and_two_steps(env, tmp_path):
+    """SFR-on: Fisher-ratio mask over the trainable set (cached), masked weights untouched by the forget step;
+    R/B add a second (unmasked) Adam step per iteration."""
+    TR = env["TR"]
+    o = _opts(env, tmp_path / "sfron_none", "sfron", "none")
+    os.makedirs(o.run_dir, exist_ok=True)
+    ctx = TR.build_context(o)
+    base = {n: p.detach().clone() for n, p in ctx.unet.named_parameters()}
+    TR.run_training(o, ctx, save=False)
+    st = ctx.mask_stats
+    assert st and 0 < st["kept_trainable"] <= st["n_trainable"] and st["threshold"] == 1.0
+    blob = torch.load(os.path.join(o.run_dir, f"sfron_mask_seed{o.seed}_th{o.fisher_threshold}_c{o.fisher_c_guidance}.pt"))
+    named = dict(ctx.unet.named_parameters())
+    for n, m in blob["masks"].items():          # variant none = forget steps only: masked-out weights unchanged
+        assert torch.equal(named[n].detach()[~m], base[n][~m]), n
