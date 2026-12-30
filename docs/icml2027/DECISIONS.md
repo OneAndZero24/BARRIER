@@ -199,3 +199,6 @@ By the user's decision: P stays on DDPM (all 9 runs are complete; only SD P rema
 
 ## D50 (2026-12-29): SD R seed 2 also on Helios
 Athena still has not run sd.strong.R.s2 (merge), sd.esdu.R.s2.attack and sd.salun.R.s2.attack (23 of 48 nodes down, group fair-share 0). By the user's decision Helios runs the SD R seed-2 rows and their attacks from scratch now (~45 GPU-h, ring R5 per the spiral), and the Athena copies stay queued; whichever finishes first is used (same config hash). No data is relayed between clusters.
+
+## D51 (2026-12-30): AdvUnlearn dropped from SD; SFR-on replaces it
+By the user's decision. AdvUnlearn B does not erase at the selected lambda (full eval: NudeNet 398 vs base 386; data-free 383). All queued and running sd.strong jobs were cancelled (25 on Helios, 1 on Athena); finished results stay on disk. The watchdog excludes `sd.strong.*`. Replacement: SFR-on (NeurIPS'24, BASELINES_SURVEY 2.4), the survey's fallback "strong" SD method: an explicit remain step alpha_r * L_simple on the not-nsfw set, which B replaces; its SD NSFW pipeline uses the same SalUn-style nsfw / not-nsfw data we already have.

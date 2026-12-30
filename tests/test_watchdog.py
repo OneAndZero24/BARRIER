@@ -54,7 +54,7 @@ def test_attack_jobs_only_in_attack_groups():
     from exp.registry import expand, load_plan
     from exp.watchdog import load_cfg
     ids = [j.job_id for j in expand(load_plan())]
-    paused = ("sd.*.P.*",)   # D42/D49: SD P excluded; DDPM P kept
+    paused = ("sd.*.P.*", "sd.strong.*")   # D42/D49: SD P excluded; DDPM P kept; D51: AdvUnlearn dropped
     attack = {j.job_id for j in expand(load_plan()) if j.resolved["job"]["kind"] == "attack"
               and "legacy" not in j.job_id and not any(fnmatch.fnmatch(j.job_id, p) for p in paused)}
     for cl in ("helios", "athena"):
