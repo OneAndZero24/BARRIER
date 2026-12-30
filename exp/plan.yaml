@@ -624,6 +624,23 @@ secondary:
     grid: {param: preserver.lambda, values: [10.0]}
     overrides: *t2i_grid_ov
 
+  - name: sd_grid_B_salun_refine2        # D54: between 5 (erases like R, FID cost) and 10 (good FID, half R's erasure)
+    kind: grid
+    settings: [sd]
+    methods: [salun]
+    variants: [B]
+    seeds: [0]
+    job_id: "{setting}.{method}.{variant}.{row_slug}.s{seed}"
+    priority: P0
+    ring: R1
+    stages: [train, eval, merge]
+    eval_shards: 2
+    cost_gpu_h: 5.0
+    time: {eval: "03:00:00"}
+    table_tags: [sd_grid]
+    grid: {param: preserver.lambda, values: [6.0, 7.0, 8.0]}
+    overrides: *t2i_grid_ov
+
   - name: flux_grid_B_esd
     kind: grid
     settings: [flux]

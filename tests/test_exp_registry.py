@@ -54,8 +54,8 @@ def test_spiral_rings(jobs, by_id):
     grid_r1 = {j.job_id for j in jobs if j.kind == "grid" and j.variant in ("R", "B")}  # D18
     grid_r1 |= {j.job_id for j in jobs if ".datafree.s0" in j.job_id}                   # D48: data-free seed 0 in R1
     assert r1 == {f"{m}.{v}.s0" for m in ("ddpm.rl", "sd.esdu", "flux.eraseanything") for v in "RB"} | explicit_r1 | grid_r1
-    grid = [j for j in jobs if j.kind == "grid"]   # D15 ddpm grids + D43 sd (9) / flux (7) lambda grids (+2 D45 refine, +4 D51 sfron) + ddpm tune (30)
-    assert len(grid) == 3 * (5 + 7 + 5) + 9 + 2 + 4 + 7 + 3 + 30 and all(j.ring == ("R6" if j.variant == "P" else "R1") and j.priority == "P0" for j in grid)
+    grid = [j for j in jobs if j.kind == "grid"]   # D15 ddpm grids + D43 sd (9) / flux (7) lambda grids (+2 D45 refine, +3 D54 salun refine, +4 D51 sfron) + ddpm tune (30)
+    assert len(grid) == 3 * (5 + 7 + 5) + 9 + 2 + 3 + 4 + 7 + 3 + 30 and all(j.ring == ("R6" if j.variant == "P" else "R1") and j.priority == "P0" for j in grid)
     for j in jobs:
         if j.job_id in explicit_r1 or j.kind in ("grid", "fid") or ".datafree." in j.job_id:
             continue

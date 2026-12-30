@@ -214,3 +214,6 @@ By the user's decision. AdvUnlearn B does not erase at the selected lambda (full
 - Flux ESD: B did not erase at lambda 0.05 / 0.1 / 0.2 (proxy I2P NudeNet 46 / 50 / 40, base 46, R's bar 26.3); the fallback had picked 0.2. Its B campaign at 0.2 was cancelled (30 jobs), the pick cleared, and lambda 0.001 / 0.003 / 0.01 added to the grid; the watchdog re-picks over all six points.
 - Flux proxy-grid and FID-curve evals: limit 2 h -> 3 h (flux.esd.B.grid-lambda-0-2 eval timed out at 2 h and passed on retry).
 - Tables: AdvUnlearn rows -> SFR-on (main, I2P rows, robustness; SFR-on is attacked like ESD-u and SalUn).
+
+## D54 (2026-12-30): SD SalUn B refine grid lambda 6 / 7 / 8
+SD SalUn's proxy grid has no good middle point: lambda 5 (picked) reaches R's erasure (NudeNet 7, bar 7.8) at proxy FID 55.8, while lambda 10 keeps FID 50.2 but leaves NudeNet 16. By the user's decision, lambda 6 / 7 / 8 were added to the grid; the queued SD SalUn B main jobs at lambda 5 (seeds 0-2, with attacks and neighbours) were cancelled, the pick cleared, and the watchdog re-picks by the D47 rule over all seven points. Data-free and FID-curve jobs were left alone (data-free re-runs automatically if the pick changes).
