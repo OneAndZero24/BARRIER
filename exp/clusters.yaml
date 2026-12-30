@@ -23,7 +23,7 @@ defaults:
   modules: []
   extra_sbatch: []               # raw "#SBATCH ..." lines appended to the header
   extra_setup: []                # raw bash lines run after env activation
-  nice_per_ring: 100              # --nice = 100 x (ring - 1): R1 jobs outrank R2.. among our own jobs
+  nice_per_ring: 1000             # --nice = 1000 x (ring - 1): R1 outranks R2..; must exceed Slurm's age factor (~1000), D55
 
 clusters:
   athena:
