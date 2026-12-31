@@ -254,6 +254,27 @@ def test_yield_to_on_then_off(tmp_path, monkeypatch):
     assert w.nice_base == 0 and ["scontrol", "update", "JobId=100", "Nice=200"] in calls
 
 
+def test_ring_nice_reapplied(tmp_path, monkeypatch):
+    import exp.watchdog as W
+    from exp.registry import expand, load_plan
+    from exp.launch import load_cluster
+    per = load_cluster("helios")["nice_per_ring"]
+    fid = next(j for j in expand(load_plan()) if j.kind == "fid")
+    s0 = next(j for j in expand(load_plan()) if j.job_id == "sd.esdu.B.s0")
+    calls = []
+    rows = (f"100_[0-7]|bx.{fid.job_id}.eval|0\n100_[1-2]|bx.{fid.job_id}.eval|0\n"
+            f"101|bx.{s0.job_id}.train|0\n102|bx.{fid.job_id}.merge|0\n103|razvan-x|0\n")
+
+    def fake_run(cmd, env=None, timeout=1800):
+        calls.append(cmd)
+        return (0, rows) if cmd[0] == "squeue" else (0, "")
+    monkeypatch.setattr(W, "run", fake_run)
+    w = W.Watchdog("helios", {"home": str(tmp_path)})
+    w.ring_nice()
+    ups = [c for c in calls if c[0] == "scontrol"]
+    assert ups == [["scontrol", "update", "JobId=100", f"Nice={per * (int(fid.ring[1:]) - 1)}"]]
+
+
 def test_select_t2i_rule():
     from exp.select_t2i import choose
     pts = [{"value": 2, "nudenet_total": 6, "coco_fid": 50.9, "clip_t": 29.0},

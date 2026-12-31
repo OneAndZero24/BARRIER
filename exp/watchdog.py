@@ -290,6 +290,36 @@ class Watchdog:
         self.log(f"yield_to {y['pattern']}: {'ON' if on else 'OFF'} ({len(other)} jobs) -> queued campaign jobs "
                  f"nice {'+' if on else '-'}{extra} ({n} updated)", alert=True)
 
+    def ring_nice(self) -> None:
+        """Re-apply every queued bx.* job's niceness each tick: nice_base (yield_to) + nice_per_ring x (ring - 1),
+        merges nice_base only (as exp/launch.py submits them). Queued jobs were found reset to nice 0, so the
+        spiral order is enforced here rather than trusted to the submission (D55)."""
+        from exp.launch import load_cluster, parse_job_name
+        from exp.registry import expand, load_plan
+        ccfg = load_cluster(self.cluster)
+        per = int(ccfg.get("nice_per_ring") or 0)
+        if not per:
+            return
+        ring = {j.job_id: int(j.ring.lstrip("R")) for j in expand(load_plan())}
+        rc, q = run(["squeue", "-u", os.environ.get("USER", ""), "-h", "-t", "PD", "-o", "%i|%j|%y"])
+        if rc != 0:
+            return
+        base_nice, seen, n = int(getattr(self, "nice_base", 0)), set(), 0
+        for ln in q.splitlines():
+            if ln.count("|") < 2:
+                continue
+            jid, name, nice = ln.split("|")[:3]
+            base, job_id = jid.split("_")[0], parse_job_name(ccfg, name)
+            if base in seen or job_id not in ring:
+                continue
+            seen.add(base)
+            want = base_nice + (0 if name.endswith(".merge") else per * (ring[job_id] - 1))
+            if int(nice or 0) != want and not self.dry \
+                    and run(["scontrol", "update", f"JobId={base}", f"Nice={want}"])[0] == 0:
+                n += 1
+        if n:
+            self.log(f"ring_nice: {n} queued jobs re-niced to their ring")
+
     # -- scratch file-quota guard
     def quota_guard(self) -> None:
         """Hold our pending train/eval jobs when $SCRATCH inodes reach ``hold_at`` %, release them
@@ -471,7 +501,7 @@ class Watchdog:
 
     def tick(self) -> None:
         self.log(f"tick ({self.cluster})")
-        for step in (self.yield_to, self.quota_guard, self.cleanup, self.maybe_select_grid, self.maybe_select_t2i, self.unblock_when, self.launch_groups,
+        for step in (self.yield_to, self.ring_nice, self.quota_guard, self.cleanup, self.maybe_select_grid, self.maybe_select_t2i, self.unblock_when, self.launch_groups,
                      self.fill_now_slot, self.report, self.backup):
             try:
                 step()
