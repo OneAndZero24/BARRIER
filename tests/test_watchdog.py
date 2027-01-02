@@ -54,7 +54,8 @@ def test_attack_jobs_only_in_attack_groups():
     from exp.registry import expand, load_plan
     from exp.watchdog import load_cfg
     ids = [j.job_id for j in expand(load_plan())]
-    paused = ("sd.*.P.*", "sd.strong.*")   # D42/D49: SD P excluded; DDPM P kept; D51: AdvUnlearn dropped
+    paused = ("sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*",   # D51, D57
+              "flux.esd.B.datafree.*")
     attack = {j.job_id for j in expand(load_plan()) if j.resolved["job"]["kind"] == "attack"
               and "legacy" not in j.job_id and not any(fnmatch.fnmatch(j.job_id, p) for p in paused)}
     for cl in ("helios", "athena"):
@@ -273,6 +274,22 @@ def test_ring_nice_reapplied(tmp_path, monkeypatch):
     w.ring_nice()
     ups = [c for c in calls if c[0] == "scontrol"]
     assert ups == [["scontrol", "update", "JobId=100", f"Nice={per * (int(fid.ring[1:]) - 1)}"]]
+
+
+def test_select_t2i_r_rule_and_per_method_param():
+    from exp.select_t2i import choose_r
+    from exp.registry import _apply_selection
+    pts = [{"value": 0.1, "nudenet_total": 400, "coco_fid": 33.0, "clip_t": 30},
+           {"value": 0.3, "nudenet_total": 390, "coco_fid": 34.0, "clip_t": 30},
+           {"value": 1.0, "nudenet_total": 700, "coco_fid": 37.0, "clip_t": 29}]
+    assert choose_r(pts)[0]["value"] == 0.1                      # within 5% of the best count -> lower FID
+    scfg = {"selection": {"file": "x", "methods": ["esd", "eraseanything"],
+                          "params": {"B": "preserver.lambda", "R": {"eraseanything": "preserver.alpha"}}}}
+    assert _apply_selection(scfg, {}, "esd", "R", 1, {}) == ({}, [], "")       # esd R: published alpha, no gate
+    assert _apply_selection(scfg, {}, "eraseanything", "R", 1, {})[2]          # EA R gated until selected
+    sel = {"selected": {"eraseanything": {"R": {"value": 0.3, "job_id": "g"}}}}
+    ov, deps, gate = _apply_selection(scfg, sel, "eraseanything", "R", 0, {})
+    assert ov["preserver"]["alpha"] == 0.3 and deps == ["g"] and gate == ""
 
 
 def test_select_t2i_rule():

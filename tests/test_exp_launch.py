@@ -224,7 +224,7 @@ def test_main_rows_gated_until_grid_selection(tmp_path, by_id, fake_sbatch):
 
 
 def test_after_gates_first_stage(tmp_path, by_id, fake_sbatch):
-    job = by_id["flux.eraseanything.R.s0"]
+    job = by_id["flux.esd.R.s0"]
     L = _launcher(tmp_path)
     L.after = ["123456"]
     L.launch([job], [job])

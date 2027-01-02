@@ -27,27 +27,27 @@ helios:
   groups:
     - name: ddpm+flux
       only: ["ddpm.*", "flux.*"]          # both smokes passed (2026-12-23)
-      exclude: ["*attack*", "*legacy*", "sd.*.P.*", "sd.strong.*"]
+      exclude: ["*attack*", "*legacy*", "sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*", "flux.esd.B.datafree.*"]
     - name: sd
       only: ["sd.*"]
-      exclude: ["*attack*", "*legacy*", "sd.*.P.*", "sd.strong.*"]
+      exclude: ["*attack*", "*legacy*", "sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*", "flux.esd.B.datafree.*"]
       gate: {marker: "$SCRATCH/barrier/watchdog/gates/sd_helios.PASS",
              fail_marker: "$SCRATCH/barrier/watchdog/gates/sd_helios.FAIL"}
     - name: cls
       only: ["cls.*"]
-      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*"]
+      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*", "flux.esd.B.datafree.*"]
       gate: {log: "$SCRATCH/jobs/logs/cls-base-train-28615382.out", pass_re: "^CLS SMOKE B OK", fail_re: "FAILED"}
     # Fallback (D31): if Athena has not run SD seed 2 by Jan 5, Helios runs it too (clusters cannot see each other: D36) (collect keeps one copy).
     - name: sd-s2-fallback
       only: ["sd.*.s2"]
-      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*"]
+      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*", "flux.esd.B.datafree.*"]
       env: {BARRIER_IGNORE_CLUSTER_OVERRIDES: "1"}
       gate: {not_before: "2027-01-05", marker: "$SCRATCH/barrier/watchdog/gates/sd_helios.PASS",
              fail_marker: "$SCRATCH/barrier/watchdog/gates/sd_helios.FAIL"}
     # attack jobs need the attacks env (UD/CCE deps): open once it is built and smoke-tested on this cluster
     - name: attacks
       only: ["*attack*"]
-      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*"]          # diagnostics, never in a table (D34)
+      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*", "flux.esd.B.datafree.*"]          # diagnostics, never in a table (D34)
       gate: {marker: "$SCRATCH/barrier/watchdog/gates/attacks_helios.PASS",
              fail_marker: "$SCRATCH/barrier/watchdog/gates/attacks_helios.FAIL"}
 
@@ -57,11 +57,11 @@ athena:
   groups:
     - name: sd-s2
       only: ["sd.*"]
-      exclude: ["*attack*", "*legacy*", "sd.*.P.*", "sd.strong.*"]
+      exclude: ["*attack*", "*legacy*", "sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*", "flux.esd.B.datafree.*"]
       gate: {marker: "$SCRATCH/barrier/watchdog/gates/sd_athena.PASS",
              fail_marker: "$SCRATCH/barrier/watchdog/gates/sd_athena.FAIL"}
     - name: attacks
       only: ["*attack*"]
-      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*"]          # diagnostics, never in a table (D34)
+      exclude: ["*legacy*", "sd.*.P.*", "sd.strong.*", "flux.esd.B.s0.*", "flux.esd.B.s1*", "flux.esd.B.s2*", "flux.esd.B.datafree.*"]          # diagnostics, never in a table (D34)
       gate: {marker: "$SCRATCH/barrier/watchdog/gates/attacks_athena.PASS",
              fail_marker: "$SCRATCH/barrier/watchdog/gates/attacks_athena.FAIL"}

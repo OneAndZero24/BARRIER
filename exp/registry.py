@@ -248,6 +248,10 @@ def _apply_selection(scfg: dict, selection: dict, method: str, variant: str, see
     if not sel_cfg or method not in sel_cfg.get("methods", []) or variant not in sel_cfg.get("params", {}):
         return ov, [], ""
     param = sel_cfg["params"][variant]
+    if isinstance(param, dict):            # per-method parameter (D56: only some methods select R)
+        if method not in param:
+            return ov, [], ""
+        param = param[method]
     entry = ((selection.get("selected") or {}).get(method) or {}).get(variant)
     if not entry:
         return ov, [], (f"awaiting grid selection for {method}/{variant} "

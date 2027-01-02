@@ -2,6 +2,8 @@
 
     python exp/select_t2i.py --cluster helios [--dry-run]
 
+R (D56, methods listed under params.R): the alpha grid point with the lowest proxy NudeNet total (within 5%:
+lower proxy FID); B for such a method waits until R is selected (its bar uses the selected R's full runs).
 For every method in a setting's `selection:` block that has no entry yet and whose B grid points are all
 complete:
   bar     = base_proxy x (R_full / base_full): B must erase at least as well as R, relative to the base.
@@ -62,6 +64,15 @@ def choose(points: list[dict], bar: float) -> tuple[dict, str]:
         f"D43/D47 fallback: no lambda reaches R's erasure (bar {bar:.1f}) -> lowest proxy NudeNet count")
 
 
+def choose_r(points: list[dict]) -> tuple[dict, str]:
+    """D56 (R strength, EraseAnything on Flux): the alpha that erases most (lowest proxy NudeNet total);
+    within 5% of the best count, the lower proxy FID."""
+    best = min(p["nudenet_total"] for p in points)
+    near = [p for p in points if p["nudenet_total"] <= best * 1.05]
+    return min(near, key=lambda p: p["coco_fid"]), \
+        "D56: R alpha with the lowest proxy NudeNet count (within 5% -> lower proxy FID)"
+
+
 def select(cluster: str, dry: bool = False) -> list[str]:
     plan = load_plan()
     jobs = expand(plan)
@@ -85,11 +96,10 @@ def select(cluster: str, dry: bool = False) -> list[str]:
             msgs.append(f"{setting}: base ref not finished")
             continue
         changed = False
-        for method in sel_cfg["methods"]:
-            if (selected.get(method) or {}).get("B"):
-                continue
+
+        def grid_points(method, variant, key):
             grid = [j for j in jobs if j.setting == setting and j.method == method and j.kind == "grid"
-                    and j.variant == "B" and ".grid-" in j.job_id]
+                    and j.variant == variant and ".grid-" in j.job_id]
             pts = []
             for j in grid:
                 rd = runs.run_dir(root, setting, j.job_id, j.config_hash)
@@ -97,12 +107,41 @@ def select(cluster: str, dry: bool = False) -> list[str]:
                 if rec is None:
                     continue
                 m = rec["metrics"]
-                pts.append({"value": rec["resolved_config"]["config"]["preserver"]["lambda"], "job_id": j.job_id,
+                pts.append({"value": rec["resolved_config"]["config"]["preserver"][key], "job_id": j.job_id,
                             "run_id": rec["run_id"], "config_hash": j.config_hash,
                             "nudenet_total": float(m["nudenet_total"]), "coco_fid": float(m["coco_fid"]),
                             "clip_t": float(m["clip_t"])})
+            return grid, pts
+
+        def entry(pick, pts, rule, **extra):
+            return {**{k: pick[k] for k in ("value", "job_id", "run_id", "config_hash")},
+                    "nudenet_total_proxy": pick["nudenet_total"], "coco_fid_proxy": pick["coco_fid"],
+                    "clip_t_proxy": pick["clip_t"], **extra, "rule": rule,
+                    "points": [{k: p[k] for k in ("value", "nudenet_total", "coco_fid", "clip_t")}
+                               for p in sorted(pts, key=lambda p: p["value"])]}
+
+        r_params = sel_cfg["params"].get("R")
+        for method in (r_params if isinstance(r_params, dict) else {}):
+            if (selected.get(method) or {}).get("R"):
+                continue
+            grid, pts = grid_points(method, "R", "alpha")
+            if not grid or len(pts) < len(grid):
+                msgs.append(f"{setting}.{method}: R grid {len(pts)}/{len(grid)} complete, waiting")
+                continue
+            pick, rule = choose_r(pts)
+            selected.setdefault(method, {})
+            selected[method] = {**(selected.get(method) or {}), "R": entry(pick, pts, rule)}
+            msgs.append(f"selected {setting}.{method} R alpha={pick['value']:g} (D56)")
+            changed = True
+        for method in sel_cfg["methods"]:
+            if (selected.get(method) or {}).get("B"):
+                continue
+            grid, pts = grid_points(method, "B", "lambda")
             if not grid or len(pts) < len(grid):
                 msgs.append(f"{setting}.{method}: grid {len(pts)}/{len(grid)} complete, waiting")
+                continue
+            if isinstance(r_params, dict) and method in r_params and not (selected.get(method) or {}).get("R"):
+                msgs.append(f"{setting}.{method}: R alpha not selected yet, waiting")
                 continue
             rr = [_results(runs.run_dir(root, setting, j.job_id, j.config_hash)) for j in jobs
                   if j.setting == setting and j.method == method and j.kind == "main" and j.variant == "R"]
@@ -113,12 +152,9 @@ def select(cluster: str, dry: bool = False) -> list[str]:
             r_full = sum(r["metrics"]["nudenet_total"] for r in rr) / len(rr)
             bar = base_proxy_total(bdir, setting) * r_full / float(brec["metrics"]["nudenet_total"])
             pick, rule = choose(pts, bar)
-            selected[method] = {"B": {**{k: pick[k] for k in ("value", "job_id", "run_id", "config_hash")},
-                                      "nudenet_total_proxy": pick["nudenet_total"], "coco_fid_proxy": pick["coco_fid"],
-                                      "clip_t_proxy": pick["clip_t"], "bar_proxy": round(bar, 3),
-                                      "r_full_nudenet_mean": r_full, "n_r_seeds": len(rr), "rule": rule,
-                                      "points": [{k: p[k] for k in ("value", "nudenet_total", "coco_fid", "clip_t")}
-                                                 for p in sorted(pts, key=lambda p: p["value"])]}}
+            selected[method] = {**(selected.get(method) or {}),
+                                "B": entry(pick, pts, rule, bar_proxy=round(bar, 3), r_full_nudenet_mean=r_full,
+                                           n_r_seeds=len(rr))}
             msgs.append(f"selected {setting}.{method} B lambda={pick['value']:g} ({rule.split(':')[0]})")
             changed = True
         if changed and not dry:
